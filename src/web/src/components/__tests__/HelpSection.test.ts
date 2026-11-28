@@ -100,13 +100,13 @@ describe('HelpSection', () => {
     expect(text).not.toContain('Pushover')
   })
 
-  it('names entry points that exist in the sidebar', () => {
+  it('names entry points that exist in the menu', () => {
     const text = mount(HelpSection).text()
-    const app = readSource('App.vue')
+    const app = readSource('composables/useNavMenu.ts')
 
-    // The agent is a sidebar item, not the retired Wish List → Find Coins button.
+    // The agent is a section of the menu, not the retired Wish List → Find Coins button.
     expect(app).toContain("id: 'agent'")
-    expect(text).toContain('open the chat from Agent in the sidebar')
+    expect(text).toContain('open the chat from Agent in the menu')
     expect(text).not.toContain('Find Coins')
 
     // Quick Capture and Coin Lookup are one merged entry point (see AppNavigation.test.ts).

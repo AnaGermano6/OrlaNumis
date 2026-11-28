@@ -93,7 +93,7 @@
 
         <h4>Registo rápido</h4>
         <ul>
-          <li><strong>Por onde começar</strong> — Os dois fluxos de registo estão em <strong>Identificar moeda</strong> na barra lateral; a lista de rascunhos é a ação <strong>Todos os rascunhos</strong> nessa página.</li>
+          <li><strong>Por onde começar</strong> — Os dois fluxos de registo estão em <strong>Identificar moeda</strong> no menu; a lista de rascunhos é a ação <strong>Todos os rascunhos</strong> nessa página.</li>
           <li><strong>Identificação de moedas</strong> — Fotografe uma moeda ou uma cápsula NGC Ancients, reveja os dados extraídos e guarde o resultado na coleção ou na lista de desejos. <strong>Identificar moeda → Histórico de análises</strong> guarda as identificações aprofundadas anteriores, incluindo os resultados e as consultas a cada fornecedor.</li>
           <li><strong>Notas por voz</strong> — Nos navegadores compatíveis, use <strong>Ditar notas</strong> na identificação rápida ou na Análise aprofundada de uma moeda guardada, reveja a transcrição (no idioma da interface) e submeta com a ação habitual. O fornecedor do navegador ou do dispositivo pode processar o áudio; a Orla Numis não o guarda. Pode sempre escrever.</li>
           <li><strong>Captura rápida</strong> — Guarde fotografias e notas tiradas numa feira como rascunhos, retome-os mais tarde e promova um rascunho completo para a coleção ou para a lista de desejos. Os rascunhos ficam fora dos totais da coleção, da lista de desejos, das estatísticas e da saúde até serem promovidos.</li>
@@ -117,7 +117,7 @@
 
         <h4>Agente de moedas</h4>
         <ul>
-          <li><strong>Agente de moedas</strong> — Quando o Coin Copilot está desligado, abra a conversa em <strong>Agente</strong> na barra lateral (ou no botão arrastável no modo PWA) para pesquisar anúncios, encontrar feiras, fazer perguntas sobre o portefólio ou pedir ajuda a arrumar a coleção, por exemplo que moedas não têm época.</li>
+          <li><strong>Agente de moedas</strong> — Quando o Coin Copilot está desligado, abra a conversa em <strong>Agente</strong> no menu (ou no botão arrastável no modo PWA) para pesquisar anúncios, encontrar feiras, fazer perguntas sobre o portefólio ou pedir ajuda a arrumar a coleção, por exemplo que moedas não têm época.</li>
           <li><strong>Sugestões iniciais</strong> — O painel inclui exemplos de aquisição e uma sugestão de arrumação para moedas sem época.</li>
         </ul>
 

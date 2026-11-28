@@ -1,128 +1,43 @@
 <template>
   <div class="flex min-h-screen flex-col">
-    <!-- The top bar: on a phone the brand opens the side menu; on a wider
-         screen the menu is in the bar, with the account's menu on the right. -->
+    <!-- The top bar: the brand, the menu (on a phone, only its icons) and,
+         on the right, adding a coin (a phone's), the language (a wider
+         screen's; a phone has it in Settings) and the account's menu. -->
     <nav v-if="auth.isAuthenticated && !immersive" class="fixed inset-x-0 top-0 z-(--z-header) border-b border-border-subtle bg-surface/95 backdrop-blur-md">
-      <div class="mx-auto flex h-[60px] max-w-[1200px] items-center justify-between gap-2 px-4">
-        <div class="flex min-w-0 flex-1 items-center gap-2">
-          <button v-if="isMobile" class="flex shrink-0 cursor-pointer items-center gap-2 rounded-sm border-0 bg-transparent px-2.5 py-1.5 transition-colors hover:bg-gold-glow" @click="sidebarOpen = !sidebarOpen">
+      <div class="mx-auto flex h-[60px] max-w-[1200px] items-center justify-between gap-2 px-4 max-md:gap-1 max-md:px-2">
+        <div class="flex min-w-0 flex-1 items-center gap-2 max-md:gap-1">
+          <router-link to="/collection" class="flex shrink-0 items-center gap-2 rounded-sm px-1.5 py-1.5 no-underline transition-colors hover:bg-gold-glow" :title="t('nav.collectionOverview')" data-testid="brand-home">
             <img src="/coin-logo.jpg" :alt="t('app.brandFull')" class="h-9 w-9 rounded-full border-2 border-gold-dim object-cover" />
-            <span class="font-display text-lg font-semibold whitespace-nowrap text-gold">Orla Numis</span>
-          </button>
-          <template v-else>
-            <router-link to="/collection" class="flex shrink-0 items-center gap-2 rounded-sm px-1.5 py-1.5 no-underline transition-colors hover:bg-gold-glow" :title="t('nav.collectionOverview')" data-testid="brand-home">
-              <img src="/coin-logo.jpg" :alt="t('app.brandFull')" class="h-9 w-9 rounded-full border-2 border-gold-dim object-cover" />
-              <span class="hidden font-display text-lg font-semibold whitespace-nowrap text-gold xl:inline">Orla Numis</span>
-            </router-link>
-            <DesktopNavMenu :items="orderedNavItems" class="min-w-0" @action="(item) => item.action?.()" />
-          </template>
+            <span class="hidden font-display text-lg font-semibold whitespace-nowrap text-gold xl:inline">Orla Numis</span>
+          </router-link>
+          <TopNavMenu :items="menuItems" :compact="isMobile" class="min-w-0" :class="{ 'flex-1': isMobile }" @action="handleMenuAction" />
         </div>
         <div class="flex shrink-0 items-center gap-1">
-          <router-link v-if="isMobile" to="/add" class="relative flex items-center justify-center rounded-sm p-1.5 text-text-secondary no-underline transition-colors hover:bg-gold-glow hover:text-gold" :aria-label="t('nav.addCoin')">
+          <router-link v-if="isMobile" to="/add" class="relative flex items-center justify-center rounded-sm p-1.5 text-text-secondary no-underline transition-colors hover:bg-gold-glow hover:text-gold" :aria-label="t('nav.addCoin')" :title="t('nav.addCoin')" data-testid="add-coin">
             <Plus :size="20" />
           </router-link>
-          <LanguageSwitcher class="mx-1" />
+          <LanguageSwitcher v-if="!isMobile" class="mx-1" />
           <NavDropdown
-            v-if="!isMobile"
             :label="t('app.nav.account')"
             align="right"
+            :sheet="isMobile"
             button-class="flex items-center justify-center rounded-sm border-0 bg-transparent p-1.5 text-text-secondary transition-colors hover:bg-gold-glow hover:text-gold cursor-pointer"
             data-testid="account-menu"
           >
             <template #button><CircleUserRound :size="22" /></template>
-            <router-link to="/settings" :class="ACCOUNT_ITEM">
+            <router-link to="/settings" :class="[ACCOUNT_ITEM, isMobile ? 'py-3 text-base' : 'py-2 text-body']">
               <Settings :size="16" aria-hidden="true" /> {{ t('nav.settings') }}
             </router-link>
-            <router-link v-if="auth.isAdmin" to="/admin" :class="ACCOUNT_ITEM">
+            <router-link v-if="auth.isAdmin" to="/admin" :class="[ACCOUNT_ITEM, isMobile ? 'py-3 text-base' : 'py-2 text-body']">
               <ShieldCheck :size="16" aria-hidden="true" /> {{ t('nav.admin') }}
             </router-link>
-            <button type="button" :class="[ACCOUNT_ITEM, 'w-full hover:!bg-red-400/10 hover:!text-red-400']" @click="handleLogout">
+            <button type="button" :class="[ACCOUNT_ITEM, isMobile ? 'py-3 text-base' : 'py-2 text-body', 'w-full hover:!bg-red-400/10 hover:!text-red-400']" @click="handleLogout">
               <LogOut :size="16" aria-hidden="true" /> {{ t('nav.logout') }}
             </button>
           </NavDropdown>
         </div>
       </div>
     </nav>
-
-    <!-- Sidebar overlay -->
-    <Transition name="sidebar-fade">
-      <div v-if="sidebarOpen" class="fixed inset-0 z-(--z-sidebar) bg-black/50" @click="sidebarOpen = false"></div>
-    </Transition>
-
-    <!-- Slide-in sidebar -->
-    <Transition name="sidebar-slide">
-      <aside v-if="sidebarOpen" class="fixed inset-y-0 left-0 z-(--z-sidebar) flex w-[280px] flex-col overflow-y-auto border-r border-border-subtle bg-card">
-        <div class="flex items-center gap-3 border-b border-border-subtle px-5 pt-5 pb-4">
-          <img src="/coin-logo.jpg" :alt="t('app.brandFull')" class="h-10 w-10 rounded-full border-2 border-gold-dim object-cover" />
-          <span class="flex-1 font-display text-base font-semibold text-gold">Orla Numis<span v-if="!isMobile" class="hidden sm:inline"> - {{ t('app.brandTagline') }}</span></span>
-          <button class="rounded-sm border-0 bg-transparent p-[0.3rem] text-text-secondary transition-colors hover:bg-gold-glow hover:text-text-primary" :class="{ 'bg-gold-glow text-gold': editMode }" @click="toggleEditMode" :title="editMode ? t('common.done') : t('app.sidebar.reorderMenu')">
-            <GripVertical :size="18" />
-          </button>
-          <button class="rounded-sm border-0 bg-transparent p-[0.3rem] text-text-secondary transition-colors hover:bg-gold-glow hover:text-text-primary" @click="sidebarOpen = false">
-            <X :size="20" />
-          </button>
-        </div>
-        <nav ref="navRef" class="flex-1 py-3">
-          <div
-            v-for="item in orderedNavItems"
-            :key="item.id"
-            class="w-full"
-            :data-id="item.id"
-          >
-            <component
-              :is="!editMode && item.to ? 'router-link' : 'button'"
-              v-bind="!editMode && item.to ? { to: item.to, 'active-class': 'border-r-[3px] border-gold bg-gold-glow text-gold' } : {}"
-              class="sidebar-link group flex w-full items-center gap-3 border-0 bg-transparent px-5 py-[0.7rem] text-left font-sans text-base text-text-secondary no-underline transition-colors hover:bg-gold-glow hover:text-gold"
-              :class="editMode ? 'cursor-default select-none' : 'cursor-pointer'"
-              @click="handleNavClick(item)"
-            >
-              <span v-if="editMode" class="drag-handle flex shrink-0 cursor-grab items-center text-text-secondary opacity-50 transition-opacity group-hover:opacity-100 active:cursor-grabbing"><GripVertical :size="16" /></span>
-              <component :is="item.icon" :size="20" />
-              <span>{{ item.label }}</span>
-              <ChevronDown
-                v-if="item.children?.length && !editMode"
-                :size="16"
-                class="ml-auto shrink-0 text-text-muted transition-transform"
-                :class="{
-                  'rotate-180': (item.id === 'stats' && statsExpanded) || (item.id === 'collection' && collectionExpanded) || (item.id === 'sets' && setsExpanded) || (item.id === 'lookup' && lookupExpanded)
-                }"
-              />
-            </component>
-            <div
-              v-if="item.children?.length && !editMode && ((item.id === 'stats' && statsExpanded) || (item.id === 'collection' && collectionExpanded) || (item.id === 'sets' && setsExpanded) || (item.id === 'lookup' && lookupExpanded))"
-              class="flex flex-col pt-[0.15rem] pb-[0.35rem]"
-              :aria-label="t('app.sidebar.submenuLabel', { label: item.label })"
-            >
-              <router-link
-                v-for="child in item.children"
-                :key="child.id"
-                :to="child.to"
-                class="flex min-w-0 items-center gap-[0.35rem] py-[0.45rem] pr-5 pl-[3.25rem] text-body text-text-muted no-underline transition-colors hover:bg-gold-glow hover:text-gold"
-                active-class="bg-gold-glow text-gold"
-                @click="sidebarOpen = false"
-              >
-                <ChevronRight :size="14" class="shrink-0" />
-                <span class="truncate" :title="child.label">{{ child.label }}</span>
-              </router-link>
-            </div>
-          </div>
-        </nav>
-        <div class="border-t border-border-subtle py-2">
-          <router-link to="/settings" class="sidebar-link flex w-full items-center gap-3 border-0 bg-transparent px-5 py-[0.7rem] text-left font-sans text-base text-text-secondary no-underline transition-colors hover:bg-gold-glow hover:text-gold" active-class="border-r-[3px] border-gold bg-gold-glow text-gold" @click="sidebarOpen = false">
-            <Settings :size="20" />
-            <span>{{ t('nav.settings') }}</span>
-          </router-link>
-          <router-link v-if="auth.isAdmin" to="/admin" class="sidebar-link flex w-full items-center gap-3 border-0 bg-transparent px-5 py-[0.7rem] text-left font-sans text-base text-text-secondary no-underline transition-colors hover:bg-gold-glow hover:text-gold" active-class="border-r-[3px] border-gold bg-gold-glow text-gold" @click="sidebarOpen = false">
-            <ShieldCheck :size="20" />
-            <span>{{ t('nav.admin') }}</span>
-          </router-link>
-          <button class="sidebar-link flex w-full cursor-pointer items-center gap-3 border-0 bg-transparent px-5 py-[0.7rem] text-left font-sans text-base text-text-secondary transition-colors hover:bg-red-400/10 hover:text-red-400" @click="handleLogout">
-            <LogOut :size="20" />
-            <span>{{ t('nav.logout') }}</span>
-          </button>
-        </div>
-      </aside>
-    </Transition>
 
     <!-- Room at the end of the page: on a phone, above the floating assistant button. -->
     <main
@@ -186,10 +101,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, nextTick, onMounted, onUnmounted, markRaw, type Component } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useRouter } from 'vue-router'
-import { Landmark, BarChart3, CirclePlus, CircleUserRound, Settings, ShieldCheck, LogOut, Bot, X, Plus, GripVertical, Layers3, Search, ChevronRight, ChevronDown } from 'lucide-vue-next'
+import { CircleUserRound, Settings, ShieldCheck, LogOut, Bot, Plus } from 'lucide-vue-next'
 import { updateProfile, getMe } from '@/api/client'
 import { useBulkSelect } from '@/composables/useBulkSelect'
 import { useLayout } from '@/composables/useLayout'
@@ -202,36 +117,11 @@ import AppToasts from '@/components/AppToasts.vue'
 import PwaInstallPrompt from '@/components/PwaInstallPrompt.vue'
 import PwaUpdateBanner from '@/components/PwaUpdateBanner.vue'
 import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
-import DesktopNavMenu from '@/components/nav/DesktopNavMenu.vue'
+import TopNavMenu from '@/components/nav/TopNavMenu.vue'
 import NavDropdown from '@/components/nav/NavDropdown.vue'
-import { t, type MessageKey } from '@/i18n'
+import { useNavMenu, type NavMenuItem } from '@/composables/useNavMenu'
+import { t } from '@/i18n'
 import { loadCoinVocabulary, resetCoinVocabulary } from '@/i18n/coinVocabulary'
-import Sortable from 'sortablejs'
-
-interface NavItem {
-  id: string
-  labelKey: MessageKey
-  icon: Component
-  to?: string
-  action?: () => void
-  visible: boolean
-  children?: NavSubItem[]
-}
-
-interface NavSubItem {
-  id: string
-  labelKey: MessageKey
-  to: string
-}
-
-interface NavLink {
-  id: string
-  label: string
-  to: string
-}
-
-// Nav items with labels translated for the current locale.
-type ResolvedNavItem = Omit<NavItem, 'children'> & { label: string; children?: NavLink[] }
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -242,19 +132,11 @@ const { immersive } = useImmersiveShell()
 
 const showChat = ref(false)
 const agentInitialPrompt = ref<string | null>(null)
-const sidebarOpen = ref(false)
 const showEmailPrompt = ref(false)
 const showOnboardingPrompt = ref(false)
 const promptEmail = ref('')
 const onboardingPromptKey = ref('')
-const editMode = ref(false)
-const navRef = ref<HTMLElement | null>(null)
-let sortableInstance: Sortable | null = null
 const { bulkSelectActive } = useBulkSelect()
-const statsExpanded = ref(false)
-const collectionExpanded = ref(false)
-const setsExpanded = ref(false)
-const lookupExpanded = ref(false)
 const agentFabPosition = ref<{ x: number; y: number } | null>(null)
 const isDraggingAgentFab = ref(false)
 const agentFabSuppressClick = ref(false)
@@ -271,107 +153,15 @@ interface OpenAgentChatEvent extends Event {
   }
 }
 
-// The account menu's items, in the top bar on a wider screen.
-const ACCOUNT_ITEM = 'flex items-center gap-2 border-0 bg-transparent px-4 py-2 text-left text-body text-text-secondary no-underline transition-colors hover:bg-gold-glow hover:text-gold cursor-pointer'
+// The account menu's items (their height is the screen's).
+const ACCOUNT_ITEM = 'flex items-center gap-2 border-0 bg-transparent px-4 text-left text-text-secondary no-underline transition-colors hover:bg-gold-glow hover:text-gold cursor-pointer'
 
-const defaultNavItems: NavItem[] = [
-  {
-    id: 'collection',
-    labelKey: 'nav.collection',
-    icon: markRaw(Landmark),
-    to: '/collection',
-    visible: true,
-    children: [
-      { id: 'collection-overview', labelKey: 'nav.collectionOverview', to: '/collection' },
-      { id: 'collection-gallery', labelKey: 'nav.gallery', to: '/' },
-      { id: 'collection-banknotes', labelKey: 'nav.banknotes', to: '/banknotes' },
-      { id: 'collection-wishlist', labelKey: 'nav.wishlist', to: '/wishlist' },
-      { id: 'collection-trades', labelKey: 'nav.trades', to: '/trades' },
-    ],
-  },
-  { id: 'add-coin', labelKey: 'nav.addCoin', icon: markRaw(CirclePlus), to: '/add', visible: true },
-  {
-    id: 'lookup',
-    labelKey: 'nav.identifyCoin',
-    icon: markRaw(Search),
-    to: '/lookup',
-    visible: true,
-    children: [
-      { id: 'lookup-identify', labelKey: 'nav.identifyCoin', to: '/lookup' },
-      { id: 'lookup-history', labelKey: 'nav.analysisHistory', to: '/deep-analysis/history' },
-    ],
-  },
-  { id: 'agent', labelKey: 'nav.agent', icon: markRaw(Bot), action: () => { showChat.value = true; sidebarOpen.value = false }, visible: true },
-  {
-    id: 'stats',
-    labelKey: 'nav.stats',
-    icon: markRaw(BarChart3),
-    to: '/stats',
-    visible: true,
-    children: [
-      { id: 'stats-overview', labelKey: 'nav.stats', to: '/stats' },
-      { id: 'stats-timeline', labelKey: 'nav.timeline', to: '/stats/timeline' },
-      { id: 'stats-map', labelKey: 'nav.map', to: '/stats/mint-map' },
-      { id: 'stats-health', labelKey: 'nav.health', to: '/stats/health' },
-    ],
-  },
-  {
-    id: 'sets',
-    labelKey: 'nav.sets',
-    icon: markRaw(Layers3),
-    to: '/sets',
-    visible: true,
-    children: [
-      { id: 'sets-list', labelKey: 'nav.mySets', to: '/sets' },
-      { id: 'sets-commemoratives', labelKey: 'nav.commemorativeCatalogue', to: '/sets/commemoratives' },
-    ],
-  },
-]
+const { items: menuItems } = useNavMenu()
 
-function getStorageKey() {
-  const userId = auth.user?.id || 'default'
-  return `sidebarNavOrder:${userId}`
+// The menu's one section that opens no page: the agent's chat.
+function handleMenuAction(item: NavMenuItem) {
+  if (item.id === 'agent') showChat.value = true
 }
-
-function loadSavedOrder(): string[] {
-  try {
-    const saved = localStorage.getItem(getStorageKey())
-    return saved ? JSON.parse(saved) : []
-  } catch { return [] }
-}
-
-function applyOrder(order: string[]): NavItem[] {
-  const itemMap = new Map(defaultNavItems.map(item => [item.id, item]))
-  const ordered: NavItem[] = []
-  for (const id of order) {
-    const item = itemMap.get(id)
-    if (item) {
-      ordered.push(item)
-      itemMap.delete(id)
-    }
-  }
-  // Append any new items not in saved order
-  for (const item of itemMap.values()) {
-    ordered.push(item)
-  }
-  return ordered
-}
-
-// The add-coin entry is the phone's: a wider screen has it in the top bar.
-function isItemVisible(item: NavItem): boolean {
-  return item.id === 'add-coin' ? isMobile.value : item.visible
-}
-
-const navOrder = ref<string[]>(loadSavedOrder())
-const orderedNavItems = computed<ResolvedNavItem[]>(() => {
-  const items = navOrder.value.length ? applyOrder(navOrder.value) : defaultNavItems
-  return items
-    .filter(isItemVisible)
-    .map(item => {
-      const children = item.children?.map(child => ({ id: child.id, label: t(child.labelKey), to: child.to }))
-      return { ...item, label: t(item.labelKey), children }
-    })
-})
 
 const fabPositionStyle = computed<Record<string, string> | undefined>(() => {
   if (!agentFabPosition.value) return undefined
@@ -382,49 +172,6 @@ const fabPositionStyle = computed<Record<string, string> | undefined>(() => {
     bottom: 'auto',
   }
 })
-
-// Full order including hidden items for persistence
-const fullOrder = computed(() => {
-  return navOrder.value.length ? applyOrder(navOrder.value).map(i => i.id) : defaultNavItems.map(i => i.id)
-})
-
-function handleNavClick(item: ResolvedNavItem) {
-  if (editMode.value) return
-  if (item.id === 'collection' && item.children?.length) {
-    collectionExpanded.value = !collectionExpanded.value
-    if (!collectionExpanded.value && item.to) {
-      router.push(item.to)
-      sidebarOpen.value = false
-    }
-  } else if (item.id === 'stats' && item.children?.length) {
-    statsExpanded.value = !statsExpanded.value
-    if (!statsExpanded.value && item.to) {
-      router.push(item.to)
-      sidebarOpen.value = false
-    }
-  } else if (item.id === 'sets' && item.children?.length) {
-    setsExpanded.value = !setsExpanded.value
-    if (!setsExpanded.value && item.to) {
-      router.push(item.to)
-      sidebarOpen.value = false
-    }
-  } else if (item.id === 'lookup' && item.children?.length) {
-    lookupExpanded.value = !lookupExpanded.value
-    if (!lookupExpanded.value && item.to) {
-      router.push(item.to)
-      sidebarOpen.value = false
-    }
-  } else if (item.action) {
-    item.action()
-  } else if (item.to) {
-    router.push(item.to)
-    sidebarOpen.value = false
-  }
-}
-
-function toggleEditMode() {
-  editMode.value = !editMode.value
-}
 
 function clampAgentFabPosition(x: number, y: number): { x: number; y: number } {
   const maxX = Math.max(AGENT_FAB_VIEWPORT_MARGIN, window.innerWidth - AGENT_FAB_SIZE - AGENT_FAB_VIEWPORT_MARGIN)
@@ -505,66 +252,11 @@ function handleAgentFabViewportResize() {
   agentFabPosition.value = clampAgentFabPosition(agentFabPosition.value.x, agentFabPosition.value.y)
 }
 
-function initSortable() {
-  if (!navRef.value) return
-  sortableInstance = Sortable.create(navRef.value, {
-    animation: 150,
-    handle: '.drag-handle',
-    ghostClass: 'sortable-ghost',
-    chosenClass: 'sortable-chosen',
-    onEnd: (evt) => {
-      if (evt.oldIndex == null || evt.newIndex == null) return
-      const visibleIds = orderedNavItems.value.map(i => i.id)
-      const moved = visibleIds.splice(evt.oldIndex, 1)[0]!
-      visibleIds.splice(evt.newIndex, 0, moved)
-      const full = [...fullOrder.value]
-      const newFull: string[] = []
-      let visIdx = 0
-      for (const id of full) {
-        const item = defaultNavItems.find(n => n.id === id)
-        if (item && !isItemVisible(item)) {
-          newFull.push(id)
-        } else if (visIdx < visibleIds.length) {
-          newFull.push(visibleIds[visIdx]!)
-          visIdx++
-        }
-      }
-      while (visIdx < visibleIds.length) {
-        newFull.push(visibleIds[visIdx]!)
-        visIdx++
-      }
-      navOrder.value = newFull
-      localStorage.setItem(getStorageKey(), JSON.stringify(newFull))
-    },
-  })
-}
-
-function destroySortable() {
-  if (sortableInstance) {
-    sortableInstance.destroy()
-    sortableInstance = null
-  }
-}
-
-watch([sidebarOpen, editMode], async ([open, edit]) => {
-  destroySortable()
-  if (open && edit) {
-    await nextTick()
-    initSortable()
-  }
-})
-
-// Turn off edit mode when sidebar closes
-watch(sidebarOpen, (open) => {
-  if (!open) editMode.value = false
-})
-
 let accountGeneration = 0
 watch(() => auth.isAuthenticated ? auth.user?.id : undefined, (userId) => {
   accountGeneration += 1
   showEmailPrompt.value = false
   showOnboardingPrompt.value = false
-  navOrder.value = loadSavedOrder()
   resetCoinVocabulary()
   if (userId) {
     // Category/era display names are site-wide; every page that shows them reads this.
@@ -637,7 +329,6 @@ async function savePromptEmail() {
 
 function openOnboardingGuide() {
   dismissOnboardingPrompt()
-  sidebarOpen.value = false
   router.push({ path: '/settings', query: { tab: 'help' } })
 }
 
@@ -650,39 +341,5 @@ onUnmounted(() => {
   accountGeneration += 1
   window.removeEventListener('resize', handleAgentFabViewportResize)
   window.removeEventListener('open-agent-chat', handleOpenAgentChat)
-  destroySortable()
 })
 </script>
-
-<style scoped>
-.sortable-ghost {
-  background: var(--accent-gold-glow);
-  border-right: 3px solid var(--accent-gold);
-  opacity: 0.6;
-}
-
-.sortable-chosen {
-  background: var(--accent-gold-glow);
-}
-
-/* Sidebar transitions */
-.sidebar-slide-enter-active,
-.sidebar-slide-leave-active {
-  transition: transform 0.25s ease;
-}
-
-.sidebar-slide-enter-from,
-.sidebar-slide-leave-to {
-  transform: translateX(-100%);
-}
-
-.sidebar-fade-enter-active,
-.sidebar-fade-leave-active {
-  transition: opacity 0.25s ease;
-}
-
-.sidebar-fade-enter-from,
-.sidebar-fade-leave-to {
-  opacity: 0;
-}
-</style>

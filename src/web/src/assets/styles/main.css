@@ -162,7 +162,6 @@
   --z-fab: 150;       /* the agent's floating button */
   --z-popover: 300;   /* menus and popovers opened from a button */
   --z-overlay: 1200;  /* dialogs and sheets, above map controls (Leaflet: 1000) */
-  --z-sidebar: 1300;  /* the navigation drawer */
   --z-chat: 1400;     /* the agent's chat */
   --z-dialog: 2000;   /* confirmations, and dialogs opened over the others */
   --z-toast: 3000;    /* toasts and banners */

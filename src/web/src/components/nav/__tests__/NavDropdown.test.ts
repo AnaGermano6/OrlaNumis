@@ -6,10 +6,10 @@ import NavDropdown from '../NavDropdown.vue'
 const route = reactive({ fullPath: '/' })
 vi.mock('vue-router', () => ({ useRoute: () => route }))
 
-function mountDropdown(hover: boolean) {
+function mountDropdown(hover: boolean, sheet = false) {
   return mount(NavDropdown, {
     attachTo: document.body,
-    props: { label: 'Sets', hover },
+    props: { label: 'Sets', hover, sheet },
     slots: { button: 'Sets', default: '<a href="/sets">My sets</a>' },
   })
 }
@@ -47,6 +47,16 @@ describe('NavDropdown', () => {
     route.fullPath = '/sets'
     await wrapper.vm.$nextTick()
     expect(wrapper.find('a').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it("on a phone opens its list across the screen, under the bar", async () => {
+    const wrapper = mountDropdown(false, true)
+    await wrapper.get('button').trigger('click')
+    const panel = wrapper.get('[data-sheet]')
+    expect(panel.classes()).toEqual(expect.arrayContaining(['fixed', 'inset-x-2']))
+    expect(panel.classes()).not.toContain('absolute')
+    expect(panel.find('a').exists()).toBe(true)
     wrapper.unmount()
   })
 })
