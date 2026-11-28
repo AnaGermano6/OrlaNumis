@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -40,6 +41,10 @@ type ChecklistDefinition struct {
 	Challenge string  `json:"challenge,omitempty" enums:"euro-countries,joint-issue,annual-series,escudo-types,reis-types"`
 	// Year is the annual series' or the joint issue's.
 	Year int `json:"year,omitempty"`
+	// MintMarks lists Germany's €2 coins once for each of its five mints
+	// (A, D, F, G, J), each filled by a coin of that mint mark: they are
+	// struck in all five. Only for Germany's catalogue, in euros.
+	MintMarks bool `json:"mintMarks,omitempty"`
 }
 
 // ParseChecklistDefinition reads and checks a checklist set's definition.
@@ -65,6 +70,9 @@ func ParseChecklistDefinition(raw map[string]interface{}) (ChecklistDefinition, 
 		if definition.FaceValue < 0 {
 			return ChecklistDefinition{}, fmt.Errorf("checklist face value must not be negative")
 		}
+		if definition.MintMarks && (definition.Country != "DE" || definition.Currency != "") {
+			return ChecklistDefinition{}, fmt.Errorf("mint marks are only for Germany's euro coins")
+		}
 		definition.Challenge, definition.Year = "", 0
 	case ChecklistSourceChallenge:
 		switch definition.Challenge {
@@ -85,7 +93,7 @@ func ParseChecklistDefinition(raw map[string]interface{}) (ChecklistDefinition, 
 		default:
 			return ChecklistDefinition{}, fmt.Errorf("checklist challenge is not known")
 		}
-		definition.Currency, definition.FaceValue = "", 0
+		definition.Currency, definition.FaceValue, definition.MintMarks = "", 0, false
 	default:
 		return ChecklistDefinition{}, fmt.Errorf("checklist source must be catalogue or challenge")
 	}
@@ -123,6 +131,9 @@ type ChecklistSlot struct {
 	CoinImage string `json:"coinImage,omitempty"`
 	// CoinValue is the current value of the coin filling the slot.
 	CoinValue *float64 `json:"coinValue,omitempty"`
+	// MintMark is the mint of a slot of Germany's coins listed once for
+	// each of its mints (A, D, F, G, J); empty otherwise.
+	MintMark string `json:"mintMark,omitempty"`
 	// Release is the catalogue's coin a slot not filled is (a catalogue's
 	// or a joint issue's), to save it to the wishlist as the catalogue does.
 	Release *CoinRelease `json:"release,omitempty"`
@@ -257,7 +268,17 @@ func catalogueSlots(coins []CoinRelease, definition ChecklistDefinition) []Check
 		if definition.FaceValue != 0 && !releaseHasFaceValue(coin, definition.FaceValue) {
 			continue
 		}
-		slots = append(slots, catalogueSlot(coin))
+		slot := catalogueSlot(coin)
+		// A €2 coin, struck in each of Germany's mints: a slot for each.
+		if definition.MintMarks && releaseHasFaceValue(coin, 2) {
+			for _, mark := range germanMintMarks {
+				marked := slot
+				marked.Key, marked.MintMark = slot.Key+"#"+mark, mark
+				slots = append(slots, marked)
+			}
+			continue
+		}
+		slots = append(slots, slot)
 	}
 	return slots
 }
@@ -340,20 +361,76 @@ func (s *SetChecklistService) catalogueChecklist(ctx context.Context, userID uin
 	if len(slots) == 0 {
 		return slots, nil
 	}
-	owned := s.ownedCatalogueKeys(ctx, coins, definition.Country)
-	keys := map[string][]string{}
-	for _, coin := range catalogue {
-		keys[coin.Keys[0]] = coin.Keys
+	// The coins of each mint mark fill that mint's slots; the others, any coin's.
+	owned := map[string]map[string]uint{"": s.ownedCatalogueKeys(ctx, coins, definition.Country)}
+	if definition.MintMarks {
+		for mark, ofMark := range byMintMark(coins) {
+			owned[mark] = s.ownedCatalogueKeys(ctx, ofMark, definition.Country)
+		}
 	}
 	for i := range slots {
-		for _, key := range keys[slots[i].Key] {
-			if coinID, ok := owned[key]; ok {
-				fill(&slots[i], byID[coinID])
-				break
-			}
+		if coinID, ok := identifiedBy(*slots[i].Release, owned[slots[i].MintMark]); ok {
+			fill(&slots[i], byID[coinID])
 		}
 	}
 	return slots, nil
+}
+
+// germanMintMarks are the letters of Germany's mints: Berlin, Munich,
+// Stuttgart, Karlsruhe and Hamburg.
+var germanMintMarks = []string{"A", "D", "F", "G", "J"}
+
+// germanMintCities are the mints' names in the languages a coin may give them.
+var germanMintCities = map[string]string{
+	"berlin": "A", "berlim": "A", "münchen": "D", "munchen": "D", "muenchen": "D", "munich": "D", "munique": "D",
+	"stuttgart": "F", "estugarda": "F", "karlsruhe": "G", "hamburg": "J", "hamburgo": "J",
+}
+
+var (
+	mintMarkInBrackets = regexp.MustCompile(`\(([ADFGJ])\)`)
+	mintMarkAlone      = regexp.MustCompile(`(?:^|[\s,;/-])([ADFGJ])(?:$|[\s,;/-])`)
+)
+
+// GermanMintMark reads a German coin's mint mark from its mint: "D",
+// "Munique (D)", "Hamburgo"; "" when it says none, or names several mints
+// (Numista's list of the mints a type was struck in).
+func GermanMintMark(mint string) string {
+	mint = strings.TrimSpace(mint)
+	if len(mint) == 1 && strings.Contains("ADFGJ", strings.ToUpper(mint)) {
+		return strings.ToUpper(mint)
+	}
+	if match := mintMarkInBrackets.FindStringSubmatch(mint); match != nil {
+		return match[1]
+	}
+	lower := strings.ToLower(mint)
+	named := map[string]bool{}
+	for city, letter := range germanMintCities {
+		if strings.Contains(lower, city) {
+			named[letter] = true
+		}
+	}
+	if len(named) == 1 {
+		for letter := range named {
+			return letter
+		}
+	}
+	if len(named) == 0 {
+		if match := mintMarkAlone.FindStringSubmatch(mint); match != nil {
+			return match[1]
+		}
+	}
+	return ""
+}
+
+// byMintMark groups coins by the German mint mark they bear; those without one are left out.
+func byMintMark(coins []models.Coin) map[string][]models.Coin {
+	groups := map[string][]models.Coin{}
+	for _, coin := range coins {
+		if mark := GermanMintMark(coin.Mint); mark != "" {
+			groups[mark] = append(groups[mark], coin)
+		}
+	}
+	return groups
 }
 
 // MarkWishlist tells the slots not filled which coin of the wishlist is
@@ -382,21 +459,25 @@ func (s *SetChecklistService) MarkWishlist(ctx context.Context, userID uint, slo
 		return err
 	}
 	byType := map[int]uint{}
-	queries := []CoinPhotoQuery{}
+	// Only a coin of one of the slots' countries can be one of theirs; a
+	// slot of a mint, only a coin of its mint mark.
+	queries := map[string][]CoinPhotoQuery{}
 	for i := range wishlist {
 		if id := NumistaTypeIDForCoin(&wishlist[i]); id != 0 && byType[id] == 0 {
 			byType[id] = wishlist[i].ID
 		}
-		// Only a coin of one of the slots' countries can be one of theirs.
 		if countries[CatalogueCountryCode(wishlist[i].Country)] {
 			query := CoinPhotoQueryFor(&wishlist[i])
 			query.CachedTypesOnly = true
-			queries = append(queries, query)
+			queries[""] = append(queries[""], query)
+			if mark := GermanMintMark(wishlist[i].Mint); mark != "" {
+				queries[mark] = append(queries[mark], query)
+			}
 		}
 	}
-	keys := map[string]uint{}
-	if len(queries) > 0 {
-		keys = s.releases.OwnedKeys(ctx, queries, s.photos)
+	keys := map[string]map[string]uint{}
+	for mark, ofMark := range queries {
+		keys[mark] = s.releases.OwnedKeys(ctx, ofMark, s.photos)
 	}
 	for i := range slots {
 		slot := &slots[i]
@@ -405,7 +486,7 @@ func (s *SetChecklistService) MarkWishlist(ctx context.Context, userID uint, slo
 		}
 		var coinID uint
 		if slot.Release != nil {
-			coinID, _ = identifiedBy(*slot.Release, keys)
+			coinID, _ = identifiedBy(*slot.Release, keys[slot.MintMark])
 		} else if id := typeSlotID(slot.Key); id != 0 {
 			coinID = byType[id]
 		}

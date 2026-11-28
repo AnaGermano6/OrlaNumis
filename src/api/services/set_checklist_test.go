@@ -533,3 +533,79 @@ func TestSetService_SmartCriteriaCanBeEdited(t *testing.T) {
 		t.Fatal("a standard set got criteria")
 	}
 }
+
+func TestGermanMintMark(t *testing.T) {
+	for mint, want := range map[string]string{
+		"D": "D", "j": "J", "Munique (D)": "D", "Berlin (A)": "A", "Hamburgo": "J", "Staatliche Münze Stuttgart": "F",
+		"Karlsruhe, G": "G", "Prägestätte A": "A",
+		// None, another letter, or every mint a type was struck in.
+		"": "", "B": "", "Lisboa": "", "Berlin, München, Stuttgart, Karlsruhe, Hamburg": "",
+	} {
+		if got := GermanMintMark(mint); got != want {
+			t.Errorf("GermanMintMark(%q) = %q, want %q", mint, got, want)
+		}
+	}
+}
+
+func TestChecklistSlots_GermanysCoinsByMintMark(t *testing.T) {
+	test := newChecklistTest(t)
+	thuringia := "2 euro – Thüringen (Wartburg)"
+	munich := test.coin(t, models.Coin{Name: thuringia, Country: "Alemanha", Denomination: "2 euro", Year: checklistYear(2022), Mint: "D"}, "coins/erasmus-d.jpg")
+	hamburg := test.coin(t, models.Coin{Name: thuringia, Country: "Alemanha", Denomination: "2 euro", Year: checklistYear(2022), Mint: "Hamburgo"})
+	// Wanted from Karlsruhe.
+	karlsruhe := test.coin(t, models.Coin{Name: thuringia, Country: "Alemanha", Denomination: "2 euro", Year: checklistYear(2022), Mint: "G", IsWishlist: true})
+	ctx := context.Background()
+
+	definition, err := ParseChecklistDefinition(map[string]interface{}{"source": "catalogue", "country": "DE", "mintMarks": true})
+	if err != nil || !definition.MintMarks {
+		t.Fatalf("definition = %+v, %v", definition, err)
+	}
+	slots, err := test.checklist.Slots(ctx, 1, definition)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := test.checklist.MarkWishlist(ctx, 1, slots); err != nil {
+		t.Fatal(err)
+	}
+	// Each €2 coin of Germany once for each mint, filled by the coin of its mint mark.
+	got := []string{}
+	for _, slot := range slots {
+		if slot.Title != "Bundeslander series – Thuringia" {
+			continue
+		}
+		got = append(got, fmt.Sprintf("%s %v %d %v %d", slot.MintMark, slot.Owned, slot.CoinID, slot.Wishlist, slot.WishlistCoinID))
+		if !strings.HasSuffix(slot.Key, "DE-thueringen.jpg#"+slot.MintMark) {
+			t.Fatalf("key = %q", slot.Key)
+		}
+	}
+	want := []string{"A false 0 false 0", fmt.Sprintf("D true %d false 0", munich.ID), "F false 0 false 0", fmt.Sprintf("G false 0 true %d", karlsruhe.ID), fmt.Sprintf("J true %d false 0", hamburg.ID)}
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("Thuringia slots = %v\nwant %v", got, want)
+	}
+	for _, slot := range slots {
+		if slot.MintMark == "" || slot.FaceValue != 2 {
+			t.Fatalf("a slot of Germany's €2 coins without its mint = %+v", slot)
+		}
+	}
+
+	// Without the option, a coin once, filled by any mint.
+	slots, _ = test.checklist.Slots(ctx, 1, ChecklistDefinition{Source: ChecklistSourceCatalogue, Country: "DE"})
+	for _, slot := range slots {
+		if slot.MintMark != "" || strings.Contains(slot.Key, "#") {
+			t.Fatalf("slot = %+v", slot)
+		}
+	}
+
+	// Only Germany's euro coins have mints.
+	for _, raw := range []map[string]interface{}{
+		{"source": "catalogue", "country": "PT", "mintMarks": true},
+		{"source": "catalogue", "country": "PT", "currency": "PTE", "mintMarks": true},
+	} {
+		if _, err := ParseChecklistDefinition(raw); err == nil {
+			t.Fatalf("%v was taken", raw)
+		}
+	}
+	if definition, _ := ParseChecklistDefinition(map[string]interface{}{"source": "challenge", "challenge": "euro-countries", "mintMarks": true}); definition.MintMarks {
+		t.Fatal("a challenge keeps no mints")
+	}
+}

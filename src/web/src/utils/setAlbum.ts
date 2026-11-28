@@ -14,6 +14,8 @@ export interface AlbumSlot {
   year?: number | null
   /** The country's name, to group by. */
   country?: string
+  /** The mint of Germany's coins listed once for each: A, D, F, G or J. */
+  mintMark?: string
   /** The flag before the title, when the title is the country. */
   flag?: string
   owned: boolean
@@ -67,6 +69,7 @@ export function checklistAlbumSlot(slot: ChecklistSlot, definition: ChecklistDef
   }
   const country = slot.country ? releaseCountryName(slot.country) : ''
   if (definition.source === 'catalogue') {
+    if (slot.mintMark) album.mintMark = slot.mintMark
     album.detail = (slot.faceValues ?? (slot.faceValue ? [slot.faceValue] : [])).map((value) => formatFaceValue(value, slot.currency)).join(' · ')
   } else if (definition.challenge === 'escudo-types' || definition.challenge === 'reis-types') {
     // A type: its face value and look, and the years it was struck in.
@@ -124,6 +127,7 @@ export function checklistDescription(definition: ChecklistDefinition): string {
     const parts = [t('sets.album.fromCatalogue'), withFlagOfCode(definition.country, releaseCountryName(definition.country ?? ''))]
     if (definition.currency === 'PTE') parts.push(t('sets.catalogue.currencies.PTE'))
     if (definition.faceValue) parts.push(formatFaceValue(definition.faceValue, definition.currency || undefined))
+    if (definition.mintMarks) parts.push(t('sets.album.byMint'))
     return parts.join(' · ')
   }
   switch (definition.challenge) {

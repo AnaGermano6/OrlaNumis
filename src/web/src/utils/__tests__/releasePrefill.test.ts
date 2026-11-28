@@ -126,6 +126,12 @@ describe('release prefill', () => {
     expect(gold.references).toEqual(numista.references)
   })
 
+  it("saves a coin of one of Germany's mints with its letter", () => {
+    const coin = buildReleaseWishlistCoin(release({ source: 'ecb', kind: 'commemorative', country: 'DE', title: 'Wartburg', faceValue: 2, from: '2022-02' }), OPTIONS, 'G')
+    expect(coin).toEqual(expect.objectContaining({ name: '2 euro 2022 – Wartburg (G)', mint: 'G', country: 'Alemanha', isWishlist: true }))
+    expect(buildReleaseWishlistCoin(release({}), OPTIONS).mint).toBeUndefined()
+  })
+
   it("saves a type set's type to the wishlist by its Numista type: its face value, the years it was struck in, no longer legal tender", () => {
     expect(buildTypeWishlistCoin({ key: 'type:501', title: '50 Centavos', country: 'PT', year: 1927, toYear: 1968, faceValue: 0.5, currency: 'PTE', pageUrl: 'https://pt.numista.com/catalogue/pieces501.html', owned: false }, OPTIONS)).toEqual({
       name: '50 Centavos',

@@ -131,6 +131,8 @@ export interface ChecklistDefinition {
   challenge?: ChecklistChallenge
   /** The annual series' or the joint issue's year. */
   year?: number
+  /** Germany's €2 coins once for each of its mints (A, D, F, G, J). */
+  mintMarks?: boolean
 }
 
 /** A coin a checklist set lists, filled by a coin of the collection or not. */
@@ -155,6 +157,8 @@ export interface ChecklistSlot {
   coinName?: string
   coinImage?: string
   coinValue?: number
+  /** The mint of a slot of Germany's coins listed once for each of its mints: A, D, F, G or J. */
+  mintMark?: string
   /** A slot not filled: the catalogue's coin it is (a catalogue's or a joint issue's), to save it to the wishlist. */
   release?: CoinRelease
   /** A slot not filled whose coin is on the wishlist, and that wishlist coin. */

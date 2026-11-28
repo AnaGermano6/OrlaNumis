@@ -4617,6 +4617,11 @@ definitions:
         type: string
       key:
         type: string
+      mintMark:
+        description: |-
+          MintMark is the mint of a slot of Germany's coins listed once for
+          each of its mints (A, D, F, G, J); empty otherwise.
+        type: string
       owned:
         type: boolean
       pageUrl:

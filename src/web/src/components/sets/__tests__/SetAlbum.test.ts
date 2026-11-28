@@ -119,7 +119,7 @@ describe('SetAlbum', () => {
 
     await heart.trigger('click')
     await flushPromises()
-    expect(wishlist.saveToWishlist).toHaveBeenCalledWith(rotary)
+    expect(wishlist.saveToWishlist).toHaveBeenCalledWith(rotary, undefined)
     expect(heart.attributes('aria-pressed')).toBe('true')
     expect(places[0]!.get('[data-testid="album-wishlist"]').text()).toBe('Na lista de desejos')
     expect(wishlist.showToast).toHaveBeenLastCalledWith('Guardada na lista de desejos: Rotary', 'success')
@@ -144,5 +144,29 @@ describe('SetAlbum', () => {
   it('offers no heart on the places of a set the page acts on', () => {
     const wrapper = mount(SetAlbum, { props: { slots: [{ key: 'x', title: 'Alvo', owned: false, wish: { type: { key: 'type:1', owned: false } } }], selectable: true }, global: { stubs } })
     expect(wrapper.find('[data-testid="album-wish"]').exists()).toBe(false)
+  })
+
+  it("shows Germany's coins by mint: the letter by the year, grouped by mint, saved to the wishlist with it", async () => {
+    vi.clearAllMocks()
+    const wartburg = { source: 'ecb', kind: 'commemorative', country: 'DE', title: 'Wartburg', faceValue: 2, imageUrl: '', pageUrl: '', from: '2022-02', to: '2022-12', upcoming: false, owned: false } as const
+    const slots: AlbumSlot[] = ['A', 'D', 'F', 'G', 'J'].map((mint) => ({
+      key: `w#${mint}`, title: 'Wartburg', year: 2022, mintMark: mint, owned: mint === 'D', coinId: mint === 'D' ? 4 : undefined, wish: mint === 'D' ? undefined : { release: wartburg },
+    }))
+    wishlist.saveToWishlist.mockResolvedValue({ result: 'saved', coinId: 40 })
+    const wrapper = mount(SetAlbum, { props: { slots }, global: { stubs } })
+
+    const year = wrapper.findAll('[data-testid="album-year"]')
+    expect(year.map((node) => node.text())).toEqual(['2022 · A', '2022 · D', '2022 · F', '2022 · G', '2022 · J'])
+    expect(year[1]!.attributes('title')).toBe('Munique')
+
+    await wrapper.get('[data-testid="album-group-mint"]').trigger('click')
+    expect(wrapper.findAll('[data-testid="album-section"]').map((node) => node.text().replace(/\s+/g, ' '))).toEqual([
+      'A · Berlim · 0 de 1', 'D · Munique · 1 de 1', 'F · Estugarda · 0 de 1', 'G · Karlsruhe · 0 de 1', 'J · Hamburgo · 0 de 1',
+    ])
+
+    await wrapper.findAll('[data-testid="album-slot"]')[3]!.get('[data-testid="album-wish"]').trigger('click')
+    await flushPromises()
+    expect(wishlist.saveToWishlist).toHaveBeenCalledWith(wartburg, 'G')
+    expect(wishlist.showToast).toHaveBeenLastCalledWith('Guardada na lista de desejos: Wartburg (G)', 'success')
   })
 })

@@ -103,17 +103,19 @@ export function buildReleasePrefill(release: CoinRelease, options: ReleasePrefil
 const SHOPS: Array<CoinRelease['source']> = ['incm', 'mdp', 'moe']
 
 /** The wishlist coin of a release, as saved at once: its source page in the notes unless it is a shop's. */
-export function buildReleaseWishlistCoin(release: CoinRelease, options: ReleasePrefillOptions): CoinMutationPayload {
+export function buildReleaseWishlistCoin(release: CoinRelease, options: ReleasePrefillOptions, mint?: string): CoinMutationPayload {
   const { fields, references } = buildReleasePrefill(release, options)
   const shop = SHOPS.includes(release.source)
   const source = !shop && release.pageUrl ? t('addCoin.release.source', { source: releaseSourceName(release.source), url: release.pageUrl }) : ''
   return {
-    name: fields.name,
+    // A coin of one of Germany's mints: its letter in its name, and its mint.
+    name: mint ? clip(`${fields.name} (${mint})`, 200) : fields.name,
     category: fields.category,
     material: fields.material,
     denomination: fields.denomination,
     year: fields.year,
     country: fields.country || undefined,
+    mint: mint || undefined,
     circulation: fields.circulation,
     rarity: fields.rarity || undefined,
     referenceUrl: shop ? release.pageUrl : undefined,

@@ -69,6 +69,12 @@ describe('set album', () => {
     expect(checklistAlbumSlot({ key: 'country:FR', country: 'FR', owned: false }, { source: 'challenge', challenge: 'euro-countries' }).wish).toBeUndefined()
   })
 
+  it("shows the mint of Germany's coins listed once for each", () => {
+    const slot = checklistAlbumSlot({ key: 'ecb:wartburg#D', title: 'Wartburg', country: 'DE', year: 2022, faceValue: 2, mintMark: 'D', owned: false }, { source: 'catalogue', country: 'DE', mintMarks: true })
+    expect(slot).toEqual(expect.objectContaining({ title: 'Wartburg', mintMark: 'D', year: 2022 }))
+    expect(checklistDescription({ source: 'catalogue', country: 'DE', mintMarks: true })).toBe('Catálogo · 🇩🇪 Alemanha · Uma por casa da moeda')
+  })
+
   it("describes what a checklist set lists", () => {
     expect(nbsp(checklistDescription({ source: 'catalogue', country: 'PT', faceValue: 2 }))).toBe('Catálogo · 🇵🇹 Portugal · 2 €')
     expect(checklistDescription({ source: 'catalogue', country: 'PT', currency: 'PTE', faceValue: 100 })).toBe('Catálogo · 🇵🇹 Portugal · Escudos · 100 escudos')

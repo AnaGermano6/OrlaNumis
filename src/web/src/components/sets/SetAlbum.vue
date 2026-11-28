@@ -95,7 +95,7 @@
             <span class="flex min-w-0 flex-1 flex-col gap-1 p-3">
               <span v-if="slot.detail" class="truncate text-label font-semibold uppercase tracking-[0.08em] text-text-muted" :title="slot.detail">{{ slot.detail }}</span>
               <span class="line-clamp-2 text-body font-medium leading-snug" :class="slot.owned ? 'text-text-primary' : 'text-text-secondary'" :title="slot.title" data-testid="album-title"><span v-if="slot.flag" class="mr-1" aria-hidden="true" data-testid="album-flag">{{ slot.flag }}</span>{{ slot.title }}</span>
-              <span v-if="slot.year" class="text-chip text-gold">{{ slot.year }}</span>
+              <span v-if="slot.year || slot.mintMark" class="text-chip text-gold" :title="slot.mintMark ? mintName(slot.mintMark) : undefined" data-testid="album-year">{{ [slot.year, slot.mintMark].filter(Boolean).join(' · ') }}</span>
             </span>
           </component>
           <!-- A coin not had: the wishlist's heart, to save it there or take it off. -->
@@ -137,7 +137,7 @@ import type { AlbumSlot } from '@/utils/setAlbum'
 import { formatNumber, formatShare } from '@/utils/numberFormat'
 
 const SHOW = ['all', 'owned', 'missing'] as const
-type Grouping = 'none' | 'year' | 'country'
+type Grouping = 'none' | 'year' | 'country' | 'mint'
 
 const props = withDefaults(defineProps<{
   slots: AlbumSlot[]
@@ -156,11 +156,12 @@ const ownedCount = computed(() => props.slots.filter((slot) => slot.owned).lengt
 const missingCount = computed(() => props.slots.length - ownedCount.value)
 const percent = computed(() => props.slots.length ? Math.round((ownedCount.value / props.slots.length) * 100) : 0)
 
-// Grouping by year or country only when the places differ in it.
+// Grouping by year, country or mint only when the places differ in it.
 const groupOptions = computed((): Grouping[] => {
   const options: Grouping[] = ['none']
   if (new Set(props.slots.map((slot) => slot.year || 0)).size > 1) options.push('year')
   if (new Set(props.slots.map((slot) => slot.country ?? '')).size > 1) options.push('country')
+  if (new Set(props.slots.map((slot) => slot.mintMark ?? '')).size > 1) options.push('mint')
   return options
 })
 watch(groupOptions, (options) => {
@@ -170,12 +171,12 @@ watch(groupOptions, (options) => {
 const shown = computed(() => props.slots.filter((slot) => show.value === 'all' || (show.value === 'owned') === slot.owned))
 
 // The places in sections: one without a title, or one per year (newest
-// first) or country (by name), the places without one last.
+// first), country (by name) or mint (by letter), the places without one last.
 const sections = computed(() => {
   if (group.value === 'none') return shown.value.length ? [{ id: 'all', title: '', country: '', slots: shown.value, owned: ownedOf(shown.value) }] : []
   const byKey = new Map<string, AlbumSlot[]>()
   for (const slot of shown.value) {
-    const key = group.value === 'year' ? String(slot.year || '') : (slot.country ?? '')
+    const key = group.value === 'year' ? String(slot.year || '') : group.value === 'mint' ? (slot.mintMark ?? '') : (slot.country ?? '')
     byKey.set(key, [...(byKey.get(key) ?? []), slot])
   }
   const keys = [...byKey.keys()].sort((a, b) => {
@@ -184,7 +185,7 @@ const sections = computed(() => {
   })
   return keys.map((key) => ({
     id: key || 'other',
-    title: key || t('sets.album.noGroup'),
+    title: !key ? t('sets.album.noGroup') : group.value === 'mint' ? `${key} · ${mintName(key)}` : key,
     country: group.value === 'country' ? key : '',
     slots: byKey.get(key) ?? [],
     owned: ownedOf(byKey.get(key) ?? []),
@@ -208,9 +209,11 @@ function wishlistCoinOf(slot: AlbumSlot): number | null {
   return wish ? wish.coinId : slot.wishlistCoinId ?? null
 }
 
-// The coin's name: the catalogue's (a joint issue's place is titled by its country).
+// The coin's name: the catalogue's (a joint issue's place is titled by its
+// country), with its mint's letter for one of Germany's mints.
 function wishTitle(slot: AlbumSlot): string {
-  return slot.wish && 'release' in slot.wish ? slot.wish.release.title : slot.title
+  const title = slot.wish && 'release' in slot.wish ? slot.wish.release.title : slot.title
+  return slot.mintMark ? `${title} (${slot.mintMark})` : title
 }
 
 function wishLabel(slot: AlbumSlot): string {
@@ -236,7 +239,7 @@ async function toggleWish(slot: AlbumSlot) {
       return
     }
     try {
-      const saved = 'release' in wish ? await saveToWishlist(wish.release) : await saveTypeToWishlist(wish.type)
+      const saved = 'release' in wish ? await saveToWishlist(wish.release, slot.mintMark) : await saveTypeToWishlist(wish.type)
       wishes.set(slot.key, { on: true, coinId: saved.coinId ?? null })
       showToast(saved.result === 'saved'
         ? t('collectionOverview.releases.savedWishlist', { title: wishTitle(slot) })
@@ -247,6 +250,11 @@ async function toggleWish(slot: AlbumSlot) {
   } finally {
     saving.delete(slot.key)
   }
+}
+
+// A German mint, by its letter: "Munique".
+function mintName(letter: string): string {
+  return ['A', 'D', 'F', 'G', 'J'].includes(letter) ? t(`sets.album.mints.${letter as 'A' | 'D' | 'F' | 'G' | 'J'}`) : letter
 }
 
 function ownedOf(slots: AlbumSlot[]): number {

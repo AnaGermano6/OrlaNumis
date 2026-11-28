@@ -37,8 +37,9 @@ export function useReleaseWishlist() {
     }
   }
 
-  async function saveToWishlist(release: CoinRelease): Promise<WishlistSave> {
-    const saved = await save((options) => buildReleaseWishlistCoin(release, options))
+  /** A coin of the releases or the catalogue; of one of Germany's mints, by its letter. */
+  async function saveToWishlist(release: CoinRelease, mint?: string): Promise<WishlistSave> {
+    const saved = await save((options) => buildReleaseWishlistCoin(release, options, mint))
     if (saved.result === 'saved' && saved.coinId) {
       try {
         await addOfficialCoinPhotos(saved.coinId, ['obverse', 'reverse'])
