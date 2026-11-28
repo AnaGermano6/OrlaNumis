@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import StatsHealthPage from '@/pages/StatsHealthPage.vue'
 import type { CollectionHealth } from '@/types'
+import { currentBackFallback } from '@/composables/useBackNavigation'
 
 const mockHealth: CollectionHealth = {
   overallScore: 85,
@@ -60,7 +61,7 @@ describe('StatsHealthPage', () => {
     expect(wrapper.findComponent({ name: 'CollectionHealthEmptyState' }).exists()).toBe(true)
   })
 
-  it('renders an arrow icon back button (not a text link) to /stats', () => {
+  it("names the statistics for the top bar's arrow, with no back link of its own", () => {
     store.collectionHealth = mockHealth
     store.healthLoading = false
 
@@ -74,9 +75,8 @@ describe('StatsHealthPage', () => {
       },
     })
 
-    const backLink = wrapper.find('a[href="/stats"]')
-    expect(backLink.exists()).toBe(true)
-    // Should not contain the text "Back to Stats" — it's an icon-only button
-    expect(backLink.text().trim()).toBe('')
+    expect(wrapper.find('a[href="/stats"]').exists()).toBe(false)
+    expect(currentBackFallback()).toEqual({ to: '/stats', label: 'Back to Stats' })
+    wrapper.unmount()
   })
 })

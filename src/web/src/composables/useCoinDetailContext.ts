@@ -2,13 +2,12 @@
 // This composable provides shared coin loading logic for the overview page and all section pages
 
 import { computed, onMounted } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { useCoinsStore } from '@/stores/coins'
 import type { Coin } from '@/types'
 
 export function useCoinDetailContext() {
   const route = useRoute()
-  const router = useRouter()
   const store = useCoinsStore()
 
   const coinId = computed(() => Number(route.params.id))
@@ -27,12 +26,6 @@ export function useCoinDetailContext() {
     }
   }
 
-  function navigateToOverview() {
-    if (coinId.value) {
-      router.push(`/coin/${coinId.value}`)
-    }
-  }
-
   onMounted(() => {
     loadCoin()
   })
@@ -43,6 +36,5 @@ export function useCoinDetailContext() {
     loading,
     loadCoin,
     refreshCoin,
-    navigateToOverview,
   }
 }

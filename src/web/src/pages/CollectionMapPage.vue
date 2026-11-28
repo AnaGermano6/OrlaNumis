@@ -1,15 +1,11 @@
 <template>
   <div class="container flex flex-col gap-4 pb-10">
     <DesktopPageContext :title="t('map.title')">
-      <template #actions>
-        <AppIconButton to="/stats" :title="t('stats.backToStats')"><ArrowLeft :size="20" /></AppIconButton>
-      </template>
       <header class="page-header flex-row items-center">
         <div>
           <p class="section-label">{{ t('stats.insights') }}</p>
           <h1>{{ t('map.title') }}</h1>
         </div>
-        <router-link class="btn btn-secondary btn-sm" to="/stats" :aria-label="t('stats.backToStats')"><ArrowLeft :size="20" /></router-link>
       </header>
     </DesktopPageContext>
 
@@ -130,11 +126,10 @@
 // country, a continent's country or a mint lists its coins.
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowLeft } from 'lucide-vue-next'
 import { getCoinStatusGroups, getCoins, getMintLocations } from '@/api/client'
 import type { Coin } from '@/types'
-import AppIconButton from '@/components/ui/AppIconButton.vue'
 import DesktopPageContext from '@/components/DesktopPageContext.vue'
+import { useBackFallback } from '@/composables/useBackNavigation'
 import CountryCoinsMap, { type MapOverlay, type MapPin } from '@/components/map/CountryCoinsMap.vue'
 import MapContinentSummary from '@/components/map/MapContinentSummary.vue'
 import MapControlsPanel from '@/components/map/MapControlsPanel.vue'
@@ -172,6 +167,8 @@ const PAGE_SIZE = 100
 
 const route = useRoute()
 const router = useRouter()
+// The top bar's arrow: back to the statistics when the map was opened otherwise than from a page.
+useBackFallback('/stats', () => t('stats.backToStats'))
 const store = useCoinsStore()
 
 const loading = ref(true)

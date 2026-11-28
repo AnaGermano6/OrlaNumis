@@ -402,8 +402,9 @@ async function handleDelete() {
   if (!coin.value || !await showConfirm(t('coinDetail.confirmDelete'), { title: t('coinDetail.deleteTitle'), variant: 'danger' })) return
   const coinId = coin.value.id
   await deleteCoin(coinId)
-  // Back to where it was listed: the banknotes, or the coin gallery.
-  router.push(isBanknote.value ? '/banknotes' : '/')
+  // Back to where it was listed: the banknotes, or the coin gallery, in the
+  // deleted coin's place (going back does not return to it).
+  router.replace(isBanknote.value ? '/banknotes' : '/')
 }
 
 async function handleDuplicate() {

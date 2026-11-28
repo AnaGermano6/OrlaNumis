@@ -1,19 +1,32 @@
 <template>
   <div class="flex min-h-screen flex-col">
-    <!-- The top bar: the brand, the menu (on a phone, only its icons) and,
-         on the right, adding a coin (a phone's), the language (a wider
-         screen's; a phone has it in Settings) and the account's menu. -->
+    <!-- The top bar: the arrow back (when there is a page to go back to; on
+         a phone in the brand's place), the brand, the menu (on a phone, only
+         its icons) and, on the right, adding a coin (a phone's), the
+         language (a wider screen's; a phone has it in Settings) and the
+         account's menu. Its links are the menu's (see useBackNavigation). -->
     <nav v-if="auth.isAuthenticated && !immersive" class="fixed inset-x-0 top-0 z-(--z-header) border-b border-border-subtle bg-surface/95 backdrop-blur-md">
       <div class="mx-auto flex h-[60px] max-w-[1200px] items-center justify-between gap-2 px-4 max-md:gap-1 max-md:px-2">
         <div class="flex min-w-0 flex-1 items-center gap-2 max-md:gap-1">
-          <router-link to="/collection" class="flex shrink-0 items-center gap-2 rounded-sm px-1.5 py-1.5 no-underline transition-colors hover:bg-gold-glow" :title="t('nav.collectionOverview')" data-testid="brand-home">
+          <button
+            v-if="backVisible"
+            type="button"
+            class="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-gold transition-colors hover:bg-gold-glow focus-visible:outline-2 focus-visible:outline-gold focus-visible:outline-offset-2"
+            :title="backLabel"
+            :aria-label="backLabel"
+            data-testid="app-back"
+            @click="goBack"
+          >
+            <ArrowLeft :size="22" aria-hidden="true" />
+          </button>
+          <router-link v-if="!(isMobile && backVisible)" :to="menuLink('/collection')" class="flex shrink-0 items-center gap-2 rounded-sm px-1.5 py-1.5 no-underline transition-colors hover:bg-gold-glow" :title="t('nav.collectionOverview')" data-testid="brand-home">
             <img src="/coin-logo.jpg" :alt="t('app.brandFull')" class="h-9 w-9 rounded-full border-2 border-gold-dim object-cover" />
             <span class="hidden font-display text-lg font-semibold whitespace-nowrap text-gold xl:inline">Orla Numis</span>
           </router-link>
           <TopNavMenu :items="menuItems" :compact="isMobile" class="min-w-0" :class="{ 'flex-1': isMobile }" @action="handleMenuAction" />
         </div>
         <div class="flex shrink-0 items-center gap-1">
-          <router-link v-if="isMobile" to="/add" class="relative flex items-center justify-center rounded-sm p-1.5 text-text-secondary no-underline transition-colors hover:bg-gold-glow hover:text-gold" :aria-label="t('nav.addCoin')" :title="t('nav.addCoin')" data-testid="add-coin">
+          <router-link v-if="isMobile" :to="menuLink('/add')" class="relative flex items-center justify-center rounded-sm p-1.5 text-text-secondary no-underline transition-colors hover:bg-gold-glow hover:text-gold" :aria-label="t('nav.addCoin')" :title="t('nav.addCoin')" data-testid="add-coin">
             <Plus :size="20" />
           </router-link>
           <LanguageSwitcher v-if="!isMobile" class="mx-1" />
@@ -25,10 +38,10 @@
             data-testid="account-menu"
           >
             <template #button><CircleUserRound :size="22" /></template>
-            <router-link to="/settings" :class="[ACCOUNT_ITEM, isMobile ? 'py-3 text-base' : 'py-2 text-body']">
+            <router-link :to="menuLink('/settings')" :class="[ACCOUNT_ITEM, isMobile ? 'py-3 text-base' : 'py-2 text-body']">
               <Settings :size="16" aria-hidden="true" /> {{ t('nav.settings') }}
             </router-link>
-            <router-link v-if="auth.isAdmin" to="/admin" :class="[ACCOUNT_ITEM, isMobile ? 'py-3 text-base' : 'py-2 text-body']">
+            <router-link v-if="auth.isAdmin" :to="menuLink('/admin')" :class="[ACCOUNT_ITEM, isMobile ? 'py-3 text-base' : 'py-2 text-body']">
               <ShieldCheck :size="16" aria-hidden="true" /> {{ t('nav.admin') }}
             </router-link>
             <button type="button" :class="[ACCOUNT_ITEM, isMobile ? 'py-3 text-base' : 'py-2 text-body', 'w-full hover:!bg-red-400/10 hover:!text-red-400']" @click="handleLogout">
@@ -104,7 +117,7 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useRouter } from 'vue-router'
-import { CircleUserRound, Settings, ShieldCheck, LogOut, Bot, Plus } from 'lucide-vue-next'
+import { ArrowLeft, CircleUserRound, Settings, ShieldCheck, LogOut, Bot, Plus } from 'lucide-vue-next'
 import { updateProfile, getMe } from '@/api/client'
 import { useBulkSelect } from '@/composables/useBulkSelect'
 import { useLayout } from '@/composables/useLayout'
@@ -120,6 +133,7 @@ import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
 import TopNavMenu from '@/components/nav/TopNavMenu.vue'
 import NavDropdown from '@/components/nav/NavDropdown.vue'
 import { useNavMenu, type NavMenuItem } from '@/composables/useNavMenu'
+import { menuLink, useBackButton } from '@/composables/useBackNavigation'
 import { t } from '@/i18n'
 import { loadCoinVocabulary, resetCoinVocabulary } from '@/i18n/coinVocabulary'
 
@@ -157,6 +171,7 @@ interface OpenAgentChatEvent extends Event {
 const ACCOUNT_ITEM = 'flex items-center gap-2 border-0 bg-transparent px-4 text-left text-text-secondary no-underline transition-colors hover:bg-gold-glow hover:text-gold cursor-pointer'
 
 const { items: menuItems } = useNavMenu()
+const { visible: backVisible, label: backLabel, goBack } = useBackButton()
 
 // The menu's one section that opens no page: the agent's chat.
 function handleMenuAction(item: NavMenuItem) {

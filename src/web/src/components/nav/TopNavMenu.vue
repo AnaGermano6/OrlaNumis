@@ -22,7 +22,7 @@
           <router-link
             v-for="child in item.children"
             :key="child.id"
-            :to="child.to"
+            :to="menuLink(child.to)"
             class="block px-4 text-text-secondary no-underline transition-colors hover:bg-gold-glow hover:text-gold"
             :class="[compact ? 'py-3 text-base' : 'py-2 text-body', child.id === activeChild(item)?.id ? 'text-gold' : '']"
             :data-testid="`top-nav-${child.id}`"
@@ -44,7 +44,7 @@
         </button>
         <router-link
           v-else
-          :to="item.to"
+          :to="menuLink(item.to)"
           :class="[itemClass, isActive(item) ? ACTIVE : '']"
           :aria-label="item.label"
           :title="item.label"
@@ -67,6 +67,7 @@ import { useRoute } from 'vue-router'
 import { ChevronDown } from 'lucide-vue-next'
 import NavDropdown from '@/components/nav/NavDropdown.vue'
 import type { NavMenuItem } from '@/composables/useNavMenu'
+import { menuLink } from '@/composables/useBackNavigation'
 import { t } from '@/i18n'
 
 const props = withDefaults(defineProps<{

@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import SetInsightsPage from '@/pages/SetInsightsPage.vue'
+import { currentBackFallback } from '@/composables/useBackNavigation'
 
 const mockCreateSetSnapshot = vi.fn()
 const mockGetSet = vi.fn()
@@ -51,12 +52,13 @@ describe('SetInsightsPage', () => {
     expect(wrapper.text()).toContain('0.9/mo')
   })
 
-  it('navigates back to set detail', async () => {
+  it("names its set for the top bar's arrow, with no back button of its own", async () => {
     const wrapper = mount(SetInsightsPage)
     await flushPromises()
 
-    await wrapper.find('button.btn.btn-ghost').trigger('click')
-    expect(mockPush).toHaveBeenCalledWith({ name: 'set-detail', params: { id: 7 } })
+    expect(wrapper.find('button.btn.btn-ghost').exists()).toBe(false)
+    expect(currentBackFallback()).toEqual({ to: { name: 'set-detail', params: { id: 7 } }, label: 'Back to Set' })
+    wrapper.unmount()
   })
 
   it('captures a snapshot from the trend card action', async () => {

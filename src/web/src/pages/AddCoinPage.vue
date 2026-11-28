@@ -878,7 +878,8 @@ async function completeSavedCoin() {
   }
   saveCompletionError.value = ''
   await offerToLeaveWishlist(coinID)
-  await router.push(`/coin/${coinID}`)
+  // In the form's place: going back does not return to the form sent.
+  await router.replace(`/coin/${coinID}`)
 }
 
 async function retrySavedCoin() {

@@ -7,13 +7,13 @@ import AddCoinPage from '../AddCoinPage.vue'
 import { releaseAddRoute } from '@/utils/releasePrefill'
 
 const mocks = vi.hoisted(() => ({
-  add: vi.fn(), push: vi.fn(), listCatalogs: vi.fn(), importCoinImage: vi.fn(), alert: vi.fn(), upload: vi.fn(), official: vi.fn(),
+  add: vi.fn(), push: vi.fn(), replace: vi.fn(), listCatalogs: vi.fn(), importCoinImage: vi.fn(), alert: vi.fn(), upload: vi.fn(), official: vi.fn(),
   releaseType: vi.fn(), catalogType: vi.fn(), matches: vi.fn(), confirm: vi.fn(), remove: vi.fn(), toast: vi.fn(),
   route: { query: {} as Record<string, unknown> },
 }))
 vi.mock('vue-router', async (importOriginal) => {
   const actual = await importOriginal<typeof import('vue-router')>()
-  return { ...actual, useRoute: () => mocks.route, useRouter: () => ({ push: mocks.push }) }
+  return { ...actual, useRoute: () => mocks.route, useRouter: () => ({ push: mocks.push, replace: mocks.replace }) }
 })
 vi.mock('@/stores/coins', () => ({ useCoinsStore: () => ({ addCoin: mocks.add, removeCoin: mocks.remove }) }))
 vi.mock('@/composables/useToast', () => ({ useToast: () => ({ showToast: mocks.toast }) }))
@@ -113,7 +113,7 @@ describe('Add Coin from a new release', () => {
     })
     expect(payload.references).toBeUndefined()
     expect(mocks.official).toHaveBeenCalledWith(42, ['obverse', 'reverse'])
-    expect(mocks.push).toHaveBeenCalledWith('/coin/42')
+    expect(mocks.replace).toHaveBeenCalledWith('/coin/42')
   })
 
   it('saves a coin from Numista with its Numista reference, and one still to come to the wishlist', async () => {
@@ -223,7 +223,7 @@ describe('Add Coin from a new release', () => {
     )
     expect(mocks.remove).toHaveBeenCalledWith(7)
     expect(mocks.toast).toHaveBeenCalledWith('Taken off the wishlist.', 'success')
-    expect(mocks.push).toHaveBeenCalledWith('/coin/42')
+    expect(mocks.replace).toHaveBeenCalledWith('/coin/42')
 
     // Kept: nothing is deleted; and a coin on no wishlist asks nothing.
     mocks.add.mockClear()

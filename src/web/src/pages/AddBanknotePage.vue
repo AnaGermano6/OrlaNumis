@@ -203,14 +203,15 @@ async function save() {
       if (file) await uploadImage(banknoteId, file, side, primary, false)
       else if (remote) await importCoinImage(banknoteId, { url: remote.imageUrl, imageType: side, isPrimary: primary, credit: photoCreditLine(side, remote) })
     }
-    await router.push(`/coin/${banknoteId}`)
+    // In the form's place: going back does not return to the form sent.
+    await router.replace(`/coin/${banknoteId}`)
   } catch {
     if (banknoteId === null) {
       await showAlert(t('banknoteForm.saveFailed'), { title: t('common.error') })
     } else {
       // The note is saved; only a photo failed.
       await showAlert(t('banknoteForm.photoFailed'), { title: t('common.error') })
-      await router.push(`/coin/${banknoteId}`)
+      await router.replace(`/coin/${banknoteId}`)
     }
   } finally {
     saving.value = false

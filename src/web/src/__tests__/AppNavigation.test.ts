@@ -103,7 +103,7 @@ describe('App menu sections', () => {
     expect(source).toContain("labelKey: 'nav.identifyCoin'")
     expect(source).toContain("to: '/lookup'")
     // Adding a coin is the phone's button in the top bar.
-    expect(app).toContain('to="/add"')
+    expect(app).toContain(":to=\"menuLink('/add')\"")
     expect(app).toContain("t('nav.addCoin')")
     expect([en.nav.identifyCoin, en.nav.addCoin]).toEqual(['Identify Coin', 'Add Coin'])
   })
@@ -166,10 +166,14 @@ describe('App top bar', () => {
         <div>Context page</div>
       `,
     }
+    const { useBackFallback } = await import('../composables/useBackNavigation')
+    // A page under another: the sets'.
+    const UnderSets = { setup: () => useBackFallback('/sets', 'Back to Sets'), template: '<div>Under the sets</div>' }
     router = createRouter({
       history: createMemoryHistory(),
       routes: [
         { path: '/', name: 'collection', component: { template: '<div />' } },
+        { path: '/under-sets', name: 'under-sets', component: UnderSets },
         { path: '/sets', name: 'sets', component: { template: '<div />' } },
         { path: '/sets/:id', name: 'set-detail', component: { template: '<div />' } },
         { path: '/context', name: 'context', component: ContextPage },
@@ -325,6 +329,27 @@ describe('App top bar', () => {
 
     const menu = wrapper!.get('nav [data-testid="top-nav"]')
     expect(menu.findAll(':scope > ul > li').map((item) => item.attributes('data-id'))).toEqual(['sets', 'collection', 'lookup', 'agent', 'stats'])
+  })
+
+  it("shows the arrow back where there is a page to go back to: on a phone in the brand's place", async () => {
+    await mountApp('/plain')
+    expect(wrapper!.find('[data-testid="app-back"]').exists()).toBe(false)
+    expect(wrapper!.find('[data-testid="brand-home"]').exists()).toBe(true)
+    wrapper!.unmount()
+
+    await mountApp('/under-sets')
+    expect(wrapper!.get('[data-testid="app-back"]').attributes('aria-label')).toBe('Back to Sets')
+    expect(wrapper!.find('[data-testid="brand-home"]').exists()).toBe(true)
+    wrapper!.unmount()
+
+    mockIsMobile.value = true
+    await mountApp('/under-sets')
+    expect(wrapper!.find('[data-testid="brand-home"]').exists()).toBe(false)
+    await wrapper!.get('[data-testid="app-back"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/sets')
+    expect(wrapper!.find('[data-testid="app-back"]').exists()).toBe(false)
+    expect(wrapper!.find('[data-testid="brand-home"]').exists()).toBe(true)
   })
 
   it('has no notification bell or Quick Access link', async () => {

@@ -7,7 +7,7 @@ import CoinLookupCaptureWizard from '@/components/coin-lookup/CoinLookupCaptureW
 
 const mocks = vi.hoisted(() => ({
   draft: vi.fn(), commit: vi.fn(), upload: vi.fn(), add: vi.fn(), alert: vi.fn(),
-  push: vi.fn(), update: vi.fn(), extract: vi.fn(), normalize: vi.fn(), stopCamera: vi.fn(), isMobile: true,
+  push: vi.fn(), replace: vi.fn(), update: vi.fn(), extract: vi.fn(), normalize: vi.fn(), stopCamera: vi.fn(), isMobile: true,
   confirm: vi.fn(), official: vi.fn(),
 }))
 vi.mock('vue-router', async (importOriginal) => {
@@ -15,7 +15,7 @@ vi.mock('vue-router', async (importOriginal) => {
   return {
     ...actual,
     useRoute: () => ({ query: {} }),
-    useRouter: () => ({ push: mocks.push }),
+    useRouter: () => ({ push: mocks.push, replace: mocks.replace }),
   }
 })
 vi.mock('@/stores/coins', () => ({ useCoinsStore: () => ({ addCoin: mocks.add }) }))
@@ -165,7 +165,7 @@ describe('Add Coin save workflow', () => {
     await click(wrapper, 'Retry remaining uploads')
     expect(mocks.commit).toHaveBeenCalledTimes(1)
     expect(mocks.upload).toHaveBeenCalledTimes(2)
-    expect(mocks.push).toHaveBeenCalledWith('/coin/42')
+    expect(mocks.replace).toHaveBeenCalledWith('/coin/42')
     wrapper.unmount()
   })
 
@@ -185,7 +185,7 @@ describe('Add Coin save workflow', () => {
     expect(wrapper.text()).toContain('Coin saved')
     await click(wrapper, 'Retry remaining uploads')
     expect(mocks.add).toHaveBeenCalledTimes(1)
-    expect(mocks.push).toHaveBeenCalledWith('/coin/43')
+    expect(mocks.replace).toHaveBeenCalledWith('/coin/43')
     wrapper.unmount()
   })
 

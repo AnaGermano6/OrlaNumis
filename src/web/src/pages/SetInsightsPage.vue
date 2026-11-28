@@ -6,11 +6,6 @@
 
     <div v-else-if="set" class="space-y-6">
       <DesktopPageContext :title="set.name">
-        <template #actions>
-          <AppIconButton :title="t('sets.insights.backToSet')" @click="router.push({ name: 'set-detail', params: { id: setId } })">
-            <ArrowLeft :size="20" />
-          </AppIconButton>
-        </template>
         <div class="page-header items-start">
           <div class="flex min-w-0 flex-1 items-start gap-3 md:items-center">
             <span class="h-11 w-1 shrink-0 rounded-full shadow-[0_0_16px_var(--accent-gold-glow)]" :style="{ backgroundColor: set.color }" aria-hidden="true"></span>
@@ -21,11 +16,6 @@
                 {{ t('sets.insights.info') }}
               </p>
             </div>
-          </div>
-          <div class="header-actions">
-            <button class="btn btn-ghost" @click="router.push({ name: 'set-detail', params: { id: setId } })">
-              <ArrowLeft :size="16" /> {{ t('sets.insights.backToSet') }}
-            </button>
           </div>
         </div>
         <template #desktop>
@@ -65,18 +55,19 @@
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { ArrowLeft, Info } from 'lucide-vue-next'
+import { useRoute } from 'vue-router'
+import { Info } from 'lucide-vue-next'
 import { createSetSnapshot, getSet, getSetAnalytics, getSetTrends } from '@/api/client'
 import type { CoinSetAnalytics, CoinSetDetail, CoinSetSnapshot } from '@/types'
 import SetTrendChart from '@/components/sets/SetTrendChart.vue'
 import DesktopPageContext from '@/components/DesktopPageContext.vue'
-import AppIconButton from '@/components/ui/AppIconButton.vue'
+import { useBackFallback } from '@/composables/useBackNavigation'
 import { t } from '@/i18n'
 
-const router = useRouter()
 const route = useRoute()
 const setId = Number(route.params.id)
+// The top bar's arrow: back to the set when its analysis was opened otherwise than from a page.
+useBackFallback({ name: 'set-detail', params: { id: setId } }, () => t('sets.insights.backToSet'))
 
 const loading = ref(true)
 const set = ref<CoinSetDetail | null>(null)

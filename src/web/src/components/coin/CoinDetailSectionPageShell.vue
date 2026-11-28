@@ -5,11 +5,7 @@
     </div>
 
     <div v-else-if="coin" class="mx-auto max-w-[900px]">
-      <div class="mb-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
-        <button class="btn btn-ghost btn-sm inline-flex items-center gap-1" @click="navigateToOverview">
-          <ChevronLeft :size="16" />
-          {{ t('coinDetail.backToOverview') }}
-        </button>
+      <div class="mb-4 flex items-center justify-end gap-3">
         <CoinDetailOverflowMenu
           :coin-id="coin.id"
           :is-banknote="isBanknote"
@@ -67,7 +63,7 @@
 import { computed, ref } from 'vue'
 import { useCoinDetailSwipeNav } from '@/composables/useCoinDetailSwipeNav'
 import { useRouter } from 'vue-router'
-import { ChevronLeft } from 'lucide-vue-next'
+import { useBackFallback } from '@/composables/useBackNavigation'
 import { useCoinDetailContext } from '@/composables/useCoinDetailContext'
 import { useDialog } from '@/composables/useDialog'
 import { duplicateCoin } from '@/api/client'
@@ -79,7 +75,9 @@ defineProps<{
   sectionTitle: string
 }>()
 
-const { coin, loading, refreshCoin, navigateToOverview } = useCoinDetailContext()
+const { coin, coinId, loading, refreshCoin } = useCoinDetailContext()
+// The top bar's arrow, when the section was opened otherwise than from a page: back to the coin's overview.
+useBackFallback(() => `/coin/${coinId.value}`, () => t('coinDetail.backToOverview'))
 const obverseImage = computed(() => coin.value?.images?.find((image) => image.imageType === 'obverse') ?? null)
 const reverseImage = computed(() => coin.value?.images?.find((image) => image.imageType === 'reverse') ?? null)
 // A banknote has a front and a back, a coin an obverse and a reverse.

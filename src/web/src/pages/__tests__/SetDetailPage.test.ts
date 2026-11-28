@@ -2,6 +2,7 @@ import { config, flushPromises, shallowMount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import SetDetailPage from '@/pages/SetDetailPage.vue'
 import { buildRomanDenariusCore } from '@/test/fixtures/coins'
+import { currentBackFallback } from '@/composables/useBackNavigation'
 
 // Dialogs (BaseModal) render in place, where the wrapper finds them.
 config.global.stubs = { ...config.global.stubs, teleport: true }
@@ -175,12 +176,9 @@ describe('SetDetailPage', () => {
     expect(wrapper.findAll('h1').map((title) => title.text())).toContain('50th anniversary of the Treaty of Rome')
     expect(wrapper.get('[data-testid="set-kind"]').text()).toBe('2007 · Joint issue')
     expect(wrapper.get('[data-testid="set-checklist-info"]').text()).toContain('2007 joint issue: the same coin')
-    // Back to the sets: an arrow, named for those who cannot see it.
-    const back = wrapper.get('[data-testid="set-back"]')
-    expect(back.text()).toBe('')
-    expect(back.attributes('aria-label')).toBe('Back to Sets')
-    await back.trigger('click')
-    expect(mockPush).toHaveBeenCalledWith({ name: 'sets' })
+    // Back to the sets: the top bar's arrow, named for those who cannot see it.
+    expect(wrapper.find('[data-testid="set-back"]').exists()).toBe(false)
+    expect(currentBackFallback()).toEqual({ to: { name: 'sets' }, label: 'Back to Sets' })
   })
 
   it("edits a smart set's filters", async () => {
