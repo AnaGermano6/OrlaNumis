@@ -4621,6 +4621,12 @@ definitions:
         type: boolean
       pageUrl:
         type: string
+      release:
+        allOf:
+        - $ref: '#/definitions/services.CoinRelease'
+        description: |-
+          Release is the catalogue's coin a slot not filled is (a catalogue's
+          or a joint issue's), to save it to the wishlist as the catalogue does.
       title:
         description: |-
           Title names the coin; a challenge's country slots leave it empty (the
@@ -4628,6 +4634,13 @@ definitions:
         type: string
       toYear:
         description: ToYear is a type's last year, when it was struck over several.
+        type: integer
+      wishlist:
+        description: |-
+          Wishlist is true when a coin of the wishlist is the coin of a slot
+          not filled; WishlistCoinID is that coin, to take it off the wishlist.
+        type: boolean
+      wishlistCoinId:
         type: integer
       year:
         type: integer
@@ -12547,6 +12560,8 @@ paths:
     get:
       description: Every coin a checklist set lists (a country's coins in the catalogue,
         or a challenge's), each filled by a coin of the collection when it has one.
+        A coin not filled tells whether a coin of the wishlist is it and, when it
+        is a coin of the catalogue, carries that coin, to save it to the wishlist.
       parameters:
       - description: Set ID
         in: path

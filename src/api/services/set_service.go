@@ -64,6 +64,19 @@ func (s *SetService) ChecklistSlots(ctx context.Context, setID, userID uint) (sl
 	return s.checklist.SlotsAndCompleteness(ctx, userID, definition)
 }
 
+// ChecklistSlotsForWishlist is ChecklistSlots, the slots not filled told
+// which coin of the wishlist is theirs (see SetChecklistService.MarkWishlist).
+func (s *SetService) ChecklistSlotsForWishlist(ctx context.Context, setID, userID uint) (slots []ChecklistSlot, complete bool, err error) {
+	slots, complete, err = s.ChecklistSlots(ctx, setID, userID)
+	if err != nil {
+		return nil, false, err
+	}
+	if err := s.checklist.MarkWishlist(ctx, userID, slots); err != nil {
+		return nil, false, err
+	}
+	return slots, complete, nil
+}
+
 // checklistSummary counts a checklist set's slots; nil when it cannot.
 func (s *SetService) checklistSummary(set *models.CoinSet) *ChecklistSummary {
 	if overview := s.checklistOverview(set); overview != nil {

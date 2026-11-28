@@ -294,6 +294,68 @@ func TestChecklistSlots_AJointIssue(t *testing.T) {
 	}
 }
 
+func TestChecklistSlots_TheWishlistsCoins(t *testing.T) {
+	test := newChecklistTest(t)
+	test.gagoCoutinho(t)
+	// Wanted: Portugal's Erasmus coin, and an escudo type.
+	erasmus := test.coin(t, models.Coin{Name: "2 euro 2022 – 35 years of the Erasmus programme", Country: "Portugal", Denomination: "2 euro", Year: checklistYear(2022), IsWishlist: true})
+	escudo := test.coin(t, models.Coin{Name: "200 escudos", Country: "Portugal", Denomination: "200 escudos", IsWishlist: true,
+		References: []models.CoinReference{{Catalog: "Numista", Number: "1234"}}})
+	ctx := context.Background()
+
+	slots, err := test.checklist.Slots(ctx, 1, ChecklistDefinition{Source: ChecklistSourceCatalogue, Country: "PT"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := test.checklist.MarkWishlist(ctx, 1, slots); err != nil {
+		t.Fatal(err)
+	}
+	got := []string{}
+	for _, slot := range slots {
+		release := "-"
+		if slot.Release != nil {
+			release = slot.Release.Source + " " + slot.Release.Title
+		}
+		got = append(got, fmt.Sprintf("%s|%v|%v|%d", release, slot.Owned, slot.Wishlist, slot.WishlistCoinID))
+	}
+	// Erasmus wanted, Gago Coutinho had (without its catalogue coin), Catarina neither.
+	want := fmt.Sprintf("ecb 35 years of the Erasmus programme|false|true|%d, -|true|false|0, incm D. Catarina de Bragança|false|false|0", erasmus.ID)
+	if strings.Join(got, ", ") != want {
+		t.Fatalf("slots = %v\nwant %v", got, want)
+	}
+
+	// A joint issue's slots carry their coin as the ECB shows it.
+	slots, err = test.checklist.Slots(ctx, 1, ChecklistDefinition{Source: ChecklistSourceChallenge, Challenge: ChallengeJointIssue, Year: 2022})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := test.checklist.MarkWishlist(ctx, 1, slots); err != nil {
+		t.Fatal(err)
+	}
+	wanted := []string{}
+	for _, slot := range slots {
+		release := slot.Release
+		if release == nil || release.Source != "ecb" || release.Kind != "commemorative" || release.Country != slot.Country || release.From != "2022-01" || release.ImageURL != slot.ImageURL {
+			t.Fatalf("slot = %+v, release = %+v", slot, release)
+		}
+		if slot.Wishlist {
+			wanted = append(wanted, fmt.Sprintf("%s %d", slot.Country, slot.WishlistCoinID))
+		}
+	}
+	if fmt.Sprint(wanted) != fmt.Sprintf("[PT %d]", erasmus.ID) {
+		t.Fatalf("wanted = %v", wanted)
+	}
+
+	// A type set's slots are wanted by their Numista type; a filled one is not asked.
+	slots = []ChecklistSlot{{Key: "type:1234"}, {Key: "type:99"}, {Key: "type:1234", Owned: true}}
+	if err := test.checklist.MarkWishlist(ctx, 1, slots); err != nil {
+		t.Fatal(err)
+	}
+	if !slots[0].Wishlist || slots[0].WishlistCoinID != escudo.ID || slots[1].Wishlist || slots[2].Wishlist {
+		t.Fatalf("type slots = %+v", slots)
+	}
+}
+
 func TestChecklistSlots_AnnualSeries(t *testing.T) {
 	test := newChecklistTest(t)
 	euro := test.coin(t, models.Coin{Country: "Portugal", Denomination: "1 euro", Year: checklistYear(2002)}, "coins/1euro.jpg")

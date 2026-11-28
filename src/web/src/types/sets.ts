@@ -1,6 +1,7 @@
 // sets types. Split out of the former single-file src/types/index.ts;
 // re-exported from '@/types' so existing imports keep working.
 import type { Coin } from '@/types/coin'
+import type { CoinRelease } from '@/api/endpoints/coins'
 
 export interface CollectionSetOption {
   id: number
@@ -154,6 +155,11 @@ export interface ChecklistSlot {
   coinName?: string
   coinImage?: string
   coinValue?: number
+  /** A slot not filled: the catalogue's coin it is (a catalogue's or a joint issue's), to save it to the wishlist. */
+  release?: CoinRelease
+  /** A slot not filled whose coin is on the wishlist, and that wishlist coin. */
+  wishlist?: boolean
+  wishlistCoinId?: number
 }
 
 export interface ChecklistResponse {

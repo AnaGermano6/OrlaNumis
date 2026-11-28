@@ -123,6 +123,13 @@ type ChecklistSlot struct {
 	CoinImage string `json:"coinImage,omitempty"`
 	// CoinValue is the current value of the coin filling the slot.
 	CoinValue *float64 `json:"coinValue,omitempty"`
+	// Release is the catalogue's coin a slot not filled is (a catalogue's
+	// or a joint issue's), to save it to the wishlist as the catalogue does.
+	Release *CoinRelease `json:"release,omitempty"`
+	// Wishlist is true when a coin of the wishlist is the coin of a slot
+	// not filled; WishlistCoinID is that coin, to take it off the wishlist.
+	Wishlist       bool `json:"wishlist,omitempty"`
+	WishlistCoinID uint `json:"wishlistCoinId,omitempty"`
 }
 
 // ChecklistSummary counts a checklist's slots.
@@ -258,7 +265,7 @@ func catalogueSlots(coins []CoinRelease, definition ChecklistDefinition) []Check
 func catalogueSlot(coin CoinRelease) ChecklistSlot {
 	slot := ChecklistSlot{
 		Key: coin.Keys[0], Title: coin.Title, Country: coin.Country, FaceValue: coin.FaceValue, FaceValues: coin.FaceValues,
-		Currency: coin.Currency, ImageURL: coin.ImageURL, PageURL: coin.PageURL,
+		Currency: coin.Currency, ImageURL: coin.ImageURL, PageURL: coin.PageURL, Release: &coin,
 	}
 	fmt.Sscanf(coin.From, "%d", &slot.Year)
 	return slot
@@ -347,6 +354,75 @@ func (s *SetChecklistService) catalogueChecklist(ctx context.Context, userID uin
 		}
 	}
 	return slots, nil
+}
+
+// MarkWishlist tells the slots not filled which coin of the wishlist is
+// theirs: a catalogue's or a joint issue's when the wishlist coin is that
+// coin of the catalogue (as the catalogue finds it), a type set's when it is
+// of that Numista type. The filled slots are left without their catalogue
+// coin, which is only there to save one to the wishlist.
+func (s *SetChecklistService) MarkWishlist(ctx context.Context, userID uint, slots []ChecklistSlot) error {
+	countries := map[string]bool{}
+	types := false
+	for i := range slots {
+		switch {
+		case slots[i].Owned:
+			slots[i].Release = nil
+		case slots[i].Release != nil:
+			countries[slots[i].Release.Country] = true
+		case typeSlotID(slots[i].Key) != 0:
+			types = true
+		}
+	}
+	if len(countries) == 0 && !types {
+		return nil
+	}
+	wishlist, err := s.coins.WishlistCoinsWithReferences(userID, models.CoinKindCoin)
+	if err != nil || len(wishlist) == 0 {
+		return err
+	}
+	byType := map[int]uint{}
+	queries := []CoinPhotoQuery{}
+	for i := range wishlist {
+		if id := NumistaTypeIDForCoin(&wishlist[i]); id != 0 && byType[id] == 0 {
+			byType[id] = wishlist[i].ID
+		}
+		// Only a coin of one of the slots' countries can be one of theirs.
+		if countries[CatalogueCountryCode(wishlist[i].Country)] {
+			query := CoinPhotoQueryFor(&wishlist[i])
+			query.CachedTypesOnly = true
+			queries = append(queries, query)
+		}
+	}
+	keys := map[string]uint{}
+	if len(queries) > 0 {
+		keys = s.releases.OwnedKeys(ctx, queries, s.photos)
+	}
+	for i := range slots {
+		slot := &slots[i]
+		if slot.Owned {
+			continue
+		}
+		var coinID uint
+		if slot.Release != nil {
+			coinID, _ = identifiedBy(*slot.Release, keys)
+		} else if id := typeSlotID(slot.Key); id != 0 {
+			coinID = byType[id]
+		}
+		if coinID != 0 {
+			slot.Wishlist, slot.WishlistCoinID = true, coinID
+		}
+	}
+	return nil
+}
+
+// typeSlotID is the Numista type of a type set's slot ("type:1234"); 0 for another slot.
+func typeSlotID(key string) int {
+	var id int
+	if _, err := fmt.Sscanf(key, "type:%d", &id); err != nil {
+		return 0
+	}
+	return id
 }
 
 // fill puts a collection coin in a slot (or marks it filled when the coin
@@ -458,6 +534,11 @@ func (s *SetChecklistService) jointIssue(ctx context.Context, year int, coins []
 		slot := ChecklistSlot{
 			Key: "joint:" + coin.Country, Title: issue.Title, Country: coin.Country, Year: issue.Year, FaceValue: 2,
 			ImageURL: coin.ImageURL, PageURL: issue.PageURL,
+			Release: &CoinRelease{
+				Source: "ecb", Kind: "commemorative", Country: coin.Country, Title: issue.Title, FaceValue: 2,
+				ImageURL: coin.ImageURL, PageURL: issue.PageURL, From: fmt.Sprintf("%d-01", issue.Year), To: fmt.Sprintf("%d-12", issue.Year),
+				Keys: []string{coin.ImageURL},
+			},
 		}
 		if coinID, ok := owned[coin.ImageURL]; ok {
 			fill(&slot, byID[coinID])

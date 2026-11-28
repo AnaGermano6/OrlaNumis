@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { setLocale } from '@/i18n'
 import type { CoinRelease } from '@/api/client'
-import { buildReleasePrefill, buildReleaseWishlistCoin, completeReleasePrefill, releaseAddRoute, releaseDenomination, releaseFromQuery } from '@/utils/releasePrefill'
+import { buildReleasePrefill, buildReleaseWishlistCoin, buildTypeWishlistCoin, completeReleasePrefill, releaseAddRoute, releaseDenomination, releaseFromQuery } from '@/utils/releasePrefill'
 import type { CatalogPrefill } from '@/utils/numistaCatalogPrefill'
 
 const OPTIONS = { categories: ['Roman', 'Modern', 'Other'], materials: ['Silver', 'Gold', 'Other'] }
@@ -124,5 +124,26 @@ describe('release prefill', () => {
     const gold = completeReleasePrefill(release({ source: 'numista', variants: ['Ouro Proof'], pageUrl: 'https://pt.numista.com/catalogue/pieces601.html' }), numista, OPTIONS)
     expect(gold.fields.material).toBe('Gold')
     expect(gold.references).toEqual(numista.references)
+  })
+
+  it("saves a type set's type to the wishlist by its Numista type: its face value, the years it was struck in, no longer legal tender", () => {
+    expect(buildTypeWishlistCoin({ key: 'type:501', title: '50 Centavos', country: 'PT', year: 1927, toYear: 1968, faceValue: 0.5, currency: 'PTE', pageUrl: 'https://pt.numista.com/catalogue/pieces501.html', owned: false }, OPTIONS)).toEqual({
+      name: '50 Centavos',
+      category: 'Modern',
+      denomination: '50 centavos',
+      year: undefined,
+      dateRange: '1927–1968',
+      country: 'Portugal',
+      circulation: 'demonetized',
+      referenceUrl: 'https://pt.numista.com/catalogue/pieces501.html',
+      referenceText: 'Numista',
+      quantity: 1,
+      isWishlist: true,
+      references: [{ catalog: 'Numista', number: '501', uri: 'https://pt.numista.com/catalogue/pieces501.html' }],
+    })
+    // Réis, struck in one year.
+    expect(buildTypeWishlistCoin({ key: 'type:9', title: '1000 Réis', country: 'PT', year: 1898, faceValue: 1000, currency: 'PTR', pageUrl: 'https://pt.numista.com/catalogue/pieces9.html', owned: false }, OPTIONS))
+      .toEqual(expect.objectContaining({ denomination: '1000 réis', year: 1898, dateRange: undefined }))
+    expect(buildTypeWishlistCoin({ key: 'type:7', title: '2½ Escudos', country: 'PT', year: 1932, faceValue: 2.5, currency: 'PTE', owned: false }, OPTIONS).denomination).toBe('2½ escudos')
   })
 })

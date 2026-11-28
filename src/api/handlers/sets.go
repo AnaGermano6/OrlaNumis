@@ -480,7 +480,7 @@ type SetChecklistResponse struct {
 // GetChecklist lists a checklist set's slots.
 //
 //	@Summary		Get a checklist set's slots
-//	@Description	Every coin a checklist set lists (a country's coins in the catalogue, or a challenge's), each filled by a coin of the collection when it has one.
+//	@Description	Every coin a checklist set lists (a country's coins in the catalogue, or a challenge's), each filled by a coin of the collection when it has one. A coin not filled tells whether a coin of the wishlist is it and, when it is a coin of the catalogue, carries that coin, to save it to the wishlist.
 //	@Tags			sets
 //	@Produce		json
 //	@Security		BearerAuth
@@ -497,7 +497,7 @@ func (h *SetHandler) GetChecklist(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid set ID"})
 		return
 	}
-	slots, complete, err := h.service.ChecklistSlots(c.Request.Context(), uint(setID), c.GetUint("userId"))
+	slots, complete, err := h.service.ChecklistSlotsForWishlist(c.Request.Context(), uint(setID), c.GetUint("userId"))
 	switch {
 	case repository.IsRecordNotFound(err):
 		c.JSON(http.StatusNotFound, gin.H{"error": "Set not found"})
