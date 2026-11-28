@@ -13,8 +13,24 @@ Versions follow [Semantic Versioning](https://semver.org).
   the language is in Settings on a phone.
 - The order of the menu's sections is set in Settings › Aparência, a button
   moving each up or down (an order chosen already stays).
+- Identifying a coin and the agent are offered only when the AI set up in
+  Admin › IA can be used (Anthropic with its key, or Ollama answering):
+  without it they are left out of the menu, the agent's button, the
+  wishlist and the camera, and Settings has no Conversas tab.
+- The pages that had an arrow back of their own (a set, the map, Saúde, a
+  coin…) use the top bar's arrow. A coin saved or deleted takes the page's
+  place: going back does not return to the form or the coin deleted.
 
 ### Added
+- An arrow back at the top left of the top bar (on a phone, in the brand's
+  place): a page reached through a link of another page goes back to it,
+  where it was left; a page under another goes to that one.
+- In the statistics, the coins' and the banknotes' count open their
+  gallery.
+- A set of Germany's coins from the catalogue can list each €2 coin once
+  for each mint (A, D, F, G, J), each filled by the coin of that mint mark;
+  its places show the letter, can be grouped by mint, and are saved to the
+  wishlist with it.
 - A set's coins not had have the wishlist's heart, as the new releases and
   the catalogue have: a catalogue's, a joint issue's and a type set's coins
   are saved to the wishlist with a tap, or taken off with another, and those
