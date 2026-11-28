@@ -35,7 +35,6 @@ npm run type-check   # vue-tsc type checking
 | `vite-plugin-pwa` | Service worker and PWA manifest generation |
 | `lucide-vue-next` | Icon library |
 | `markdown-it` + `dompurify` | Render and sanitize markdown (AI chat) |
-| `sortablejs` | Drag-and-drop reordering |
 | `@imgly/background-removal` | Client-side image background removal |
 | `vitest` | Unit testing framework |
 | `vue-tsc` | TypeScript checking for `.vue` files |
