@@ -12,6 +12,8 @@ const messages: Messages['collectionOverview'] = {
     coins: 'Moedas',
     banknotes: 'Notas',
     itemsHint: 'Contando as quantidades: uma peça que tem três vezes conta três. Não conta a lista de desejos.',
+    openCoins: 'Abrir a galeria de moedas.',
+    openBanknotes: 'Abrir a galeria de notas.',
     unique: { one: '{count} única', other: '{count} únicas' },
     value: 'Valor estimado',
     valueHint: 'Soma do valor atual, contando as quantidades, em {currency}.',

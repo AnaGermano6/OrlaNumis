@@ -5,11 +5,19 @@
     :class="wishlist == null ? 'lg:grid-cols-4' : 'lg:grid-cols-5'"
     :aria-label="t('collectionOverview.kpis.label')"
   >
-    <div :class="CARD" :title="t('collectionOverview.kpis.itemsHint')" :data-testid="`${testId}-items`">
+    <!-- The coins' or the banknotes': a tap opens their gallery. -->
+    <component
+      :is="openable ? 'button' : 'div'"
+      v-bind="openable ? { type: 'button' } : {}"
+      :class="[CARD, openable ? OPENABLE : '']"
+      :title="itemsHint"
+      :data-testid="`${testId}-items`"
+      @click="openable && emit('open-items')"
+    >
       <span :class="VALUE">{{ count(summary?.coins) }}</span>
       <span :class="LABEL">{{ itemsLabel }}</span>
       <span v-if="summary" :class="NOTE">{{ t('collectionOverview.kpis.unique', { count: summary.uniqueCoins ?? summary.coins }) }}</span>
-    </div>
+    </component>
 
     <div :class="CARD" :title="valueHint" :data-testid="`${testId}-value`">
       <span :class="VALUE">{{ summary ? formatCurrency(summary.totalValue) : '—' }}</span>
@@ -67,7 +75,8 @@
 // price cost; and from how many countries, of which how many no longer exist
 // (for the coins, a link to their coins). What the cards leave out (items
 // without a value, a face value or a country) is in their tooltips. The
-// coins' have one more card: how many are on the wishlist.
+// coins' have one more card: how many are on the wishlist. The coins' and
+// the banknotes' first card opens their gallery.
 import { computed } from 'vue'
 import type { CollectionSummary } from '@/api/client'
 import { t } from '@/i18n'
@@ -82,20 +91,29 @@ const props = withDefaults(defineProps<{
   extinctLink?: boolean
   /** How many are on the wishlist: a fourth card, when given. */
   wishlist?: number | null
-}>(), { kind: 'all', extinctLink: false, wishlist: null })
+  /** The pieces' card opens their gallery (the page says how). */
+  openable?: boolean
+}>(), { kind: 'all', extinctLink: false, wishlist: null, openable: false })
 
-const emit = defineEmits<{ 'show-extinct': [] }>()
+const emit = defineEmits<{ 'show-extinct': []; 'open-items': [] }>()
 
 const CARD = 'flex min-w-0 flex-col items-center gap-1 rounded-md border border-border-subtle bg-card p-4 text-center md:px-5'
 const VALUE = 'whitespace-nowrap font-display text-xl font-semibold text-text-primary md:text-2xl'
 const LABEL = 'text-label font-semibold uppercase tracking-[0.08em] text-text-muted'
 const NOTE = 'text-chip text-text-muted'
+const OPENABLE = 'w-full cursor-pointer transition-colors hover:border-gold focus-visible:outline-2 focus-visible:outline-gold focus-visible:outline-offset-2'
 
 const testId = computed(() => `overview-${props.kind}`)
 
 function count(value: number | undefined): string {
   return value === undefined ? '—' : numberFormat().format(value)
 }
+
+// What the count counts and, for a card that opens its gallery, that it does.
+const itemsHint = computed(() => lines(
+  t('collectionOverview.kpis.itemsHint'),
+  !props.openable ? '' : props.kind === 'banknote' ? t('collectionOverview.kpis.openBanknotes') : t('collectionOverview.kpis.openCoins'),
+))
 
 const itemsLabel = computed(() => {
   if (props.kind === 'coin') return t('collectionOverview.kpis.coins')
