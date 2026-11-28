@@ -27,6 +27,8 @@ Versions follow [Semantic Versioning](https://semver.org).
   where it was left; a page under another goes to that one.
 - In the statistics, the coins' and the banknotes' count open their
   gallery.
+- On a phone, the coin gallery has a button to add a coin beside its
+  search, as the banknotes have one to add a banknote.
 - A set of Germany's coins from the catalogue can list each €2 coin once
   for each mint (A, D, F, G, J), each filled by the coin of that mint mark;
   its places show the letter, can be grouped by mint, and are saved to the

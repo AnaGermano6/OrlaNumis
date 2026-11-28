@@ -38,9 +38,15 @@ describe('MobileCollectionHeader', () => {
         userSets: [], denominationOptions: [], sortKey: 'updated_desc', viewMode: 'grid', layout: 'grid',
         gridSide: null, activeFilters: 0, total: 26, ...props,
       },
-      global: { stubs: { SearchBar: true, DenominationFilter: true, SortSelect: true } },
+      global: { stubs: { SearchBar: true, DenominationFilter: true, SortSelect: true, RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } } },
     })
   }
+
+  it('has adding a coin beside the search, as the banknotes have adding a banknote', () => {
+    const add = mountHeader().get('[data-testid="gallery-add"]')
+    expect(add.attributes('href')).toBe('/add')
+    expect(add.attributes('aria-label')).toBe('Add Coin')
+  })
 
   it('shows how many filters are on and opens them in a sheet', async () => {
     const wrapper = mountHeader({ activeFilters: 2 })
