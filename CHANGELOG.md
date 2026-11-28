@@ -4,6 +4,27 @@ Each version's section is its release notes: the release workflow publishes
 it on GitHub, and **Admin → Updates** shows it to the apps that can update.
 Versions follow [Semantic Versioning](https://semver.org).
 
+## [1.6.0] - 2026-11-28
+
+### Changed
+- On a phone the menu is in the top bar too, as on a wider screen: the
+  sections' icons in a row, a tap opening a section's pages across the
+  screen; then adding a coin and the account's menu. The side menu is gone;
+  the language is in Settings on a phone.
+- The order of the menu's sections is set in Settings › Aparência, a button
+  moving each up or down (an order chosen already stays).
+
+### Added
+- A set's coins not had have the wishlist's heart, as the new releases and
+  the catalogue have: a catalogue's, a joint issue's and a type set's coins
+  are saved to the wishlist with a tap, or taken off with another, and those
+  already on it show so.
+- Novos lançamentos has all of Austria's new coins: those the mint's issue
+  programme announces are listed before its shop sells them.
+
+### Fixed
+- The map's zoom buttons no longer show over the menu's lists.
+
 ## [1.5.0] - 2026-11-19
 
 ### Changed
