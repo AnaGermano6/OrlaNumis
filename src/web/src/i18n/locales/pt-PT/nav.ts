@@ -3,6 +3,7 @@ import type { Messages } from '../../types'
 const messages: Messages['nav'] = {
   collection: 'Coleção',
   gallery: 'Galeria de moedas',
+  add: 'Adicionar',
   addCoin: 'Adicionar moeda',
   identifyCoin: 'Identificar moeda',
   analysisHistory: 'Histórico de análises',

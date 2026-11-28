@@ -8,9 +8,6 @@
         <AppIconButton :title="t('collection.export.button')" data-testid="banknotes-export" @click="showExport = true">
           <FileSpreadsheet :size="20" />
         </AppIconButton>
-        <router-link to="/banknotes/add" class="btn btn-primary" data-testid="banknotes-add-desktop">
-          <Plus :size="18" aria-hidden="true" /> {{ t('banknotes.add') }}
-        </router-link>
       </template>
       <header v-if="!isMobile" class="page-header">
         <h1>{{ t('banknotes.title') }}</h1>
@@ -19,13 +16,13 @@
           <button type="button" class="btn btn-secondary btn-sm" @click="showExport = true">
             <FileSpreadsheet :size="14" aria-hidden="true" /> {{ t('collection.export.button') }}
           </button>
-          <router-link to="/banknotes/add" class="btn btn-primary btn-sm" data-testid="banknotes-add">{{ t('banknotes.add') }}</router-link>
         </span>
       </header>
     </DesktopPageContext>
 
-    <!-- On a phone, as the coin gallery: the search, the filters in a sheet,
-         and adding a banknote at hand. -->
+    <!-- On a phone, as the coin gallery: a floating button opening the
+         search with the filters in a sheet (the app's floating "+" adds a
+         banknote). -->
     <MobileFilterBar
       v-if="isMobile"
       v-model:search="search"
@@ -34,17 +31,6 @@
       :active-filters="activeFilterCount"
       :done-label="t('banknotes.showResults', { count: total })"
     >
-      <template #actions>
-        <router-link
-          to="/banknotes/add"
-          class="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm border border-border-subtle bg-card text-text-secondary transition-all hover:border-gold hover:bg-[var(--accent-gold-dim)] hover:text-gold"
-          :aria-label="t('banknotes.add')"
-          :title="t('banknotes.add')"
-          data-testid="banknotes-add"
-        >
-          <CirclePlus :size="22" />
-        </router-link>
-      </template>
       <div class="flex flex-col gap-[0.4rem]">
         <span class="section-label mb-0">{{ t('collection.menu.selection') }}</span>
         <button
@@ -178,10 +164,10 @@
     <div v-else class="empty-state" data-testid="banknotes-empty">
       <h3>{{ filtered ? t('banknotes.empty.noMatchTitle') : t('banknotes.empty.title') }}</h3>
       <p>{{ filtered ? t('banknotes.empty.noMatchBody') : t('banknotes.empty.body') }}</p>
-      <router-link v-if="!filtered" to="/banknotes/add" class="btn btn-primary mt-4">{{ t('banknotes.add') }}</router-link>
     </div>
 
-    <div class="h-16" aria-hidden="true"></div>
+    <!-- Room at the end: on a phone, above the floating buttons. -->
+    <div :class="isMobile ? 'h-32' : 'h-16'" aria-hidden="true"></div>
 
     <BulkActionBar kind="banknote" :visible="selectMode && selectedIds.size > 0" :selected-count="selectedIds.size" @set="showSetPicker = true" @delete="deleteSelected" />
     <BulkSetPickerModal :open="showSetPicker" :sets="standardSets" @select="addSelectedToSet" @close="showSetPicker = false" />
@@ -193,13 +179,14 @@
 // The banknotes of the collection, apart from its coins, country by country:
 // a search, a country filter, an order and a grid or list (their numbers are
 // on the Collection page). Their own filters, so the coin gallery's never
-// leak in. On a phone it is laid out as the coin gallery: the search on top,
-// the filters in a sheet.
+// leak in. On a phone it is laid out as the coin gallery: a floating button
+// opening the search with the filters in a sheet. The app's floating "+"
+// adds a banknote.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { bulkAction, getCoinCountries, getCoins, getCollectionSummary, getSets, type CoinCountryCount, type CollectionClassification } from '@/api/client'
 import { normalizeCoinSetType, type Coin, type CollectionSetOption } from '@/types'
-import { CheckSquare, CirclePlus, FileSpreadsheet, LayoutGrid, List, Plus, X } from 'lucide-vue-next'
+import { CheckSquare, FileSpreadsheet, LayoutGrid, List, X } from 'lucide-vue-next'
 import BulkActionBar from '@/components/BulkActionBar.vue'
 import BulkSetPickerModal from '@/components/BulkSetPickerModal.vue'
 import CoinCard from '@/components/CoinCard.vue'

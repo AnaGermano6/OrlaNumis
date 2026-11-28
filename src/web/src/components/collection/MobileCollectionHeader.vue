@@ -7,18 +7,6 @@
     @update:search="$emit('update:search', $event)"
     @update:menu-open="$emit('update:menuOpen', $event)"
   >
-    <!-- Adding a coin at hand, as the banknotes' adding a banknote. -->
-    <template #actions>
-      <router-link
-        to="/add"
-        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm border border-border-subtle bg-card text-text-secondary transition-all hover:border-gold hover:bg-[var(--accent-gold-dim)] hover:text-gold"
-        :aria-label="t('nav.addCoin')"
-        :title="t('nav.addCoin')"
-        data-testid="gallery-add"
-      >
-        <CirclePlus :size="22" />
-      </router-link>
-    </template>
     <div class="flex flex-col gap-[0.4rem]">
       <span class="section-label mb-0">{{ t('collection.menu.selection') }}</span>
       <button class="h-10 w-full rounded-sm border border-border-subtle bg-card px-[0.7rem] text-left text-body font-medium text-text-secondary transition-all hover:border-gold" :class="selectMode ? 'border-gold bg-[var(--accent-gold-dim)] text-gold' : ''" @click="$emit('toggle-select-mode')">
@@ -90,7 +78,7 @@ import type { MessageKey } from '@/i18n'
 import DenominationFilter from '@/components/collection/DenominationFilter.vue'
 import MobileFilterBar from '@/components/collection/MobileFilterBar.vue'
 import SortSelect from '@/components/SortSelect.vue'
-import { CirclePlus, Layers, LayoutGrid, List } from 'lucide-vue-next'
+import { Layers, LayoutGrid, List } from 'lucide-vue-next'
 import { t } from '@/i18n'
 
 const props = withDefaults(defineProps<{

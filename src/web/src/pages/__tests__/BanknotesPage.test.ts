@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import BanknotesPage from '../BanknotesPage.vue'
 import { setLocale } from '@/i18n'
 import type { Coin } from '@/types'
+import { useFloatingButtons } from '@/composables/useFloatingButtons'
 
 const mocks = vi.hoisted(() => ({
   getCoins: vi.fn(),
@@ -92,7 +93,9 @@ describe('BanknotesPage', () => {
     expect(mocks.getCoinCountries).toHaveBeenCalledWith('banknote')
     expect(wrapper.findAll('[data-testid="card"]').map((card) => card.text())).toEqual(['1000 escudos', '500 escudos'])
     expect(wrapper.find('[data-testid="banknotes-kpi-banknotes"]').exists()).toBe(false)
-    expect(wrapper.get('[data-testid="banknotes-add"]').attributes('href')).toBe('/banknotes/add')
+    // Adding a banknote is the app's floating +, the page's only (it offers a coin or a banknote anywhere).
+    expect(wrapper.find('[data-testid="banknotes-add"]').exists()).toBe(false)
+    expect(useFloatingButtons().pageOption.value).toBeNull()
     expect(wrapper.get('h1').text()).toBe('Galeria de notas')
   })
 
@@ -145,14 +148,14 @@ describe('BanknotesPage', () => {
     expect(mocks.replace).toHaveBeenLastCalledWith({ query: {} })
   })
 
-  it('invites to add the first banknote when there is none', async () => {
+  it("says there is none yet, adding the first being the app's floating +", async () => {
     mocks.getCoins.mockResolvedValue({ data: { coins: [], total: 0 } })
     const wrapper = mountPage()
     await flushPromises()
 
     const empty = wrapper.get('[data-testid="banknotes-empty"]')
     expect(empty.text()).toContain('Ainda não tem notas de banco')
-    expect(empty.get('a').attributes('href')).toBe('/banknotes/add')
+    expect(empty.find('a').exists()).toBe(false)
   })
 
   it("shows only the duplicates to trade when opened from the Collection page's, until the filter is removed", async () => {
@@ -300,24 +303,29 @@ describe('BanknotesPage', () => {
     expect(mocks.getCoins).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'banknote', classification: 'standard' }))
   })
 
-  it('on a phone, is laid out as the coin gallery: the search on top, the filters in a sheet', async () => {
+  it('on a phone, is laid out as the coin gallery: a floating button opening the search and filters', async () => {
     mocks.mobile = true
     mocks.route.query = { repeated: 'true' }
     // The sheet (BaseModal) renders in place, where the wrapper finds it.
     const wrapper = mountPage({ teleport: true })
     await flushPromises()
 
-    // No title nor filters card: the search, the filters button (one filter
-    // on) and adding a banknote, at hand.
+    // No title, filters card nor search on top: floating, adding a banknote
+    // and the search's button (one filter on).
     expect(wrapper.find('h1').exists()).toBe(false)
     expect(wrapper.find('[data-testid="banknotes-filters"]').exists()).toBe(false)
-    expect(wrapper.get('input[type="text"]').attributes('placeholder')).toBe('Pesquisar notas por nome, país, inscrição…')
-    expect(wrapper.get('[data-testid="gallery-filters-count"]').text()).toBe('1')
-    expect(wrapper.get('[data-testid="banknotes-add"]').attributes('href')).toBe('/banknotes/add')
+    expect(wrapper.find('input[type="text"]').exists()).toBe(false)
+    const fabs = wrapper.get('[data-testid="gallery-fabs"]')
+    expect(fabs.get('[data-testid="gallery-filters-count"]').text()).toBe('1')
+    expect(fabs.get('[data-testid="gallery-filters-button"]').attributes('aria-label')).toBe('Pesquisar e filtrar · 1 filtro ativo')
+    expect(useFloatingButtons().searchFloating.value).toBe(true)
     expect(wrapper.find('[data-testid="banknotes-filter-repeated"]').exists()).toBe(true)
 
+    // The search, then the filters, in the sheet.
     await wrapper.get('[data-testid="gallery-filters-button"]').trigger('click')
     const sheet = () => wrapper.get('[data-testid="gallery-filters"]')
+    expect(sheet().get('h2').text()).toBe('Pesquisa, filtros e vista')
+    expect(sheet().get('input[type="text"]').attributes('placeholder')).toBe('Pesquisar notas por nome, país, inscrição…')
     expect(sheet().find('[data-testid="banknotes-filters"]').exists()).toBe(true)
     expect(sheet().get('[data-testid="gallery-filters-done"]').text()).toBe('Ver 2 notas')
 
@@ -326,7 +334,12 @@ describe('BanknotesPage', () => {
     await sheet().findAll('button').find((button) => button.text() === 'Lista')!.trigger('click')
     expect(wrapper.find('[data-testid="list"]').exists()).toBe(true)
 
+    // A search going on is said above the list, to clear it.
+    await sheet().get('input[type="text"]').setValue('escudos')
     await sheet().get('[data-testid="gallery-filters-done"]').trigger('click')
     expect(wrapper.find('[data-testid="gallery-filters"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="gallery-search-active"]').text()).toBe('escudos')
+    await wrapper.get('[data-testid="gallery-search-clear"]').trigger('click')
+    expect(wrapper.find('[data-testid="gallery-search-active"]').exists()).toBe(false)
   })
 })

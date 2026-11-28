@@ -10,13 +10,10 @@
     <p class="m-0 max-w-[500px] text-body leading-[1.6] text-text-muted">
       {{ t('stats.health.noActiveHint') }}
     </p>
-    <router-link to="/add" class="btn btn-primary mt-2">
-      <CirclePlus :size="16" /> {{ t('collection.empty.addFirst') }}
-    </router-link>
   </div>
 </template>
 
 <script setup lang="ts">
-import { FileQuestion, CirclePlus } from 'lucide-vue-next'
+import { FileQuestion } from 'lucide-vue-next'
 import { t } from '@/i18n'
 </script>

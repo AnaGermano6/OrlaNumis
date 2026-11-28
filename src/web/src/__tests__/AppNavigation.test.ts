@@ -104,9 +104,11 @@ describe('App menu sections', () => {
     expect(source).toContain("id: 'lookup'")
     expect(source).toContain("labelKey: 'nav.identifyCoin'")
     expect(source).toContain("to: '/lookup'")
-    // Adding a coin is the phone's button in the top bar.
-    expect(app).toContain(":to=\"menuLink('/add')\"")
-    expect(app).toContain("t('nav.addCoin')")
+    // Adding a coin (or a banknote) is the floating +.
+    const addFab = fs.readFileSync(path.resolve(__dirname, '../components/nav/AddFab.vue'), 'utf8')
+    expect(app).toContain('<AddFab')
+    expect(addFab).toContain("{ id: 'coin', label: t('nav.addCoin'), icon: Coins, to: '/add' }")
+    expect(addFab).toContain("{ id: 'banknote', label: t('banknotes.add'), icon: Banknote, to: '/banknotes/add' }")
     expect([en.nav.identifyCoin, en.nav.addCoin]).toEqual(['Identify Coin', 'Add Coin'])
   })
 
@@ -156,6 +158,8 @@ describe('App menu sections', () => {
 describe('App top bar', () => {
   let router: Router
   let wrapper: VueWrapper | null = null
+  // The wishlist's dialogs opened by the floating +.
+  const addDialogs: string[] = []
 
   async function mountApp(initialPath = '/') {
     const DesktopPageContext = (await import('../components/DesktopPageContext.vue')).default
@@ -169,13 +173,17 @@ describe('App top bar', () => {
       `,
     }
     const { useBackFallback } = await import('../composables/useBackNavigation')
+    const { useFloatingAdd } = await import('../composables/useFloatingButtons')
     // A page under another: the sets'.
     const UnderSets = { setup: () => useBackFallback('/sets', 'Back to Sets'), template: '<div>Under the sets</div>' }
+    // A page adding something besides: a wanted coin, in a dialog.
+    const Wishlist = { setup: () => useFloatingAdd({ action: () => addDialogs.push('dialog'), label: 'Add to wishlist' }), template: '<div>Wishlist</div>' }
     router = createRouter({
       history: createMemoryHistory(),
       routes: [
         { path: '/', name: 'collection', component: { template: '<div />' } },
         { path: '/under-sets', name: 'under-sets', component: UnderSets },
+        { path: '/wishlist', name: 'wishlist', component: Wishlist },
         { path: '/sets', name: 'sets', component: { template: '<div />' } },
         { path: '/sets/:id', name: 'set-detail', component: { template: '<div />' } },
         { path: '/context', name: 'context', component: ContextPage },
@@ -307,8 +315,9 @@ describe('App top bar', () => {
     await sets.trigger('click')
     expect(menu.find('li[data-id="sets"] a').exists()).toBe(false)
 
-    // Adding a coin; the language is in Settings.
-    expect(wrapper!.get('[data-testid="add-coin"]').attributes('href')).toBe('/add')
+    // Adding a coin floats; the language is in Settings.
+    expect(wrapper!.find('[data-testid="add-coin"]').exists()).toBe(false)
+    expect(document.body.querySelector('[data-testid="add-fab"]')).not.toBeNull()
     expect(wrapper!.find('[role="group"][aria-label="Language"]').exists()).toBe(false)
 
     // The account's menu, across the screen too.
@@ -363,6 +372,48 @@ describe('App top bar', () => {
     const menu = wrapper!.get('nav [data-testid="top-nav"]')
     expect(menu.findAll(':scope > ul > li').map((item) => item.attributes('data-id'))).toEqual(['collection', 'stats', 'sets'])
     expect(document.body.querySelector('[aria-label="Open AI Agent"]')).toBeNull()
+  })
+
+  it('floats the only + on every page but the adding ones: a coin or a banknote to choose, and what the page adds', async () => {
+    const q = (selector: string) => document.body.querySelector<HTMLElement>(selector)
+    const options = () => [...document.body.querySelectorAll<HTMLElement>('[data-testid="add-menu"] [role="menuitem"]')]
+    await mountApp('/plain')
+    const fab = q('[data-testid="add-fab"]')!
+    expect(fab.getAttribute('aria-label')).toBe('Add')
+    expect(q('[data-testid="add-menu"]')).toBeNull()
+
+    // A tap opens the choice; a tap elsewhere closes it.
+    fab.click()
+    await flushPromises()
+    expect(fab.getAttribute('aria-expanded')).toBe('true')
+    expect(options().map((option) => [option.textContent?.trim(), option.getAttribute('href')])).toEqual([['Add Coin', '/add'], ['Add banknote', '/banknotes/add']])
+    document.body.click()
+    await flushPromises()
+    expect(q('[data-testid="add-menu"]')).toBeNull()
+
+    // The wishlist's adds a wanted coin in its dialog besides.
+    await router.push('/wishlist')
+    await flushPromises()
+    q('[data-testid="add-fab"]')!.click()
+    await flushPromises()
+    expect(options().map((option) => option.textContent?.trim())).toEqual(['Add Coin', 'Add banknote', 'Add to wishlist'])
+    addDialogs.length = 0
+    q('[data-testid="add-page"]')!.click()
+    await flushPromises()
+    expect(addDialogs).toEqual(['dialog'])
+    expect(q('[data-testid="add-menu"]')).toBeNull()
+
+    for (const adding of ['/add', '/banknotes/add']) {
+      await router.push(adding)
+      await flushPromises()
+      expect(q('[data-testid="add-fab"]')).toBeNull()
+    }
+    wrapper!.unmount()
+
+    // On a phone too, above the agent's button.
+    mockIsMobile.value = true
+    await mountApp('/plain')
+    expect(q('[data-testid="add-fab"]')?.parentElement?.style.bottom).toBe('calc(88px + env(safe-area-inset-bottom))')
   })
 
   it('has no notification bell or Quick Access link', async () => {

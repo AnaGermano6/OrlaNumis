@@ -42,10 +42,15 @@ describe('MobileCollectionHeader', () => {
     })
   }
 
-  it('has adding a coin beside the search, as the banknotes have adding a banknote', () => {
-    const add = mountHeader().get('[data-testid="gallery-add"]')
-    expect(add.attributes('href')).toBe('/add')
-    expect(add.attributes('aria-label')).toBe('Add Coin')
+  it('floats the search, which opens with the filters (adding is the app\'s floating +)', async () => {
+    const wrapper = mountHeader()
+    const fabs = wrapper.get('[data-testid="gallery-fabs"]')
+    expect(fabs.findAll('a, button').map((node) => node.attributes('data-testid'))).toEqual(['gallery-filters-button'])
+    expect(wrapper.find('[data-testid="gallery-search"]').exists()).toBe(false)
+
+    await wrapper.setProps({ menuOpen: true })
+    expect(wrapper.get('[data-testid="gallery-filters"]').find('[data-testid="gallery-search"]').exists()).toBe(true)
+    wrapper.unmount()
   })
 
   it('shows how many filters are on and opens them in a sheet', async () => {

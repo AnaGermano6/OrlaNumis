@@ -2,9 +2,9 @@
   <div class="flex min-h-screen flex-col">
     <!-- The top bar: the arrow back (when there is a page to go back to; on
          a phone in the brand's place), the brand, the menu (on a phone, only
-         its icons) and, on the right, adding a coin (a phone's), the
-         language (a wider screen's; a phone has it in Settings) and the
-         account's menu. Its links are the menu's (see useBackNavigation). -->
+         its icons) and, on the right, the language (a wider screen's; a
+         phone has it in Settings) and the account's menu. Its links are the
+         menu's (see useBackNavigation). Adding floats (see below). -->
     <nav v-if="auth.isAuthenticated && !immersive" class="fixed inset-x-0 top-0 z-(--z-header) border-b border-border-subtle bg-surface/95 backdrop-blur-md">
       <div class="mx-auto flex h-[60px] max-w-[1200px] items-center justify-between gap-2 px-4 max-md:gap-1 max-md:px-2">
         <div class="flex min-w-0 flex-1 items-center gap-2 max-md:gap-1">
@@ -26,9 +26,6 @@
           <TopNavMenu :items="menuItems" :compact="isMobile" class="min-w-0" :class="{ 'flex-1': isMobile }" @action="handleMenuAction" />
         </div>
         <div class="flex shrink-0 items-center gap-1">
-          <router-link v-if="isMobile" :to="menuLink('/add')" class="relative flex items-center justify-center rounded-sm p-1.5 text-text-secondary no-underline transition-colors hover:bg-gold-glow hover:text-gold" :aria-label="t('nav.addCoin')" :title="t('nav.addCoin')" data-testid="add-coin">
-            <Plus :size="20" />
-          </router-link>
           <LanguageSwitcher v-if="!isMobile" class="mx-1" />
           <NavDropdown
             :label="t('app.nav.account')"
@@ -58,7 +55,7 @@
       :class="{
         'pt-[76px]': auth.isAuthenticated && !immersive,
         'pb-[calc(5.5rem+env(safe-area-inset-bottom))]': isMobile && !immersive,
-        'pb-8': !isMobile && !immersive,
+        'pb-24': !isMobile && !immersive,
       }"
     >
       <router-view />
@@ -79,6 +76,16 @@
       >
         <Bot :size="22" />
       </button>
+
+      <!-- Adding, from every page but those adding: a coin or a banknote,
+           and what the page shown adds besides (see AddFab). The only button
+           adding a coin or a banknote. On a phone above the agent's button
+           and a gallery's search, as they float. -->
+      <AddFab
+        v-if="auth.isAuthenticated && !immersive && !onAddPage && !bulkSelectActive && !overlayOpen && !showChat"
+        :is-mobile="isMobile"
+        :bottom="`calc(${addFabBottom}px + env(safe-area-inset-bottom))`"
+      />
     </Teleport>
 
     <!-- AI Agent Chat -->
@@ -116,8 +123,8 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useAuthStore } from '@/stores/auth'
-import { useRouter } from 'vue-router'
-import { ArrowLeft, CircleUserRound, Settings, ShieldCheck, LogOut, Bot, Plus } from 'lucide-vue-next'
+import { useRoute, useRouter } from 'vue-router'
+import { ArrowLeft, CircleUserRound, Settings, ShieldCheck, LogOut, Bot } from 'lucide-vue-next'
 import { updateProfile, getMe } from '@/api/client'
 import { useBulkSelect } from '@/composables/useBulkSelect'
 import { useLayout } from '@/composables/useLayout'
@@ -131,15 +138,19 @@ import PwaInstallPrompt from '@/components/PwaInstallPrompt.vue'
 import PwaUpdateBanner from '@/components/PwaUpdateBanner.vue'
 import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
 import TopNavMenu from '@/components/nav/TopNavMenu.vue'
+import AddFab from '@/components/nav/AddFab.vue'
 import NavDropdown from '@/components/nav/NavDropdown.vue'
 import { useNavMenu, type NavMenuItem } from '@/composables/useNavMenu'
 import { menuLink, useBackButton } from '@/composables/useBackNavigation'
 import { loadAiAvailability, resetAiAvailability, useAiAvailability } from '@/composables/useAiAvailability'
+import { useFloatingButtons } from '@/composables/useFloatingButtons'
 import { t } from '@/i18n'
 import { loadCoinVocabulary, resetCoinVocabulary } from '@/i18n/coinVocabulary'
 
 const auth = useAuthStore()
 const router = useRouter()
+const route = useRoute()
+
 const { isMobile } = useLayout()
 // Full-bleed surfaces (PWA coin capture) take the whole viewport; the nav bar
 // and the floating agent button step aside while one is mounted.
@@ -175,6 +186,12 @@ const { items: menuItems } = useNavMenu()
 const { visible: backVisible, label: backLabel, goBack } = useBackButton()
 // Identifying a coin and the agent: only with the AI the admin set up.
 const { aiAvailable } = useAiAvailability()
+// The floating "+": none where a coin or a banknote is being added. On a
+// phone it floats above the agent's button (with the AI) and a gallery's
+// search (52 pixels each, 12 apart).
+const { searchFloating } = useFloatingButtons()
+const onAddPage = computed(() => route.path === '/add' || route.path === '/banknotes/add')
+const addFabBottom = computed(() => 24 + (aiAvailable.value ? 64 : 0) + (searchFloating.value ? 64 : 0))
 
 // The menu's one section that opens no page: the agent's chat.
 function handleMenuAction(item: NavMenuItem) {

@@ -17,6 +17,14 @@ Versions follow [Semantic Versioning](https://semver.org).
   Admin › IA can be used (Anthropic with its key, or Ollama answering):
   without it they are left out of the menu, the agent's button, the
   wishlist and the camera, and Settings has no Conversas tab.
+- One floating "+" at the bottom right of every page (but those adding)
+  opens the choice of adding a coin or a banknote, and on the wishlist a
+  wanted coin besides; the pages' own buttons adding a coin or a banknote
+  are gone, the phone's "+" in the top bar too.
+- On a phone, the coin and banknote galleries have their search and filters
+  behind a floating magnifier, above the agent's button, in a sheet (a
+  search going on is said above the list, to clear it); so has the map its
+  options.
 - The pages that had an arrow back of their own (a set, the map, Saúde, a
   coin…) use the top bar's arrow. A coin saved or deleted takes the page's
   place: going back does not return to the form or the coin deleted.
@@ -27,8 +35,6 @@ Versions follow [Semantic Versioning](https://semver.org).
   where it was left; a page under another goes to that one.
 - In the statistics, the coins' and the banknotes' count open their
   gallery.
-- On a phone, the coin gallery has a button to add a coin beside its
-  search, as the banknotes have one to add a banknote.
 - A set of Germany's coins from the catalogue can list each €2 coin once
   for each mint (A, D, F, G, J), each filled by the coin of that mint mark;
   its places show the letter, can be grouped by mint, and are saved to the

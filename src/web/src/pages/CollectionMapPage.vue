@@ -21,7 +21,6 @@
 
     <div v-else-if="!coins.some((coin) => coin.country?.trim())" class="card flex flex-col items-start gap-3 p-6">
       <p class="m-0 text-text-secondary">{{ t('map.country.empty') }}</p>
-      <router-link class="btn btn-primary" to="/add">{{ t('nav.addCoin') }}</router-link>
     </div>
 
     <template v-else>
@@ -32,7 +31,28 @@
         <span v-if="grouped.withoutCountry" class="chip border border-border-subtle">{{ t('map.country.withoutCountry', { count: grouped.withoutCountry }) }}</span>
       </section>
 
+      <!-- The map's options: on a phone behind a floating button, in a sheet. -->
+      <MobileFilterBar
+        v-if="isMobile"
+        v-model:menu-open="optionsOpen"
+        :title="t('map.controls.title')"
+        :active-filters="activeMapFilters"
+        :done-label="t('collection.menu.showResults', { count: filteredCoins.length })"
+      >
+        <MapControlsPanel
+          v-model:metric="metric"
+          v-model:target="target"
+          v-model:filters="filters"
+          v-model:show-mints="showMints"
+          v-model:show-extinct="showExtinct"
+          bare
+          :eras="eras"
+          :shown-count="filteredCoins.length"
+          :total-count="coins.length"
+        />
+      </MobileFilterBar>
       <MapControlsPanel
+        v-else
         v-model:metric="metric"
         v-model:target="target"
         v-model:filters="filters"
@@ -133,6 +153,8 @@ import { useBackFallback } from '@/composables/useBackNavigation'
 import CountryCoinsMap, { type MapOverlay, type MapPin } from '@/components/map/CountryCoinsMap.vue'
 import MapContinentSummary from '@/components/map/MapContinentSummary.vue'
 import MapControlsPanel from '@/components/map/MapControlsPanel.vue'
+import MobileFilterBar from '@/components/collection/MobileFilterBar.vue'
+import { useLayout } from '@/composables/useLayout'
 import MapPlaceList from '@/components/map/MapPlaceList.vue'
 import MapSelectionPanel from '@/components/map/MapSelectionPanel.vue'
 import MapTargetProgress from '@/components/map/MapTargetProgress.vue'
@@ -182,6 +204,11 @@ const mapRef = ref<InstanceType<typeof CountryCoinsMap> | null>(null)
 const metric = ref<MapMetric>('coins')
 const target = ref<MapTarget>('')
 const filters = ref<MapFilters>({ ...EMPTY_MAP_FILTERS })
+// On a phone the options are in a sheet; its button counts the filters on and a target.
+const { isMobile } = useLayout()
+const optionsOpen = ref(false)
+const activeMapFilters = computed(() => [filters.value.era, filters.value.circulation, filters.value.commemorative, filters.value.yearFrom, filters.value.yearTo, target.value]
+  .filter((value) => value !== '' && value !== null).length)
 const showMints = ref(false)
 const showExtinct = ref(false)
 const continent = ref<Continent | 'other' | ''>('')

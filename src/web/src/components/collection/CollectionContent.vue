@@ -50,9 +50,6 @@
   <div v-else class="empty-state">
     <h3>{{ hasFilters ? t('collection.empty.noMatchTitle') : t('collection.empty.emptyTitle') }}</h3>
     <p>{{ hasFilters ? t('collection.empty.noMatchBody') : t('collection.empty.emptyBody') }}</p>
-    <router-link v-if="!hasFilters" to="/add" class="btn btn-primary mt-4">
-      {{ t('collection.empty.addFirst') }}
-    </router-link>
   </div>
 </template>
 
