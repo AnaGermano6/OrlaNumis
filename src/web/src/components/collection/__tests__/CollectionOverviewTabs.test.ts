@@ -168,6 +168,25 @@ describe('CollectionOverviewTabs', () => {
     expect(store.selectedClassification).toBe('')
   })
 
+  it("opens the whole gallery from the coins' and the banknotes' count", async () => {
+    const store = useCoinsStore()
+    store.selectedCountry = 'Portugal'
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const coins = wrapper.get('[data-testid="overview-coin-items"]')
+    expect(coins.element.tagName).toBe('BUTTON')
+    expect(coins.attributes('title')).toContain('Abrir a galeria de moedas.')
+    await coins.trigger('click')
+    expect(store.selectedCountry).toBe('')
+    expect(mocks.push).toHaveBeenLastCalledWith('/')
+
+    await wrapper.get('[data-testid="overview-banknote-items"]').trigger('click')
+    expect(mocks.push).toHaveBeenLastCalledWith({ name: 'banknotes', query: {} })
+    // The whole collection's count is of both: it opens neither.
+    expect(wrapper.get('[data-testid="overview-all-items"]').element.tagName).toBe('DIV')
+  })
+
   it('turns off the duplicates filter when it opens the gallery with another', async () => {
     const store = useCoinsStore()
     store.selectedRepeated = true

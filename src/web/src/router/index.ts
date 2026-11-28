@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory, START_LOCATION } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { loadAiAvailability } from '@/composables/useAiAvailability'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -119,19 +120,19 @@ const router = createRouter({
       path: '/lookup',
       name: 'lookup',
       component: () => import('@/pages/CoinLookupPage.vue'),
-      meta: { requiresAuth: true },
+      meta: { requiresAuth: true, requiresAi: true },
     },
     {
       path: '/deep-analysis/history',
       name: 'deep-analysis-history',
       component: () => import('@/pages/DeepAnalysisHistoryPage.vue'),
-      meta: { requiresAuth: true },
+      meta: { requiresAuth: true, requiresAi: true },
     },
     {
       path: '/deep-analysis/:jobId?',
       name: 'deep-analysis',
       component: () => import('@/pages/DeepAnalysisPage.vue'),
-      meta: { requiresAuth: true },
+      meta: { requiresAuth: true, requiresAi: true },
     },
     {
       path: '/edit/:id',
@@ -257,7 +258,7 @@ const router = createRouter({
   ],
 })
 
-router.beforeEach((to, from) => {
+router.beforeEach(async (to, from) => {
   const auth = useAuthStore()
   if (to.meta.requiresAuth && !auth.isAuthenticated) {
     return { name: 'login' }
@@ -269,6 +270,10 @@ router.beforeEach((to, from) => {
   }
   if (to.meta.requiresAdmin && !auth.isAdmin) {
     return { name: 'collection' }
+  }
+  // Identifying a coin needs the AI the admin set up: without it, the new releases.
+  if (to.meta.requiresAi && !(await loadAiAvailability())) {
+    return { name: 'collection-overview' }
   }
 })
 

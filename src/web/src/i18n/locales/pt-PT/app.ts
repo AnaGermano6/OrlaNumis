@@ -2,7 +2,6 @@ import type { Messages } from '../../types'
 
 const messages: Messages['app'] = {
   brandFull: 'Orla Numis - Coleção de Moedas',
-  brandTagline: 'Coleção de Moedas',
   header: {
     selectCoins: 'Selecionar moedas',
     cancelSelection: 'Cancelar modo de seleção',
@@ -10,10 +9,6 @@ const messages: Messages['app'] = {
   nav: {
     label: 'Menu',
     account: 'Conta',
-  },
-  sidebar: {
-    reorderMenu: 'Reordenar menu',
-    submenuLabel: 'Vistas de {label}',
   },
   openAgent: 'Abrir agente de IA',
   emailPrompt: {

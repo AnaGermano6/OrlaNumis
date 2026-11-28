@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { mount } from '@vue/test-utils'
 import CoinDetailHeaderActions from '../CoinDetailHeaderActions.vue'
+import { currentBackFallback } from '@/composables/useBackNavigation'
 
 const pushMock = vi.fn()
 
@@ -26,69 +27,28 @@ describe('CoinDetailHeaderActions', () => {
     isMobile.value = false
   })
 
-  it('routes back to wishlist gallery for wishlist items', async () => {
-    pushMock.mockReset()
-    const wrapper = mount(CoinDetailHeaderActions, {
-      props: {
-        isWishlist: true,
-        coinId: 42,
-      },
-      global: {
-        stubs: {
-          RouterLink: routerLinkStub,
-          ArrowLeft: true,
-          CircleDollarSign: true,
-          Copy: true,
-          Pencil: true,
-          Share2: true,
-          Trash2: true,
-        },
-      },
-    })
-
-    expect(wrapper.find('button').text()).toBe('Back to the wishlist')
-    await wrapper.find('button').trigger('click')
-    expect(pushMock).toHaveBeenCalledWith('/wishlist')
+  it("has no back button of its own: it names the gallery the top bar's arrow falls back to", () => {
+    const stubs = { RouterLink: routerLinkStub, ArrowLeft: true, CircleDollarSign: true, Copy: true, Pencil: true, Share2: true, Trash2: true }
+    const cases = [
+      { props: { isWishlist: true }, to: '/wishlist', label: 'Back to the wishlist' },
+      { props: { isWishlist: false }, to: '/', label: 'Back to the coin gallery' },
+      { props: { isWishlist: false, isBanknote: true }, to: '/banknotes', label: 'Back to the banknote gallery' },
+    ]
+    for (const { props, to, label } of cases) {
+      const wrapper = mount(CoinDetailHeaderActions, { props: { ...props, coinId: 42 }, global: { stubs } })
+      expect(wrapper.text()).not.toContain('Back to')
+      expect(currentBackFallback()).toEqual({ to, label })
+      wrapper.unmount()
+      expect(currentBackFallback()).toBeNull()
+    }
   })
 
-  it('routes back to collection gallery for non-wishlist items', async () => {
-    pushMock.mockReset()
-    const wrapper = mount(CoinDetailHeaderActions, {
-      props: {
-        isWishlist: false,
-        coinId: 42,
-      },
-      global: {
-        stubs: {
-          RouterLink: routerLinkStub,
-          ArrowLeft: true,
-          CircleDollarSign: true,
-          Copy: true,
-          Pencil: true,
-          Share2: true,
-          Trash2: true,
-        },
-      },
-    })
-
-    expect(wrapper.find('button').text()).toBe('Back to the coin gallery')
-    await wrapper.find('button').trigger('click')
-    expect(pushMock).toHaveBeenCalledWith('/')
-  })
-
-  it('routes a banknote back to the banknotes', async () => {
-    pushMock.mockReset()
+  it('offers copying a banknote as a banknote', async () => {
     const wrapper = mount(CoinDetailHeaderActions, {
       props: { isWishlist: false, isBanknote: true, coinId: 42 },
       global: { stubs: { RouterLink: routerLinkStub, ArrowLeft: true, CircleDollarSign: true, Copy: true, Pencil: true, Share2: true, Trash2: true } },
     })
 
-    const back = wrapper.find('button')
-    expect(back.text()).toBe('Back to the banknote gallery')
-    await back.trigger('click')
-    expect(pushMock).toHaveBeenCalledWith('/banknotes')
-
-    // Copying a banknote says so.
     await wrapper.find('button[aria-label="Open overflow actions"]').trigger('click')
     const copy = wrapper.find('button[aria-label="Copy banknote"]')
     expect(copy.exists()).toBe(true)
@@ -265,7 +225,12 @@ describe('CoinDetailHeaderActions', () => {
     const { setLocale } = await import('@/i18n')
     setLocale('pt-PT')
     const stubs = { RouterLink: routerLinkStub, ArrowLeft: true, CircleDollarSign: true, Copy: true, Pencil: true, Share2: true, Trash2: true }
-    const label = (props: { isWishlist: boolean; isBanknote?: boolean }) => mount(CoinDetailHeaderActions, { props: { ...props, coinId: 42 }, global: { stubs } }).find('button').text()
+    const label = (props: { isWishlist: boolean; isBanknote?: boolean }) => {
+      const wrapper = mount(CoinDetailHeaderActions, { props: { ...props, coinId: 42 }, global: { stubs } })
+      const name = currentBackFallback()?.label
+      wrapper.unmount()
+      return name
+    }
 
     expect(label({ isWishlist: false })).toBe('Voltar à galeria de moedas')
     expect(label({ isWishlist: false, isBanknote: true })).toBe('Voltar à galeria de notas')

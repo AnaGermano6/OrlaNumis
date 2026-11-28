@@ -1,7 +1,7 @@
 <template>
   <div
     ref="mapElement"
-    class="country-coins-map h-[340px] w-full overflow-hidden rounded-md border border-border-subtle bg-input md:h-[520px]"
+    class="country-coins-map isolate h-[340px] w-full overflow-hidden rounded-md border border-border-subtle bg-input md:h-[520px]"
     role="img"
     :aria-label="t('collection.worldMap.mapLabel')"
   ></div>

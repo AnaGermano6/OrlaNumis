@@ -28,8 +28,8 @@ describe('MintMap navigation entry points', () => {
     expect(routerSource).toContain("redirect: '/stats/timeline'")
   })
 
-  it('keeps stats subviews nested under the Stats sidebar item', () => {
-    const appSource = fs.readFileSync(path.resolve(srcRoot, 'App.vue'), 'utf8')
+  it('keeps stats subviews nested under the Stats menu section', () => {
+    const appSource = fs.readFileSync(path.resolve(srcRoot, 'composables', 'useNavMenu.ts'), 'utf8')
 
     expect(appSource).toContain("id: 'stats'")
     expect(appSource).toContain("labelKey: 'nav.stats'")
@@ -45,18 +45,15 @@ describe('MintMap navigation entry points', () => {
     expect(appSource).not.toContain('#value-over-time')
   })
 
-  it('sidebar and overlay z-index stack above Leaflet map controls (fixes #294)', () => {
-    // Leaflet's map controls sit at z-index 1000 at most. The drawer and its
-    // backdrop are on the sidebar layer of the scale (the drawer later in the
-    // page, so above its backdrop), which must clear them.
-    const appSource = fs.readFileSync(path.resolve(srcRoot, 'App.vue'), 'utf8')
+  it('keeps the map controls under the top bar, its menu lists and the overlays (fixes #294)', () => {
+    // Leaflet's map controls sit at z-index 1000 at most. The map keeps its
+    // layers to itself (a stacking context of its own), so the top bar and the
+    // lists its menu opens stay above it; the overlays clear them anyway.
+    const mapSource = fs.readFileSync(path.resolve(srcRoot, 'components', 'map', 'CountryCoinsMap.vue'), 'utf8')
     const css = fs.readFileSync(path.resolve(srcRoot, 'assets', 'styles', 'main.css'), 'utf8')
 
-    expect(appSource).toMatch(/<div v-if="sidebarOpen" class="[^"]*z-\(--z-sidebar\)[^"]*bg-black\/50"/)
-    expect(appSource).toMatch(/<aside v-if="sidebarOpen" class="[^"]*z-\(--z-sidebar\)[^"]*"/)
-    const sidebarZ = Number(css.match(/--z-sidebar:\s*(\d+);/)?.[1])
+    expect(mapSource).toMatch(/class="country-coins-map isolate /)
     const overlayZ = Number(css.match(/--z-overlay:\s*(\d+);/)?.[1])
-    expect(sidebarZ).toBeGreaterThan(1000)
     expect(overlayZ).toBeGreaterThan(1000)
   })
 })

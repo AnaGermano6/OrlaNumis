@@ -247,6 +247,39 @@ describe('CommemorativeCataloguePage', () => {
     expect(wrapper.get('[role="alert"]').text()).toBe('Não foi possível criar o conjunto. Tente novamente.')
   })
 
+  it("offers Germany's €2 coins once for each mint, and only Germany's", async () => {
+    mocks.createSet.mockResolvedValue({ data: { id: 32 } })
+    mocks.getCoinCatalogue.mockImplementation(async (code: string) => ({ data: {
+      country: code,
+      coins: code === 'DE'
+        ? [coin({ country: 'DE', title: 'Mecklenburg', from: '2025-02' }), coin({ source: 'moe', country: 'DE', title: 'Uhu', faceValue: 20 })]
+        : [coin({ country: code, title: 'Notre-Dame' })],
+      complete: true,
+    } }))
+    const wrapper = mount(CommemorativeCataloguePage)
+    await flushPromises()
+    // France: no mints to choose.
+    expect(wrapper.find('[data-testid="catalogue-by-mint"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="catalogue-country-DE"]').trigger('click')
+    await flushPromises()
+    const option = wrapper.get('[data-testid="catalogue-by-mint"]')
+    expect(option.text()).toBe('Uma por casa da moeda (A, D, F, G, J)')
+    await option.get('input').setValue(true)
+    await wrapper.get('[data-testid="catalogue-create-set"]').trigger('click')
+    await flushPromises()
+    expect(mocks.createSet).toHaveBeenLastCalledWith(expect.objectContaining({
+      name: 'Alemanha · A D F G J', checklist: { source: 'catalogue', country: 'DE', mintMarks: true },
+    }))
+
+    // Of the €20 coins alone, there are no €2 coins to list by mint.
+    await wrapper.get('[data-testid="catalogue-value-filter"]').setValue('20')
+    expect(wrapper.find('[data-testid="catalogue-by-mint"]').exists()).toBe(false)
+    await wrapper.get('[data-testid="catalogue-create-set"]').trigger('click')
+    await flushPromises()
+    expect(mocks.createSet).toHaveBeenLastCalledWith(expect.objectContaining({ checklist: { source: 'catalogue', country: 'DE', faceValue: 20 } }))
+  })
+
   it('marks the collection\'s coins, offers to add the others, and saves one to the wishlist with its heart', async () => {
     mocks.saveToWishlist.mockResolvedValue({ result: 'saved', coinId: 5 })
     const wrapper = mount(CommemorativeCataloguePage)

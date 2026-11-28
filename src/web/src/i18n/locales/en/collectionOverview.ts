@@ -10,6 +10,8 @@ export default {
     coins: 'Coins',
     banknotes: 'Banknotes',
     itemsHint: 'Counting quantities: a piece you have three of counts three. Wishlist items are left out.',
+    openCoins: 'Open the coin gallery.',
+    openBanknotes: 'Open the banknote gallery.',
     unique: { one: '{count} unique', other: '{count} unique' },
     value: 'Estimated value',
     valueHint: 'Sum of the current values, counting quantities, in {currency}.',

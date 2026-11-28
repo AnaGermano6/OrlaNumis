@@ -28,6 +28,10 @@ const messages: Messages['settings'] = {
   },
   appearance: {
     languageHint: 'Idioma usado nos menus, etiquetas e mensagens',
+    menuOrder: 'Ordem do menu',
+    menuOrderHint: 'A ordem das secções no menu, na barra de cima',
+    menuOrderUp: 'Subir {label}',
+    menuOrderDown: 'Descer {label}',
     theme: 'Tema',
     themeHint: 'Escolha o esquema de cores preferido',
     themes: {

@@ -5,7 +5,7 @@
 import type { RouteLocationRaw } from 'vue-router'
 import type { CoinRelease } from '@/api/client'
 import type { CatalogPrefill } from '@/utils/numistaCatalogPrefill'
-import type { Coin, CoinMutationPayload, CoinReferenceInput } from '@/types'
+import type { ChecklistSlot, Coin, CoinMutationPayload, CoinReferenceInput } from '@/types'
 import { t } from '@/i18n'
 import { rarityFromMintage } from '@/utils/coinAttributes'
 import { JOINT_ISSUE, releaseCountryName } from '@/utils/coinReleases'
@@ -103,17 +103,19 @@ export function buildReleasePrefill(release: CoinRelease, options: ReleasePrefil
 const SHOPS: Array<CoinRelease['source']> = ['incm', 'mdp', 'moe']
 
 /** The wishlist coin of a release, as saved at once: its source page in the notes unless it is a shop's. */
-export function buildReleaseWishlistCoin(release: CoinRelease, options: ReleasePrefillOptions): CoinMutationPayload {
+export function buildReleaseWishlistCoin(release: CoinRelease, options: ReleasePrefillOptions, mint?: string): CoinMutationPayload {
   const { fields, references } = buildReleasePrefill(release, options)
   const shop = SHOPS.includes(release.source)
   const source = !shop && release.pageUrl ? t('addCoin.release.source', { source: releaseSourceName(release.source), url: release.pageUrl }) : ''
   return {
-    name: fields.name,
+    // A coin of one of Germany's mints: its letter in its name, and its mint.
+    name: mint ? clip(`${fields.name} (${mint})`, 200) : fields.name,
     category: fields.category,
     material: fields.material,
     denomination: fields.denomination,
     year: fields.year,
     country: fields.country || undefined,
+    mint: mint || undefined,
     circulation: fields.circulation,
     rarity: fields.rarity || undefined,
     referenceUrl: shop ? release.pageUrl : undefined,
@@ -123,6 +125,39 @@ export function buildReleaseWishlistCoin(release: CoinRelease, options: ReleaseP
     isWishlist: true,
     references: references.length ? references : undefined,
   }
+}
+
+/**
+ * A type of a type set (Portugal's escudos or réis, from Numista) as a coin
+ * of the wishlist: its name, face value and years, and its Numista type, by
+ * which the set knows it is wanted. No longer legal tender.
+ */
+export function buildTypeWishlistCoin(slot: ChecklistSlot, options: ReleasePrefillOptions): CoinMutationPayload {
+  const numista = /pieces(\d+)\.html/.exec(slot.pageUrl ?? '')?.[1]
+  return {
+    name: clip(slot.title || typeDenomination(slot), 200),
+    category: pick(options.categories, 'Modern') as Coin['category'],
+    denomination: typeDenomination(slot) || undefined,
+    year: slot.year && !slot.toYear ? slot.year : undefined,
+    dateRange: slot.year && slot.toYear ? `${slot.year}–${slot.toYear}` : undefined,
+    country: slot.country ? releaseCountryName(slot.country) : undefined,
+    circulation: 'demonetized',
+    referenceUrl: slot.pageUrl || undefined,
+    referenceText: slot.pageUrl ? SOURCE_NAMES.numista : undefined,
+    quantity: 1,
+    isWishlist: true,
+    references: numista ? [{ catalog: 'Numista', number: numista, uri: slot.pageUrl }] : undefined,
+  }
+}
+
+// A type's face value: "1000 réis", "50 centavos", "2½ escudos"; '' when not known.
+function typeDenomination(slot: ChecklistSlot): string {
+  const value = slot.faceValue ?? 0
+  const whole = (number: number) => numberFormat({ maximumFractionDigits: 0, useGrouping: false }).format(number)
+  if (!value) return ''
+  if (slot.currency === 'PTR') return `${whole(value)} ${value === 1 ? 'real' : 'réis'}`
+  if (slot.currency === 'PTE' && value < 1) return `${whole(value * 100)} ${Math.round(value * 100) === 1 ? 'centavo' : 'centavos'}`
+  return releaseDenomination(value, slot.currency)
 }
 
 // A catalogue's references, once each.

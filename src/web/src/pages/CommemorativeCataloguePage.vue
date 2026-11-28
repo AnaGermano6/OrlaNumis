@@ -85,7 +85,17 @@
               </div>
             </div>
           </div>
-          <!-- A set of these coins (of the face value chosen), kept up to date by itself. -->
+          <!-- A set of these coins (of the face value chosen), kept up to date by itself;
+               Germany's €2 coins once for each mint, if asked. -->
+          <label
+            v-if="selectedSummary && coins.length && canByMint"
+            class="flex cursor-pointer items-center gap-2 text-body text-text-secondary"
+            :title="t('sets.catalogue.mintMarksHint')"
+            data-testid="catalogue-by-mint"
+          >
+            <input v-model="byMint" type="checkbox" class="h-4 w-4 accent-[var(--accent-gold)]" />
+            {{ t('sets.catalogue.mintMarks') }}
+          </label>
           <button
             v-if="selectedSummary && coins.length"
             type="button"
@@ -369,6 +379,12 @@ const filtered = computed(() => coins.value.filter((coin) =>
   && (ownedFilter.value === 'all' || (ownedFilter.value === 'owned') === coin.owned)
   && (!noSpecialEditions.value || !isSpecialEdition(coin))))
 
+// Germany's €2 coins are struck in its five mints: its set can list them
+// once for each (A, D, F, G, J), when the face values chosen have €2 coins.
+const byMint = ref(false)
+const canByMint = computed(() => selectedSummary.value?.country === 'DE' && !selectedSummary.value.currency
+  && (faceValue.value === null ? faceValues.value.includes(2) : faceValue.value === 2))
+
 // A checklist set of the country's coins (of the face value chosen): its
 // page shows them all, the collection's and the missing, as an album.
 async function createChecklistSet() {
@@ -378,11 +394,16 @@ async function createChecklistSet() {
   createSetFailed.value = false
   const value = faceValue.value
   try {
+    const mintMarks = canByMint.value && byMint.value
+    const name = value === null ? entryName(entry) : `${entryName(entry)} · ${formatFaceValue(value, entry.currency)}`
     const { data } = await createSet({
-      name: value === null ? entryName(entry) : `${entryName(entry)} · ${formatFaceValue(value, entry.currency)}`,
+      name: mintMarks ? `${name} · ${t('sets.catalogue.mintMarksName')}` : name,
       color: randomSetColor(),
       setType: 'checklist',
-      checklist: { source: 'catalogue', country: entry.country, ...(entry.currency ? { currency: entry.currency } : {}), ...(value === null ? {} : { faceValue: value }) },
+      checklist: {
+        source: 'catalogue', country: entry.country, ...(entry.currency ? { currency: entry.currency } : {}), ...(value === null ? {} : { faceValue: value }),
+        ...(mintMarks ? { mintMarks: true } : {}),
+      },
     })
     void router.push({ name: 'set-detail', params: { id: data.id } })
   } catch {
@@ -400,6 +421,7 @@ async function choose(key: string) {
   listGroup.value = entry.currency ? 'other' : 'euro'
   createSetFailed.value = false
   showFailed.value = false
+  byMint.value = false
   faceValue.value = null
   year.value = ''
   ownedFilter.value = 'all'

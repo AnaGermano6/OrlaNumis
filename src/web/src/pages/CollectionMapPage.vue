@@ -1,15 +1,11 @@
 <template>
   <div class="container flex flex-col gap-4 pb-10">
     <DesktopPageContext :title="t('map.title')">
-      <template #actions>
-        <AppIconButton to="/stats" :title="t('stats.backToStats')"><ArrowLeft :size="20" /></AppIconButton>
-      </template>
       <header class="page-header flex-row items-center">
         <div>
           <p class="section-label">{{ t('stats.insights') }}</p>
           <h1>{{ t('map.title') }}</h1>
         </div>
-        <router-link class="btn btn-secondary btn-sm" to="/stats" :aria-label="t('stats.backToStats')"><ArrowLeft :size="20" /></router-link>
       </header>
     </DesktopPageContext>
 
@@ -25,7 +21,6 @@
 
     <div v-else-if="!coins.some((coin) => coin.country?.trim())" class="card flex flex-col items-start gap-3 p-6">
       <p class="m-0 text-text-secondary">{{ t('map.country.empty') }}</p>
-      <router-link class="btn btn-primary" to="/add">{{ t('nav.addCoin') }}</router-link>
     </div>
 
     <template v-else>
@@ -36,7 +31,28 @@
         <span v-if="grouped.withoutCountry" class="chip border border-border-subtle">{{ t('map.country.withoutCountry', { count: grouped.withoutCountry }) }}</span>
       </section>
 
+      <!-- The map's options: on a phone behind a floating button, in a sheet. -->
+      <MobileFilterBar
+        v-if="isMobile"
+        v-model:menu-open="optionsOpen"
+        :title="t('map.controls.title')"
+        :active-filters="activeMapFilters"
+        :done-label="t('collection.menu.showResults', { count: filteredCoins.length })"
+      >
+        <MapControlsPanel
+          v-model:metric="metric"
+          v-model:target="target"
+          v-model:filters="filters"
+          v-model:show-mints="showMints"
+          v-model:show-extinct="showExtinct"
+          bare
+          :eras="eras"
+          :shown-count="filteredCoins.length"
+          :total-count="coins.length"
+        />
+      </MobileFilterBar>
       <MapControlsPanel
+        v-else
         v-model:metric="metric"
         v-model:target="target"
         v-model:filters="filters"
@@ -130,14 +146,15 @@
 // country, a continent's country or a mint lists its coins.
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowLeft } from 'lucide-vue-next'
 import { getCoinStatusGroups, getCoins, getMintLocations } from '@/api/client'
 import type { Coin } from '@/types'
-import AppIconButton from '@/components/ui/AppIconButton.vue'
 import DesktopPageContext from '@/components/DesktopPageContext.vue'
+import { useBackFallback } from '@/composables/useBackNavigation'
 import CountryCoinsMap, { type MapOverlay, type MapPin } from '@/components/map/CountryCoinsMap.vue'
 import MapContinentSummary from '@/components/map/MapContinentSummary.vue'
 import MapControlsPanel from '@/components/map/MapControlsPanel.vue'
+import MobileFilterBar from '@/components/collection/MobileFilterBar.vue'
+import { useLayout } from '@/composables/useLayout'
 import MapPlaceList from '@/components/map/MapPlaceList.vue'
 import MapSelectionPanel from '@/components/map/MapSelectionPanel.vue'
 import MapTargetProgress from '@/components/map/MapTargetProgress.vue'
@@ -172,6 +189,8 @@ const PAGE_SIZE = 100
 
 const route = useRoute()
 const router = useRouter()
+// The top bar's arrow: back to the statistics when the map was opened otherwise than from a page.
+useBackFallback('/stats', () => t('stats.backToStats'))
 const store = useCoinsStore()
 
 const loading = ref(true)
@@ -185,6 +204,11 @@ const mapRef = ref<InstanceType<typeof CountryCoinsMap> | null>(null)
 const metric = ref<MapMetric>('coins')
 const target = ref<MapTarget>('')
 const filters = ref<MapFilters>({ ...EMPTY_MAP_FILTERS })
+// On a phone the options are in a sheet; its button counts the filters on and a target.
+const { isMobile } = useLayout()
+const optionsOpen = ref(false)
+const activeMapFilters = computed(() => [filters.value.era, filters.value.circulation, filters.value.commemorative, filters.value.yearFrom, filters.value.yearTo, target.value]
+  .filter((value) => value !== '' && value !== null).length)
 const showMints = ref(false)
 const showExtinct = ref(false)
 const continent = ref<Continent | 'other' | ''>('')

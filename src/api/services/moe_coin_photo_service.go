@@ -27,14 +27,18 @@ import (
 // (cut off in a coin's frame), so it is never used: coins the shop no longer
 // sells have no photo, but stay in the list so their words still tell the
 // other designs apart. The coins of this year and the last that it sells
-// get the photos of their shop page in the list, for the new releases.
+// get the photos of their shop page in the list, for the new releases. Its
+// issuing programme ("Ausgabeprogramm") lists the year's coins, those to
+// come too, before the catalogue does: they are added from it, with the
+// date each is issued on.
 const (
 	moeShopURL          = "https://www.muenzeoesterreich.at"
 	moeCataloguePath    = "/sammeln/fuer-sammler/muenzkatalog/%s-euro-muenzen"
+	moeProgrammePath    = "/sammeln/fuer-sammler/ausgabeprogramm"
 	moeSitemapPath      = "/sitemap.xml"
 	moePageLimit        = 8 << 20
 	moeTimeout          = 30 * time.Second
-	moeCoinsCacheKey    = "moe:coins:v3"
+	moeCoinsCacheKey    = "moe:coins:v4"
 	moeCoinsCacheTTL    = 7 * 24 * time.Hour
 	moeProductCacheKey  = "moe:product:v1:"
 	moeProductCacheTTL  = 30 * 24 * time.Hour
@@ -131,8 +135,7 @@ func (s *MoeCoinPhotoService) Coins(ctx context.Context) ([]mintCoin, error) {
 		ctx, cancel := context.WithTimeout(ctx, moeCatalogueTimeout)
 		defer cancel()
 		// Without the shop's products only the catalogue's pictures are known.
-		sitemap, _ := s.client.Page(ctx, moeSitemapPath)
-		products := ParseMoeSitemap(sitemap)
+		products := s.products(ctx)
 		coins := []mintCoin{}
 		for _, value := range moeCatalogueValues {
 			page, err := s.client.Page(ctx, fmt.Sprintf(moeCataloguePath, value))
@@ -140,6 +143,10 @@ func (s *MoeCoinPhotoService) Coins(ctx context.Context) ([]mintCoin, error) {
 				return nil, err
 			}
 			coins = append(coins, ParseMoeCatalogue(value, page, products)...)
+		}
+		// The programme adds the coins the catalogue does not list yet; without it, the catalogue's.
+		if programme, err := s.client.Page(ctx, moeProgrammePath); err == nil {
+			coins = withMoeProgramme(coins, ParseMoeProgramme(programme))
 		}
 		return json.Marshal(coins)
 	})
@@ -179,7 +186,10 @@ func (s *MoeCoinPhotoService) withProductPhotos(ctx context.Context, coins []min
 			continue
 		}
 		if photo := s.Confirm(ctx, &MintPhoto{Title: coin.Title, PageURL: coin.PageURL}); photo != nil && photo.Obverse != "" {
-			coin.Obverse, coin.Reverse = photo.Obverse, photo.Reverse
+			coin.Obverse = photo.Obverse
+			if photo.Reverse != "" {
+				coin.Reverse = photo.Reverse
+			}
 		}
 	}
 	return coins
@@ -242,6 +252,48 @@ var (
 	moeSlugNoise   = regexp.MustCompile(`[^a-z0-9]+`)
 	moeProductFull = regexp.MustCompile(`(?:https://www\.muenzeoesterreich\.at)?/var/storage/images/_aliases/product_full/[^"\s,]+`)
 )
+
+// products reads the shop's coin products from its sitemap, or from the
+// sitemaps it lists when it is an index of them (as it became in November
+// 2026: "sitemap-html.xml"); its PDFs' are not read.
+func (s *MoeCoinPhotoService) products(ctx context.Context) map[string]map[string][]moeProduct {
+	sitemap, _ := s.client.Page(ctx, moeSitemapPath)
+	products := ParseMoeSitemap(sitemap)
+	for _, path := range ParseMoeSitemapIndex(sitemap) {
+		page, err := s.client.Page(ctx, path)
+		if err != nil {
+			continue
+		}
+		for value, names := range ParseMoeSitemap(page) {
+			if products[value] == nil {
+				products[value] = map[string][]moeProduct{}
+			}
+			for name, versions := range names {
+				products[value][name] = append(products[value][name], versions...)
+			}
+		}
+	}
+	return products
+}
+
+// ParseMoeSitemapIndex returns the paths of the shop's sitemaps a sitemap
+// index lists, but the PDFs'.
+func ParseMoeSitemapIndex(sitemap []byte) []string {
+	var index struct {
+		Locs []string `xml:"sitemap>loc"`
+	}
+	paths := []string{}
+	if len(sitemap) == 0 || xml.Unmarshal(sitemap, &index) != nil {
+		return paths
+	}
+	for _, loc := range index.Locs {
+		path := strings.TrimPrefix(strings.TrimSpace(loc), moeShopURL)
+		if strings.HasPrefix(path, "/") && !strings.HasPrefix(path, "//") && strings.HasSuffix(path, ".xml") && !strings.Contains(path, "pdf") {
+			paths = append(paths, path)
+		}
+	}
+	return paths
+}
 
 // ParseMoeSitemap returns the shop's coin products, by face value and name.
 func ParseMoeSitemap(sitemap []byte) map[string]map[string][]moeProduct {
@@ -387,6 +439,94 @@ func ParseMoeCatalogue(value string, page []byte, products map[string]map[string
 			}
 			coins = append(coins, sold)
 		}
+	}
+	return coins
+}
+
+var (
+	// One coin of the issuing programme: its picture, date ("09.09.26"),
+	// title ("3-Euro-Münze Der Basilisk") and shop page.
+	moeProgrammeItem  = regexp.MustCompile(`(?s)<div class="item">(.*?)</a>`)
+	moeProgrammeImage = regexp.MustCompile(`<img [^>]*src="([^"]+)"`)
+	moeProgrammeDate  = regexp.MustCompile(`(?s)<div class="date">\s*(\d{1,2})\.(\d{1,2})\.(\d{2}|\d{4})\s*</div>`)
+	moeProgrammeTitle = regexp.MustCompile(`(?s)<div class="title">\s*(.*?)\s*</div>`)
+	// "10-Euro-Silbermünze " before a coin's name, and " HGH" after it.
+	moeProgrammePrefix = regexp.MustCompile(`^\d+-Euro-\S*?[Mm]ünze\s+`)
+	moeProgrammeSuffix = regexp.MustCompile(`\s+(?:NP|HGH|PP|BU)$`)
+	// A photo of the design alone ("…_Cu_NP_RS_2D.png"), not of its box.
+	moeDesignPhoto = regexp.MustCompile(`(?i)_RS(?:_2D)?\.`)
+	// The year a picture's name gives its coin ("…-2026_5E_…"): a New Year
+	// coin is issued in the December before.
+	moePictureYear = regexp.MustCompile(`[-_/](20\d{2})[-_]`)
+)
+
+// ParseMoeProgramme reads the issuing programme: a coin for each version it
+// lists (sets are left out), with the month it is issued in, and the photo
+// of its design when the programme shows it alone.
+func ParseMoeProgramme(page []byte) []mintCoin {
+	coins := []mintCoin{}
+	for _, item := range moeProgrammeItem.FindAllStringSubmatch(string(page), -1) {
+		link := moeProductLink.FindStringSubmatch(item[1])
+		date := moeProgrammeDate.FindStringSubmatch(item[1])
+		title := moeProgrammeTitle.FindStringSubmatch(item[1])
+		if link == nil || date == nil || title == nil {
+			continue
+		}
+		slug := moeProductSlug.FindStringSubmatch(link[1])
+		if slug == nil {
+			continue
+		}
+		value, _ := strconv.ParseFloat(slug[1], 64)
+		year, _ := strconv.Atoi(date[3])
+		if year < 100 {
+			year += 2000
+		}
+		month, _ := strconv.Atoi(date[2])
+		released := fmt.Sprintf("%04d-%02d", year, month)
+		if image := moeProgrammeImage.FindStringSubmatch(item[1]); image != nil {
+			if named := moePictureYear.FindStringSubmatch(image[1][strings.LastIndex(image[1], "/"):]); named != nil {
+				year, _ = strconv.Atoi(named[1])
+			}
+		}
+		name := strings.Join(strings.Fields(html.UnescapeString(moeTag.ReplaceAllString(title[1], " "))), " ")
+		name = moeProgrammeSuffix.ReplaceAllString(moeProgrammePrefix.ReplaceAllString(name, ""), "")
+		coin := mintCoin{
+			Title:     name,
+			DesignKey: mintDesignKey(name),
+			Value:     value,
+			Year:      year,
+			Released:  released,
+			PageURL:   moeShopURL + link[1],
+			Metal:     moeMetal(slug[2]),
+		}
+		if finish := moeFinish.FindStringSubmatch(link[1]); finish != nil {
+			coin.Variant = mintVariant(coin.Metal, moeFinishes[finish[1]])
+		}
+		if image := moeProgrammeImage.FindStringSubmatch(item[1]); image != nil && moeDesignPhoto.MatchString(image[1]) {
+			coin.Reverse = html.UnescapeString(image[1])
+		}
+		coins = append(coins, coin)
+	}
+	return coins
+}
+
+// withMoeProgramme adds to the catalogue's coins the programme's it does not
+// list yet (by their shop page), and gives its own the month they are
+// issued in when it does not say it.
+func withMoeProgramme(coins, programme []mintCoin) []mintCoin {
+	at := map[string]int{}
+	for i, coin := range coins {
+		at[coin.PageURL] = i
+	}
+	for _, coin := range programme {
+		if i, ok := at[coin.PageURL]; ok {
+			if coins[i].Released == "" {
+				coins[i].Released = coin.Released
+			}
+			continue
+		}
+		at[coin.PageURL] = len(coins)
+		coins = append(coins, coin)
 	}
 	return coins
 }

@@ -1,16 +1,8 @@
 <template>
-  <!-- On a phone the previous and next coin get a row of their own, below. -->
-  <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 max-md:mb-4 md:grid-cols-[auto_minmax(0,1fr)_auto]">
-    <button class="btn btn-ghost btn-xs col-start-1 row-start-1 justify-self-start whitespace-nowrap" @click="router.push(backTarget)">
-      <ArrowLeft :size="14" />
-      {{ backLabel }}
-    </button>
-    <CoinBrowseNav
-      :coin-id="coinId"
-      :is-banknote="isBanknote"
-      class="col-span-2 col-start-1 row-start-2 justify-self-center md:col-span-1 md:col-start-2 md:row-start-1 md:justify-self-start"
-    />
-    <div class="col-start-2 row-start-1 flex min-w-0 items-center justify-end gap-[0.45rem] md:col-start-3">
+  <!-- The previous and next coin, then the coin's actions (the top bar's arrow goes back). -->
+  <div class="flex items-center justify-between gap-3 max-md:mb-4">
+    <CoinBrowseNav :coin-id="coinId" :is-banknote="isBanknote" class="min-w-0" />
+    <div class="flex min-w-0 items-center justify-end gap-[0.45rem]">
       <AppIconButton
         v-if="!collapseSecondaryActions"
         :disabled="sharing"
@@ -40,12 +32,12 @@
 </template>
 
 <script setup lang="ts">
-import { useRouter } from 'vue-router'
 import { computed } from 'vue'
-import { ArrowLeft, Pencil, Share2, Trash2 } from 'lucide-vue-next'
+import { Pencil, Share2, Trash2 } from 'lucide-vue-next'
 import AppIconButton from '@/components/ui/AppIconButton.vue'
 import CoinDetailOverflowMenu from '@/components/coin/CoinDetailOverflowMenu.vue'
 import CoinBrowseNav from '@/components/coin/CoinBrowseNav.vue'
+import { useBackFallback } from '@/composables/useBackNavigation'
 import { useLayout } from '@/composables/useLayout'
 import { t } from '@/i18n'
 
@@ -69,10 +61,11 @@ const emit = defineEmits<{
   delete: []
 }>()
 
-const router = useRouter()
+// The top bar's arrow, when the coin was opened otherwise than from a page:
+// back to its gallery (the wishlist's, the banknotes' or the coins'), named so.
 const backTarget = computed(() => props.isWishlist ? '/wishlist' : props.isBanknote ? '/banknotes' : '/')
-// Named as the page it goes back to.
 const backLabel = computed(() => props.isWishlist ? t('coinDetail.backToWishlist') : props.isBanknote ? t('coinDetail.backToBanknotes') : t('coinDetail.backToGallery'))
+useBackFallback(backTarget, backLabel)
 const { isMobile } = useLayout()
 // In the installed PWA the action row keeps only Edit/Delete inline; share moves into the
 // overflow menu. In the browser every action stays on the row.

@@ -53,6 +53,28 @@ describe('set album', () => {
     expect(nbsp(euroCoinName(2))).toBe('2 €')
   })
 
+  it("lets a checklist's coin not had be saved to the wishlist: the catalogue's coin, or a type set's type", () => {
+    const rotary = { source: 'ecb', kind: 'commemorative', country: 'PT', title: 'Rotary', faceValue: 2, imageUrl: 'https://ecb/rotary.jpg', pageUrl: 'https://ecb', from: '2026-07', to: '2026-12', upcoming: false, owned: false } as const
+    const catalogue = { source: 'catalogue', country: 'PT' } as const
+    expect(checklistAlbumSlot({ key: 'ecb:rotary', title: 'Rotary', country: 'PT', year: 2026, faceValue: 2, owned: false, release: rotary, wishlist: true, wishlistCoinId: 9 }, catalogue))
+      .toEqual(expect.objectContaining({ wish: { release: rotary }, wishlist: true, wishlistCoinId: 9 }))
+    const type = { key: 'type:501', title: '50 Centavos', country: 'PT', year: 1927, toYear: 1968, owned: false }
+    expect(checklistAlbumSlot(type, { source: 'challenge', challenge: 'escudo-types' })).toEqual(expect.objectContaining({ wish: { type }, wishlist: false }))
+    // A joint issue's country, as the ECB shows its coin.
+    const rome = { ...rotary, country: 'AT', title: '50th anniversary of the Treaty of Rome', from: '2007-01', to: '2007-12' }
+    expect(checklistAlbumSlot({ key: 'joint:AT', country: 'AT', title: rome.title, year: 2007, owned: false, release: rome }, { source: 'challenge', challenge: 'joint-issue', year: 2007 }))
+      .toEqual(expect.objectContaining({ title: 'Áustria', wish: { release: rome }, wishlist: false }))
+    // One had, or any coin of a country: nothing to wish for.
+    expect(checklistAlbumSlot({ key: 'ecb:gago', title: 'Gago Coutinho', owned: true, coinId: 3 }, catalogue).wish).toBeUndefined()
+    expect(checklistAlbumSlot({ key: 'country:FR', country: 'FR', owned: false }, { source: 'challenge', challenge: 'euro-countries' }).wish).toBeUndefined()
+  })
+
+  it("shows the mint of Germany's coins listed once for each", () => {
+    const slot = checklistAlbumSlot({ key: 'ecb:wartburg#D', title: 'Wartburg', country: 'DE', year: 2022, faceValue: 2, mintMark: 'D', owned: false }, { source: 'catalogue', country: 'DE', mintMarks: true })
+    expect(slot).toEqual(expect.objectContaining({ title: 'Wartburg', mintMark: 'D', year: 2022 }))
+    expect(checklistDescription({ source: 'catalogue', country: 'DE', mintMarks: true })).toBe('Catálogo · 🇩🇪 Alemanha · Uma por casa da moeda')
+  })
+
   it("describes what a checklist set lists", () => {
     expect(nbsp(checklistDescription({ source: 'catalogue', country: 'PT', faceValue: 2 }))).toBe('Catálogo · 🇵🇹 Portugal · 2 €')
     expect(checklistDescription({ source: 'catalogue', country: 'PT', currency: 'PTE', faceValue: 100 })).toBe('Catálogo · 🇵🇹 Portugal · Escudos · 100 escudos')

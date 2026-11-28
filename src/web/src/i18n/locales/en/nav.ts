@@ -1,6 +1,7 @@
 export default {
   collection: 'Collection',
   gallery: 'Coin gallery',
+  add: 'Add',
   addCoin: 'Add Coin',
   identifyCoin: 'Identify Coin',
   analysisHistory: 'Analysis History',

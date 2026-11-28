@@ -7,13 +7,13 @@ import type { CatalogSelection } from '@/utils/numistaCatalogPrefill'
 import AddCoinPage from '../AddCoinPage.vue'
 
 const mocks = vi.hoisted(() => ({
-  add: vi.fn(), push: vi.fn(), listCatalogs: vi.fn(), importCoinImage: vi.fn(), alert: vi.fn(), upload: vi.fn(), official: vi.fn(),
+  add: vi.fn(), push: vi.fn(), replace: vi.fn(), listCatalogs: vi.fn(), importCoinImage: vi.fn(), alert: vi.fn(), upload: vi.fn(), official: vi.fn(),
 }))
 // The photo the user took of the reverse in the form, if any.
 let ownReverse: File | null = null
 vi.mock('vue-router', async (importOriginal) => {
   const actual = await importOriginal<typeof import('vue-router')>()
-  return { ...actual, useRoute: () => ({ query: {} }), useRouter: () => ({ push: mocks.push }) }
+  return { ...actual, useRoute: () => ({ query: {} }), useRouter: () => ({ push: mocks.push, replace: mocks.replace }) }
 })
 vi.mock('@/stores/coins', () => ({ useCoinsStore: () => ({ addCoin: mocks.add }) }))
 vi.mock('@/composables/useLayout', async () => {
@@ -115,7 +115,7 @@ describe('Add Coin from the Numista catalog', () => {
         { catalog: 'KM', number: '599' },
       ],
     })
-    expect(mocks.push).toHaveBeenCalledWith('/coin/42')
+    expect(mocks.replace).toHaveBeenCalledWith('/coin/42')
   })
 
   it('saves to the wishlist and keeps the Numista reference when the registry cannot be read', async () => {
@@ -150,7 +150,7 @@ describe('Add Coin from the Numista catalog', () => {
     expect(mocks.importCoinImage).toHaveBeenNthCalledWith(1, 42, { url: obverse.imageUrl, imageType: 'obverse', isPrimary: true, credit: 'Obverse photo: Jane, CC0, Wikimedia Commons' })
     expect(mocks.importCoinImage).toHaveBeenNthCalledWith(2, 42, { url: reverse.imageUrl, imageType: 'reverse', isPrimary: false, credit: 'Reverse photo: Numista' })
     expect(mocks.alert).toHaveBeenCalledWith(expect.stringContaining('The source refused the photo (Reverse)'), expect.anything())
-    expect(mocks.push).toHaveBeenCalledWith('/coin/42')
+    expect(mocks.replace).toHaveBeenCalledWith('/coin/42')
   })
 
   it('asks for the official images of the sides without a photo', async () => {
@@ -165,7 +165,7 @@ describe('Add Coin from the Numista catalog', () => {
     expect(mocks.official).toHaveBeenCalledTimes(1)
     expect(mocks.official).toHaveBeenCalledWith(42, ['reverse'])
     expect(mocks.importCoinImage).toHaveBeenCalledWith(42, expect.objectContaining({ url: obverse.imageUrl, imageType: 'obverse', isPrimary: true }))
-    expect(mocks.push).toHaveBeenCalledWith('/coin/42')
+    expect(mocks.replace).toHaveBeenCalledWith('/coin/42')
   })
 
   it('leaves the sides the user photographed to the user', async () => {
@@ -181,7 +181,7 @@ describe('Add Coin from the Numista catalog', () => {
     expect(mocks.official).toHaveBeenCalledWith(42, ['obverse'])
     // The official obverse leads, so the user's reverse is not the main image.
     expect(mocks.upload).toHaveBeenCalledWith(42, ownReverse, 'reverse', false, false)
-    expect(mocks.push).toHaveBeenCalledWith('/coin/42')
+    expect(mocks.replace).toHaveBeenCalledWith('/coin/42')
   })
 
   it('puts the official image in place of a photo its source refused', async () => {
@@ -199,6 +199,6 @@ describe('Add Coin from the Numista catalog', () => {
     expect(mocks.official).toHaveBeenNthCalledWith(1, 42, ['obverse'])
     expect(mocks.official).toHaveBeenNthCalledWith(2, 42, ['reverse'])
     expect(mocks.alert).not.toHaveBeenCalled()
-    expect(mocks.push).toHaveBeenCalledWith('/coin/42')
+    expect(mocks.replace).toHaveBeenCalledWith('/coin/42')
   })
 })

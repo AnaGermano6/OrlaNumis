@@ -58,7 +58,7 @@
         <li
           v-for="slot in section.slots"
           :key="slot.key"
-          class="flex min-w-0 flex-col overflow-hidden rounded-md"
+          class="relative flex min-w-0 flex-col overflow-hidden rounded-md"
           :class="slot.owned ? 'border border-border-subtle bg-card' : 'border-2 border-dashed border-border-subtle bg-transparent'"
           data-testid="album-slot"
           :data-owned="slot.owned"
@@ -88,16 +88,30 @@
                 <span v-if="slot.owned" class="inline-flex items-center gap-1 rounded-full bg-gain px-2 py-[0.1rem] text-chip font-semibold text-surface" data-testid="album-owned">
                   <Check :size="12" /> {{ t('collectionOverview.releases.owned') }}
                 </span>
-                <span v-else-if="slot.wishlist" class="rounded-full border border-border-subtle bg-card px-2 py-[0.1rem] text-chip font-semibold text-text-secondary">{{ t('sets.album.wishlist') }}</span>
+                <span v-else-if="wished(slot)" class="rounded-full border border-border-subtle bg-card px-2 py-[0.1rem] text-chip font-semibold text-text-secondary" data-testid="album-wishlist">{{ t('sets.album.wishlist') }}</span>
                 <span v-else class="rounded-full border border-border-subtle bg-card px-2 py-[0.1rem] text-chip font-semibold text-text-muted" data-testid="album-missing">{{ t('sets.album.missing') }}</span>
               </span>
             </span>
             <span class="flex min-w-0 flex-1 flex-col gap-1 p-3">
               <span v-if="slot.detail" class="truncate text-label font-semibold uppercase tracking-[0.08em] text-text-muted" :title="slot.detail">{{ slot.detail }}</span>
               <span class="line-clamp-2 text-body font-medium leading-snug" :class="slot.owned ? 'text-text-primary' : 'text-text-secondary'" :title="slot.title" data-testid="album-title"><span v-if="slot.flag" class="mr-1" aria-hidden="true" data-testid="album-flag">{{ slot.flag }}</span>{{ slot.title }}</span>
-              <span v-if="slot.year" class="text-chip text-gold">{{ slot.year }}</span>
+              <span v-if="slot.year || slot.mintMark" class="text-chip text-gold" :title="slot.mintMark ? mintName(slot.mintMark) : undefined" data-testid="album-year">{{ [slot.year, slot.mintMark].filter(Boolean).join(' · ') }}</span>
             </span>
           </component>
+          <!-- A coin not had: the wishlist's heart, to save it there or take it off. -->
+          <button
+            v-if="slot.wish && !slot.owned && !selectable"
+            type="button"
+            class="absolute right-2 top-2 flex h-9 w-9 items-center justify-center rounded-full border border-border-subtle bg-card text-text-secondary shadow-card transition-colors hover:text-loss focus-visible:outline-2 focus-visible:outline-gold focus-visible:outline-offset-2 disabled:opacity-50"
+            :disabled="saving.has(slot.key) || (wished(slot) && !wishlistCoinOf(slot))"
+            :aria-pressed="wished(slot)"
+            :aria-label="wishLabel(slot)"
+            :title="wishLabel(slot)"
+            data-testid="album-wish"
+            @click="toggleWish(slot)"
+          >
+            <Heart :size="18" :class="wished(slot) ? 'fill-current text-loss' : ''" aria-hidden="true" />
+          </button>
         </li>
       </ul>
     </section>
@@ -106,13 +120,16 @@
 
 <script setup lang="ts">
 // A set as an album: a place for each coin, the collection's with its
-// photo and "In my collection", the missing ones dashed. Filters show what
-// the set has or still lacks, and the places can be grouped by year or
-// country.
-import { computed, ref, watch } from 'vue'
+// photo and "In my collection", the missing ones dashed, those of a
+// checklist with a heart to save them to the wishlist (or take them off).
+// Filters show what the set has or still lacks, and the places can be
+// grouped by year or country.
+import { computed, reactive, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
-import { Check, Coins } from 'lucide-vue-next'
+import { Check, Coins, Heart } from 'lucide-vue-next'
 import AuthenticatedImage from '@/components/AuthenticatedImage.vue'
+import { useReleaseWishlist } from '@/composables/useReleaseWishlist'
+import { useToast } from '@/composables/useToast'
 import { intlLocale, t } from '@/i18n'
 import CountryFlag from '@/components/CountryFlag.vue'
 import { hasCountryFlag } from '@/utils/countryFlags'
@@ -120,7 +137,7 @@ import type { AlbumSlot } from '@/utils/setAlbum'
 import { formatNumber, formatShare } from '@/utils/numberFormat'
 
 const SHOW = ['all', 'owned', 'missing'] as const
-type Grouping = 'none' | 'year' | 'country'
+type Grouping = 'none' | 'year' | 'country' | 'mint'
 
 const props = withDefaults(defineProps<{
   slots: AlbumSlot[]
@@ -139,11 +156,12 @@ const ownedCount = computed(() => props.slots.filter((slot) => slot.owned).lengt
 const missingCount = computed(() => props.slots.length - ownedCount.value)
 const percent = computed(() => props.slots.length ? Math.round((ownedCount.value / props.slots.length) * 100) : 0)
 
-// Grouping by year or country only when the places differ in it.
+// Grouping by year, country or mint only when the places differ in it.
 const groupOptions = computed((): Grouping[] => {
   const options: Grouping[] = ['none']
   if (new Set(props.slots.map((slot) => slot.year || 0)).size > 1) options.push('year')
   if (new Set(props.slots.map((slot) => slot.country ?? '')).size > 1) options.push('country')
+  if (new Set(props.slots.map((slot) => slot.mintMark ?? '')).size > 1) options.push('mint')
   return options
 })
 watch(groupOptions, (options) => {
@@ -153,12 +171,12 @@ watch(groupOptions, (options) => {
 const shown = computed(() => props.slots.filter((slot) => show.value === 'all' || (show.value === 'owned') === slot.owned))
 
 // The places in sections: one without a title, or one per year (newest
-// first) or country (by name), the places without one last.
+// first), country (by name) or mint (by letter), the places without one last.
 const sections = computed(() => {
   if (group.value === 'none') return shown.value.length ? [{ id: 'all', title: '', country: '', slots: shown.value, owned: ownedOf(shown.value) }] : []
   const byKey = new Map<string, AlbumSlot[]>()
   for (const slot of shown.value) {
-    const key = group.value === 'year' ? String(slot.year || '') : (slot.country ?? '')
+    const key = group.value === 'year' ? String(slot.year || '') : group.value === 'mint' ? (slot.mintMark ?? '') : (slot.country ?? '')
     byKey.set(key, [...(byKey.get(key) ?? []), slot])
   }
   const keys = [...byKey.keys()].sort((a, b) => {
@@ -167,12 +185,77 @@ const sections = computed(() => {
   })
   return keys.map((key) => ({
     id: key || 'other',
-    title: key || t('sets.album.noGroup'),
+    title: !key ? t('sets.album.noGroup') : group.value === 'mint' ? `${key} · ${mintName(key)}` : key,
     country: group.value === 'country' ? key : '',
     slots: byKey.get(key) ?? [],
     owned: ownedOf(byKey.get(key) ?? []),
   }))
 })
+
+// The wishlist as saved or taken off here, by place, until the places are read again.
+const wishes = reactive(new Map<string, { on: boolean; coinId: number | null }>())
+const saving = reactive(new Set<string>())
+watch(() => props.slots, () => wishes.clear())
+
+const { saveToWishlist, saveTypeToWishlist, removeFromWishlist } = useReleaseWishlist()
+const { showToast } = useToast()
+
+function wished(slot: AlbumSlot): boolean {
+  return wishes.get(slot.key)?.on ?? slot.wishlist === true
+}
+
+function wishlistCoinOf(slot: AlbumSlot): number | null {
+  const wish = wishes.get(slot.key)
+  return wish ? wish.coinId : slot.wishlistCoinId ?? null
+}
+
+// The coin's name: the catalogue's (a joint issue's place is titled by its
+// country), with its mint's letter for one of Germany's mints.
+function wishTitle(slot: AlbumSlot): string {
+  const title = slot.wish && 'release' in slot.wish ? slot.wish.release.title : slot.title
+  return slot.mintMark ? `${title} (${slot.mintMark})` : title
+}
+
+function wishLabel(slot: AlbumSlot): string {
+  if (!wished(slot)) return t('collectionOverview.releases.saveWishlist')
+  return wishlistCoinOf(slot) ? t('collectionOverview.releases.removeWishlist') : t('collectionOverview.releases.onWishlist')
+}
+
+async function toggleWish(slot: AlbumSlot) {
+  const wish = slot.wish
+  if (!wish || saving.has(slot.key)) return
+  saving.add(slot.key)
+  try {
+    const coinId = wishlistCoinOf(slot)
+    if (wished(slot)) {
+      if (!coinId) return
+      try {
+        await removeFromWishlist(coinId)
+        wishes.set(slot.key, { on: false, coinId: null })
+        showToast(t('collectionOverview.releases.removedWishlist', { title: wishTitle(slot) }), 'success')
+      } catch {
+        showToast(t('collectionOverview.releases.removeWishlistFailed'), 'error')
+      }
+      return
+    }
+    try {
+      const saved = 'release' in wish ? await saveToWishlist(wish.release, slot.mintMark) : await saveTypeToWishlist(wish.type)
+      wishes.set(slot.key, { on: true, coinId: saved.coinId ?? null })
+      showToast(saved.result === 'saved'
+        ? t('collectionOverview.releases.savedWishlist', { title: wishTitle(slot) })
+        : t('collectionOverview.releases.alreadyWishlist'), saved.result === 'saved' ? 'success' : 'info')
+    } catch {
+      showToast(t('collectionOverview.releases.wishlistFailed'), 'error')
+    }
+  } finally {
+    saving.delete(slot.key)
+  }
+}
+
+// A German mint, by its letter: "Munique".
+function mintName(letter: string): string {
+  return ['A', 'D', 'F', 'G', 'J'].includes(letter) ? t(`sets.album.mints.${letter as 'A' | 'D' | 'F' | 'G' | 'J'}`) : letter
+}
 
 function ownedOf(slots: AlbumSlot[]): number {
   return slots.filter((slot) => slot.owned).length

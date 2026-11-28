@@ -1,8 +1,17 @@
-import { mount } from '@vue/test-utils'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import SetAlbum from '@/components/sets/SetAlbum.vue'
 import { setLocale } from '@/i18n'
 import type { AlbumSlot } from '@/utils/setAlbum'
+
+const wishlist = vi.hoisted(() => ({
+  saveToWishlist: vi.fn(),
+  saveTypeToWishlist: vi.fn(),
+  removeFromWishlist: vi.fn(),
+  showToast: vi.fn(),
+}))
+vi.mock('@/composables/useReleaseWishlist', () => ({ useReleaseWishlist: () => wishlist }))
+vi.mock('@/composables/useToast', () => ({ useToast: () => ({ showToast: wishlist.showToast }) }))
 
 const stubs = {
   RouterLink: { props: ['to'], template: '<a data-router-link :href="`/coin/${to.params.id}`"><slot /></a>' },
@@ -83,5 +92,81 @@ describe('SetAlbum', () => {
     expect(wrapper.find('a').exists()).toBe(false)
     await wrapper.findAll('[data-testid="album-slot"] button')[1]!.trigger('click')
     expect(wrapper.emitted('select')).toEqual([[SLOTS[1]]])
+  })
+
+  it("saves a checklist's coin not had to the wishlist with its heart, or takes it off", async () => {
+    vi.clearAllMocks()
+    const rotary = { source: 'ecb', kind: 'commemorative', country: 'PT', title: 'Rotary', faceValue: 2, imageUrl: '', pageUrl: '', from: '2026-07', to: '2026-12', upcoming: false, owned: false } as const
+    const type = { key: 'type:501', title: '50 Centavos', owned: false }
+    const slots: AlbumSlot[] = [
+      { ...SLOTS[0]!, wish: { release: rotary } },
+      SLOTS[1]!,
+      { key: 'e', title: '50 Centavos', owned: false, wish: { type } },
+      { key: 'f', title: 'Erasmus', owned: false, wish: { release: { ...rotary, title: 'Erasmus' } }, wishlist: true, wishlistCoinId: 12 },
+      SLOTS[3]!,
+    ]
+    wishlist.saveToWishlist.mockResolvedValue({ result: 'saved', coinId: 30 })
+    wishlist.saveTypeToWishlist.mockResolvedValue({ result: 'already', coinId: 31 })
+    const wrapper = mount(SetAlbum, { props: { slots }, global: { stubs } })
+
+    const places = wrapper.findAll('[data-testid="album-slot"]')
+    // Only the coins not had that can be wished for; one already on the wishlist says so.
+    expect(places.map((place) => place.find('[data-testid="album-wish"]').exists())).toEqual([true, false, true, true, false])
+    const heart = places[0]!.get('[data-testid="album-wish"]')
+    expect(heart.attributes('aria-label')).toBe('Guardar na lista de desejos')
+    expect(heart.attributes('aria-pressed')).toBe('false')
+    expect(places[3]!.get('[data-testid="album-wishlist"]').text()).toBe('Na lista de desejos')
+
+    await heart.trigger('click')
+    await flushPromises()
+    expect(wishlist.saveToWishlist).toHaveBeenCalledWith(rotary, undefined)
+    expect(heart.attributes('aria-pressed')).toBe('true')
+    expect(places[0]!.get('[data-testid="album-wishlist"]').text()).toBe('Na lista de desejos')
+    expect(wishlist.showToast).toHaveBeenLastCalledWith('Guardada na lista de desejos: Rotary', 'success')
+
+    // A type is saved as a type; one already there is said to be.
+    await places[2]!.get('[data-testid="album-wish"]').trigger('click')
+    await flushPromises()
+    expect(wishlist.saveTypeToWishlist).toHaveBeenCalledWith(type)
+    expect(wishlist.showToast).toHaveBeenLastCalledWith('Já está na lista de desejos.', 'info')
+
+    // A second press takes it off the wishlist.
+    await heart.trigger('click')
+    await flushPromises()
+    expect(wishlist.removeFromWishlist).toHaveBeenCalledWith(30)
+    expect(heart.attributes('aria-pressed')).toBe('false')
+    expect(places[0]!.find('[data-testid="album-wishlist"]').exists()).toBe(false)
+    await places[3]!.get('[data-testid="album-wish"]').trigger('click')
+    await flushPromises()
+    expect(wishlist.removeFromWishlist).toHaveBeenLastCalledWith(12)
+  })
+
+  it('offers no heart on the places of a set the page acts on', () => {
+    const wrapper = mount(SetAlbum, { props: { slots: [{ key: 'x', title: 'Alvo', owned: false, wish: { type: { key: 'type:1', owned: false } } }], selectable: true }, global: { stubs } })
+    expect(wrapper.find('[data-testid="album-wish"]').exists()).toBe(false)
+  })
+
+  it("shows Germany's coins by mint: the letter by the year, grouped by mint, saved to the wishlist with it", async () => {
+    vi.clearAllMocks()
+    const wartburg = { source: 'ecb', kind: 'commemorative', country: 'DE', title: 'Wartburg', faceValue: 2, imageUrl: '', pageUrl: '', from: '2022-02', to: '2022-12', upcoming: false, owned: false } as const
+    const slots: AlbumSlot[] = ['A', 'D', 'F', 'G', 'J'].map((mint) => ({
+      key: `w#${mint}`, title: 'Wartburg', year: 2022, mintMark: mint, owned: mint === 'D', coinId: mint === 'D' ? 4 : undefined, wish: mint === 'D' ? undefined : { release: wartburg },
+    }))
+    wishlist.saveToWishlist.mockResolvedValue({ result: 'saved', coinId: 40 })
+    const wrapper = mount(SetAlbum, { props: { slots }, global: { stubs } })
+
+    const year = wrapper.findAll('[data-testid="album-year"]')
+    expect(year.map((node) => node.text())).toEqual(['2022 · A', '2022 · D', '2022 · F', '2022 · G', '2022 · J'])
+    expect(year[1]!.attributes('title')).toBe('Munique')
+
+    await wrapper.get('[data-testid="album-group-mint"]').trigger('click')
+    expect(wrapper.findAll('[data-testid="album-section"]').map((node) => node.text().replace(/\s+/g, ' '))).toEqual([
+      'A · Berlim · 0 de 1', 'D · Munique · 1 de 1', 'F · Estugarda · 0 de 1', 'G · Karlsruhe · 0 de 1', 'J · Hamburgo · 0 de 1',
+    ])
+
+    await wrapper.findAll('[data-testid="album-slot"]')[3]!.get('[data-testid="album-wish"]').trigger('click')
+    await flushPromises()
+    expect(wishlist.saveToWishlist).toHaveBeenCalledWith(wartburg, 'G')
+    expect(wishlist.showToast).toHaveBeenLastCalledWith('Guardada na lista de desejos: Wartburg (G)', 'success')
   })
 })

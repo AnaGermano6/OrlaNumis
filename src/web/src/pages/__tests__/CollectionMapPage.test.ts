@@ -17,7 +17,13 @@ const mocks = vi.hoisted(() => ({
   push: vi.fn(),
   query: {} as Record<string, string>,
   mapProps: [] as Record<string, unknown>[],
+  mobile: false,
 }))
+
+vi.mock('@/composables/useLayout', async () => {
+  const { ref } = await import('vue')
+  return { useLayout: () => ({ isMobile: ref(mocks.mobile) }) }
+})
 
 vi.mock('@/api/client', () => ({
   getCoins: mocks.getCoins,
@@ -87,7 +93,7 @@ function lastMap() {
 
 async function mountPage() {
   const wrapper = mount(CollectionMapPage, {
-    global: { stubs: { DesktopPageContext: { template: '<div><slot /></div>' }, AppIconButton: true, RouterLink: { template: '<a><slot /></a>' }, CoinListTable: { props: ['coins'], template: '<ol><li v-for="c in coins" :key="c.id">{{ c.name }}</li></ol>' } } },
+    global: { stubs: { teleport: true, DesktopPageContext: { template: '<div><slot /></div>' }, AppIconButton: true, RouterLink: { template: '<a><slot /></a>' }, CoinListTable: { props: ['coins'], template: '<ol><li v-for="c in coins" :key="c.id">{{ c.name }}</li></ol>' } } },
   })
   await flushPromises()
   return wrapper
@@ -107,6 +113,31 @@ describe('CollectionMapPage', () => {
     mocks.loadWorldCountries.mockResolvedValue(WORLD)
   })
   afterEach(() => setLocale('en'))
+
+  it("on a phone keeps its options behind a floating button, in a sheet, counting the filters on", async () => {
+    mocks.mobile = true
+    try {
+      const wrapper = await mountPage()
+      // No options on the page: the floating button opens them.
+      expect(wrapper.find('[data-testid="map-metric"]').exists()).toBe(false)
+      const button = wrapper.get('[data-testid="gallery-filters-button"]')
+      expect(button.attributes('aria-label')).toBe('Opções do mapa')
+
+      await button.trigger('click')
+      const sheet = wrapper.get('[data-testid="gallery-filters"]')
+      expect(sheet.get('h2').text()).toBe('Opções do mapa')
+      // No search on the map.
+      expect(sheet.find('[data-testid="gallery-search"]').exists()).toBe(false)
+      await sheet.get('[data-testid="map-target"]').setValue('euro')
+      await sheet.get('[data-testid="map-circulation"]').setValue('current')
+      await sheet.get('[data-testid="gallery-filters-done"]').trigger('click')
+      expect(wrapper.find('[data-testid="gallery-filters"]').exists()).toBe(false)
+      expect(wrapper.get('[data-testid="gallery-filters-count"]').text()).toBe('2')
+      wrapper.unmount()
+    } finally {
+      mocks.mobile = false
+    }
+  })
 
   it('loads every coin and shades countries, territories and nothing off the map', async () => {
     const wrapper = await mountPage()

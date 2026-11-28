@@ -1,6 +1,5 @@
 export default {
   brandFull: 'Orla Numis - Coin Collection',
-  brandTagline: 'Coin Collection',
   header: {
     selectCoins: 'Select coins',
     cancelSelection: 'Cancel selection mode',
@@ -8,10 +7,6 @@ export default {
   nav: {
     label: 'Menu',
     account: 'Account',
-  },
-  sidebar: {
-    reorderMenu: 'Reorder menu',
-    submenuLabel: '{label} views',
   },
   openAgent: 'Open AI Agent',
   emailPrompt: {

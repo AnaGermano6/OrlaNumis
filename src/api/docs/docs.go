@@ -11037,7 +11037,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Every coin a checklist set lists (a country's coins in the catalogue, or a challenge's), each filled by a coin of the collection when it has one.",
+                "description": "Every coin a checklist set lists (a country's coins in the catalogue, or a challenge's), each filled by a coin of the collection when it has one. A coin not filled tells whether a coin of the wishlist is it and, when it is a coin of the catalogue, carries that coin, to save it to the wishlist.",
                 "produces": [
                     "application/json"
                 ],
@@ -19622,11 +19622,23 @@ const docTemplate = `{
                 "key": {
                     "type": "string"
                 },
+                "mintMark": {
+                    "description": "MintMark is the mint of a slot of Germany's coins listed once for\neach of its mints (A, D, F, G, J); empty otherwise.",
+                    "type": "string"
+                },
                 "owned": {
                     "type": "boolean"
                 },
                 "pageUrl": {
                     "type": "string"
+                },
+                "release": {
+                    "description": "Release is the catalogue's coin a slot not filled is (a catalogue's\nor a joint issue's), to save it to the wishlist as the catalogue does.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/services.CoinRelease"
+                        }
+                    ]
                 },
                 "title": {
                     "description": "Title names the coin; a challenge's country slots leave it empty (the\ncountry says it).",
@@ -19634,6 +19646,13 @@ const docTemplate = `{
                 },
                 "toYear": {
                     "description": "ToYear is a type's last year, when it was struck over several.",
+                    "type": "integer"
+                },
+                "wishlist": {
+                    "description": "Wishlist is true when a coin of the wishlist is the coin of a slot\nnot filled; WishlistCoinID is that coin, to take it off the wishlist.",
+                    "type": "boolean"
+                },
+                "wishlistCoinId": {
                     "type": "integer"
                 },
                 "year": {
@@ -20516,7 +20535,7 @@ const docTemplate = `{
 
 // SwaggerInfo holds exported Swagger Info so clients can modify it
 var SwaggerInfo = &swag.Spec{
-	Version:          "1.5.0",
+	Version:          "1.6.0",
 	Host:             "",
 	BasePath:         "/api",
 	Schemes:          []string{},

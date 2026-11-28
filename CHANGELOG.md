@@ -4,6 +4,51 @@ Each version's section is its release notes: the release workflow publishes
 it on GitHub, and **Admin → Updates** shows it to the apps that can update.
 Versions follow [Semantic Versioning](https://semver.org).
 
+## [1.6.0] - 2026-11-28
+
+### Changed
+- On a phone the menu is in the top bar too, as on a wider screen: the
+  sections' icons in a row, a tap opening a section's pages across the
+  screen; then adding a coin and the account's menu. The side menu is gone;
+  the language is in Settings on a phone.
+- The order of the menu's sections is set in Settings › Aparência, a button
+  moving each up or down (an order chosen already stays).
+- Identifying a coin and the agent are offered only when the AI set up in
+  Admin › IA can be used (Anthropic with its key, or Ollama answering):
+  without it they are left out of the menu, the agent's button, the
+  wishlist and the camera, and Settings has no Conversas tab.
+- One floating "+" at the bottom right of every page (but those adding)
+  opens the choice of adding a coin or a banknote, and on the wishlist a
+  wanted coin besides; the pages' own buttons adding a coin or a banknote
+  are gone, the phone's "+" in the top bar too.
+- On a phone, the coin and banknote galleries have their search and filters
+  behind a floating magnifier, above the agent's button, in a sheet (a
+  search going on is said above the list, to clear it); so has the map its
+  options.
+- The pages that had an arrow back of their own (a set, the map, Saúde, a
+  coin…) use the top bar's arrow. A coin saved or deleted takes the page's
+  place: going back does not return to the form or the coin deleted.
+
+### Added
+- An arrow back at the top left of the top bar (on a phone, in the brand's
+  place): a page reached through a link of another page goes back to it,
+  where it was left; a page under another goes to that one.
+- In the statistics, the coins' and the banknotes' count open their
+  gallery.
+- A set of Germany's coins from the catalogue can list each €2 coin once
+  for each mint (A, D, F, G, J), each filled by the coin of that mint mark;
+  its places show the letter, can be grouped by mint, and are saved to the
+  wishlist with it.
+- A set's coins not had have the wishlist's heart, as the new releases and
+  the catalogue have: a catalogue's, a joint issue's and a type set's coins
+  are saved to the wishlist with a tap, or taken off with another, and those
+  already on it show so.
+- Novos lançamentos has all of Austria's new coins: those the mint's issue
+  programme announces are listed before its shop sells them.
+
+### Fixed
+- The map's zoom buttons no longer show over the menu's lists.
+
 ## [1.5.0] - 2026-11-19
 
 ### Changed

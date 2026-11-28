@@ -28,9 +28,6 @@
         <AppIconButton :title="t('collection.export.button')" data-testid="gallery-export" @click="showExport = true">
           <FileSpreadsheet :size="20" />
         </AppIconButton>
-        <router-link to="/add" class="btn btn-primary" data-testid="gallery-add">
-          <Plus :size="18" aria-hidden="true" /> {{ t('nav.addCoin') }}
-        </router-link>
       </template>
       <header v-if="!isMobile" class="page-header" data-testid="gallery-title">
         <h1>{{ t('nav.gallery') }}</h1>
@@ -217,7 +214,7 @@
     />
 
     <!-- Room after the last coins (and the floating button in the app). -->
-    <div :class="isMobile ? 'h-24' : 'h-16'" aria-hidden="true" data-testid="collection-end-space"></div>
+    <div :class="isMobile ? 'h-32' : 'h-16'" aria-hidden="true" data-testid="collection-end-space"></div>
 
     <BulkActionBar
       :visible="selectMode && selectedCoinIds.size > 0"
@@ -259,7 +256,7 @@ import NeedsAttentionQueue from '@/components/collection/NeedsAttentionQueue.vue
 import ExportDialog from '@/components/collection/ExportDialog.vue'
 import AppIconButton from '@/components/ui/AppIconButton.vue'
 import { t } from '@/i18n'
-import { CheckSquare, FileSpreadsheet, Plus, X } from 'lucide-vue-next'
+import { CheckSquare, FileSpreadsheet, X } from 'lucide-vue-next'
 
 const store = useCoinsStore()
 const router = useRouter()

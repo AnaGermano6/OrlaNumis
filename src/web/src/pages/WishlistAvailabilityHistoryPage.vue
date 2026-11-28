@@ -1,16 +1,8 @@
 <template>
   <div class="container">
     <DesktopPageContext :title="t('availability.title')">
-      <template #actions>
-        <AppIconButton to="/wishlist" :title="t('availability.back')">
-          <ArrowLeft :size="20" />
-        </AppIconButton>
-      </template>
       <header class="page-header">
         <h1>{{ t('availability.title') }}</h1>
-        <RouterLink class="btn btn-secondary btn-sm" to="/wishlist">
-          <ArrowLeft :size="16" /> {{ t('availability.back') }}
-        </RouterLink>
       </header>
     </DesktopPageContext>
 
@@ -155,16 +147,17 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { ArrowLeft } from 'lucide-vue-next'
 import { getMyAvailabilityRunDetail, listMyAvailabilityRuns } from '@/api/client'
 import SafeExternalLink from '@/components/SafeExternalLink.vue'
 import { sanitizeExternalUrl } from '@/composables/useSafeExternalLink'
 import type { AvailabilityResult, AvailabilityRun } from '@/types'
 import DesktopPageContext from '@/components/DesktopPageContext.vue'
-import AppIconButton from '@/components/ui/AppIconButton.vue'
+import { useBackFallback } from '@/composables/useBackNavigation'
 import { intlLocale, t } from '@/i18n'
 
 const route = useRoute()
+// The top bar's arrow: back to the wishlist when the checks were opened otherwise than from a page.
+useBackFallback('/wishlist', () => t('availability.back'))
 
 const runs = ref<AvailabilityRun[]>([])
 const total = ref(0)

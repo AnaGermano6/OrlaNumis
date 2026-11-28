@@ -11,6 +11,9 @@
       <LanguageSwitcher class="self-start md:self-auto" />
     </div>
 
+    <!-- The order of the menu's sections -->
+    <SettingsMenuOrder />
+
     <!-- Currency of every page -->
     <SettingsCurrencySetting />
 
@@ -155,6 +158,7 @@ import type { Theme } from '@/types'
 import { useSettingsProfile } from '@/composables/useSettingsProfile'
 import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
 import SettingsCurrencySetting from '@/components/settings/SettingsCurrencySetting.vue'
+import SettingsMenuOrder from '@/components/settings/SettingsMenuOrder.vue'
 import { t } from '@/i18n'
 
 defineProps<{

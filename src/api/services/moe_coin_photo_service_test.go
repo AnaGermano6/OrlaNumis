@@ -223,6 +223,119 @@ func countUnreadable(client *fakeMOEShopClient, coins []mintCoin, service *MoeCo
 	return count
 }
 
+func TestParseMoeProgramme(t *testing.T) {
+	page, err := os.ReadFile("testdata/moe_programme.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	coins := ParseMoeProgramme(page)
+	got := []string{}
+	for _, coin := range coins {
+		got = append(got, fmt.Sprintf("%v|%s|%s|%s|%s|%d", coin.Value, coin.Title, coin.Metal, coin.Variant, coin.Released, coin.Year))
+	}
+	// The sets left out; each coin's name without its value, metal and finish, and the month it is issued in.
+	want := []string{
+		"3|Der Basilisk|copper||2026-09|2026",
+		// A New Year coin is issued in the December before: its year is its picture's.
+		"5|Spring ins Glück|copper||2025-12|2026",
+		"10|Anpirschen - Horn|silver|Prata BNC|2026-09|2026",
+		"10|Anpirschen – Horn|copper||2026-09|2026",
+		"20|Schütze|silver|Prata Proof|2026-10|2026",
+	}
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("programme =\n%v\nwant\n%v", got, want)
+	}
+	// The photo of a design shown alone is kept; that of a box is not.
+	if !strings.HasSuffix(coins[0].Reverse, "2026_3E_Basilisk_Bu_NP_RS_2D.png.webp") || coins[2].Reverse != "" ||
+		coins[0].PageURL != moeShopURL+"/produkte/3-euro-muenze-der-basilisk" {
+		t.Fatalf("basilisk = %+v, horn = %+v", coins[0], coins[2])
+	}
+	// Both versions of the Horn are one design.
+	if coins[2].DesignKey != coins[3].DesignKey {
+		t.Fatalf("design keys %q and %q", coins[2].DesignKey, coins[3].DesignKey)
+	}
+}
+
+func TestMoeCoinPhotoService_ASitemapIndex(t *testing.T) {
+	service, client := newTestMoeService(t)
+	// The sitemap became an index of others: the products are in its HTML pages' one.
+	client.pages["/sitemap-html.xml"] = client.pages[moeSitemapPath]
+	client.pages[moeSitemapPath] = []byte(`<?xml version="1.0" encoding="UTF-8"?>
+<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <sitemap><loc>https://www.muenzeoesterreich.at/sitemap-html.xml</loc></sitemap>
+  <sitemap><loc>https://www.muenzeoesterreich.at/sitemap-pdfs.xml</loc></sitemap>
+  <sitemap><loc>https://example.com/sitemap-other.xml</loc></sitemap>
+</sitemapindex>`)
+	if paths := ParseMoeSitemapIndex(client.pages[moeSitemapPath]); fmt.Sprint(paths) != "[/sitemap-html.xml]" {
+		t.Fatalf("paths = %v", paths)
+	}
+
+	coins, err := service.Coins(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Both versions of Spring ins Glück found by their name, as with the sitemap itself.
+	found := 0
+	for _, coin := range coins {
+		if strings.Contains(coin.PageURL, "/produkte/5-euro-") && strings.Contains(coin.PageURL, "spring-ins-glueck") {
+			found++
+		}
+	}
+	if found != 2 || len(coins) != 10 {
+		t.Fatalf("found %d versions of Spring ins Glück among %d coins", found, len(coins))
+	}
+}
+
+func TestMoeCoinPhotoService_TheProgrammesCoinsTheCatalogueDoesNotListYet(t *testing.T) {
+	service, client := newTestMoeService(t)
+	service.now = func() time.Time { return time.Date(2026, 11, 27, 9, 0, 0, 0, time.UTC) }
+	programme, err := os.ReadFile("testdata/moe_programme.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	client.pages[moeProgrammePath] = programme
+
+	coins, err := service.Coins(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	byPage := map[string]mintCoin{}
+	for _, coin := range coins {
+		byPage[strings.TrimPrefix(coin.PageURL, moeShopURL)] = coin
+	}
+	// The catalogue's coins once, as the catalogue has them.
+	spring := byPage["/produkte/5-euro-kupfermuenze-spring-ins-glueck-np"]
+	if spring.Title != "Spring ins Glück" || spring.Volume != 200000 || spring.Released != "2025-12" {
+		t.Fatalf("spring = %+v", spring)
+	}
+	// The programme's others, with the photo of their design.
+	basilisk, ok := byPage["/produkte/3-euro-muenze-der-basilisk"]
+	if !ok || basilisk.Title != "Der Basilisk" || basilisk.Released != "2026-09" || !strings.HasSuffix(service.ReleasePicture(basilisk), "Basilisk_Bu_NP_RS_2D.png.webp") {
+		t.Fatalf("basilisk = %+v (found %v)", basilisk, ok)
+	}
+	if _, ok := byPage["/produkte/20-euro-silbermuenze-schuetze-pp"]; !ok {
+		t.Fatal("the Sagittarius is missing")
+	}
+	if _, ok := byPage["/produkte/10-euro-silbermuenzenset-gschneizt-kampelt-hgh"]; ok {
+		t.Fatal("a set is not a coin")
+	}
+
+	// Among the releases: the year's coins, those to come too.
+	releases := mintReleases(coins, service, service.now(), true)
+	titles := map[string]bool{}
+	for _, release := range releases {
+		titles[release.Title] = true
+	}
+	for _, title := range []string{"Der Basilisk", "Schütze", "Spring ins Glück"} {
+		if !titles[title] {
+			t.Fatalf("releases = %v, without %s", titles, title)
+		}
+	}
+	if !titles["Anpirschen - Horn"] && !titles["Anpirschen – Horn"] {
+		t.Fatalf("releases = %v, without the Horn", titles)
+	}
+}
+
 func TestMoeSlugAndProductPhotos(t *testing.T) {
 	for name, want := range map[string]string{
 		"‘s Glück is a Vogerl": "s-glueck-is-a-vogerl",

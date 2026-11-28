@@ -1,6 +1,7 @@
 // A set shown as an album: a place for each coin, filled by a coin of the
 // collection or waiting for one.
 import type { ChecklistDefinition, ChecklistSlot, Coin, CoinSetCompletion } from '@/types'
+import type { CoinRelease } from '@/api/endpoints/coins'
 import { t } from '@/i18n'
 import { formatFaceValue, releaseCountryName } from '@/utils/coinReleases'
 import { flagOfCode, withFlagOfCode } from '@/utils/countryFlags'
@@ -13,11 +14,17 @@ export interface AlbumSlot {
   year?: number | null
   /** The country's name, to group by. */
   country?: string
+  /** The mint of Germany's coins listed once for each: A, D, F, G or J. */
+  mintMark?: string
   /** The flag before the title, when the title is the country. */
   flag?: string
   owned: boolean
-  /** Wanted: a goal set's coin on the wishlist. */
+  /** Wanted: a goal set's coin on the wishlist, or a checklist's coin not had that is on it. */
   wishlist?: boolean
+  /** The wishlist's coin that is a checklist's coin not had, to take it off. */
+  wishlistCoinId?: number
+  /** A checklist's coin not had that can be saved to the wishlist: the catalogue's coin, or a type set's type. */
+  wish?: AlbumWish
   /** The collection's coin: its page and photo (an authenticated media path). */
   coinId?: number
   coinImage?: string
@@ -27,6 +34,9 @@ export interface AlbumSlot {
   /** A slot the page acts on itself (an agentic set's, to assign a coin). */
   targetId?: number
 }
+
+/** What a coin not had is saved to the wishlist as: the catalogue's coin, or a Numista type of a type set. */
+export type AlbumWish = { release: CoinRelease } | { type: ChecklistSlot }
 
 /** The photo a coin is known by: its obverse, else its primary, else its first. */
 export function coinPhoto(coin: Pick<Coin, 'images'>): string | undefined {
@@ -51,8 +61,15 @@ export function checklistAlbumSlot(slot: ChecklistSlot, definition: ChecklistDef
     imageUrl: slot.imageUrl,
     pageUrl: slot.pageUrl,
   }
+  if (!slot.owned) {
+    if (slot.release) album.wish = { release: slot.release }
+    else if (slot.key.startsWith('type:')) album.wish = { type: slot }
+    album.wishlist = slot.wishlist === true
+    album.wishlistCoinId = slot.wishlistCoinId
+  }
   const country = slot.country ? releaseCountryName(slot.country) : ''
   if (definition.source === 'catalogue') {
+    if (slot.mintMark) album.mintMark = slot.mintMark
     album.detail = (slot.faceValues ?? (slot.faceValue ? [slot.faceValue] : [])).map((value) => formatFaceValue(value, slot.currency)).join(' · ')
   } else if (definition.challenge === 'escudo-types' || definition.challenge === 'reis-types') {
     // A type: its face value and look, and the years it was struck in.
@@ -110,6 +127,7 @@ export function checklistDescription(definition: ChecklistDefinition): string {
     const parts = [t('sets.album.fromCatalogue'), withFlagOfCode(definition.country, releaseCountryName(definition.country ?? ''))]
     if (definition.currency === 'PTE') parts.push(t('sets.catalogue.currencies.PTE'))
     if (definition.faceValue) parts.push(formatFaceValue(definition.faceValue, definition.currency || undefined))
+    if (definition.mintMarks) parts.push(t('sets.album.byMint'))
     return parts.join(' · ')
   }
   switch (definition.challenge) {

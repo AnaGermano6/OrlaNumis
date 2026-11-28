@@ -26,6 +26,10 @@ export default {
   },
   appearance: {
     languageHint: 'Language used for menus, labels and messages',
+    menuOrder: 'Menu order',
+    menuOrderHint: 'The order of the sections in the menu at the top',
+    menuOrderUp: 'Move {label} up',
+    menuOrderDown: 'Move {label} down',
     theme: 'Theme',
     themeHint: 'Choose your preferred color scheme',
     themes: {

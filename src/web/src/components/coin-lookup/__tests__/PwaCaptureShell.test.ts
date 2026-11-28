@@ -9,6 +9,12 @@ import type {
   VoiceRecognitionEvent,
 } from '@/composables/useVoiceDictation'
 
+// The AI the admin set up can be used.
+vi.mock('@/composables/useAiAvailability', async () => {
+  const { ref } = await import('vue')
+  return { useAiAvailability: () => ({ aiAvailable: ref(true) }) }
+})
+
 const mocks = vi.hoisted(() => ({ push: vi.fn(), confirm: vi.fn(), alert: vi.fn() }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: mocks.push }) }))
 vi.mock('@/composables/useDialog', () => ({

@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   importCoinImage: vi.fn(),
   listCatalogs: vi.fn(),
   push: vi.fn(),
+  replace: vi.fn(),
   showAlert: vi.fn(),
   front: null as File | null,
 }))
@@ -24,7 +25,7 @@ vi.mock('@/api/client', () => ({
   getCoinOptions: vi.fn().mockResolvedValue({ data: {} }),
   getSettings: vi.fn().mockResolvedValue({ data: {} }),
 }))
-vi.mock('vue-router', () => ({ useRouter: () => ({ push: mocks.push }) }))
+vi.mock('vue-router', () => ({ useRouter: () => ({ push: mocks.push, replace: mocks.replace }) }))
 vi.mock('@/composables/useDialog', () => ({ useDialog: () => ({ showAlert: mocks.showAlert }) }))
 vi.mock('@/composables/useCoinOptions', () => ({
   useCoinOptions: () => ({
@@ -94,7 +95,7 @@ describe('AddBanknotePage', () => {
       references: [{ catalog: 'Pick', number: '188c', volume: undefined, uri: undefined }],
     }))
     expect(mocks.uploadImage).toHaveBeenCalledWith(81, mocks.front, 'obverse', true, false)
-    expect(mocks.push).toHaveBeenCalledWith('/coin/81')
+    expect(mocks.replace).toHaveBeenCalledWith('/coin/81')
   })
 
   it('searches banknotes in the catalogue and fills the form from the chosen type', async () => {
@@ -131,5 +132,6 @@ describe('AddBanknotePage', () => {
 
     expect(mocks.showAlert).toHaveBeenCalledWith('Não foi possível guardar a nota. Tente de novo.', { title: 'Erro' })
     expect(mocks.push).not.toHaveBeenCalled()
+    expect(mocks.replace).not.toHaveBeenCalled()
   })
 })

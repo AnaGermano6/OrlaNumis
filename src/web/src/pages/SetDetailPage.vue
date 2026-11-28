@@ -10,17 +10,6 @@
     </div>
     <div v-else-if="set" class="space-y-6">
       <div>
-        <!-- Back to the sets (an arrow), above its title. -->
-        <button
-          type="button"
-          class="mb-2 inline-flex h-8 w-8 items-center justify-center rounded-full bg-transparent p-0 text-gold transition-colors hover:bg-gold-glow focus-visible:outline-2 focus-visible:outline-gold focus-visible:outline-offset-2"
-          :title="t('sets.backToSets')"
-          :aria-label="t('sets.backToSets')"
-          data-testid="set-back"
-          @click="router.push({ name: 'sets' })"
-        >
-          <ArrowLeft :size="20" aria-hidden="true" />
-        </button>
         <DesktopPageContext :title="displayTitle">
           <!-- Its name and, for a joint issue or an annual series, its year and kind. -->
           <template #title>
@@ -264,7 +253,7 @@
 import { formatCurrency } from '@/utils/format'
 import { computed, ref, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { ArrowLeft, BookOpenCheck, ChevronDown, ChevronUp, CirclePlus, Info, ListFilter, Menu, Pencil, Trash2, X } from 'lucide-vue-next'
+import { BookOpenCheck, ChevronDown, ChevronUp, CirclePlus, Info, ListFilter, Menu, Pencil, Trash2, X } from 'lucide-vue-next'
 import {
   addCoinToSet,
   deleteSet as deleteSetApi,
@@ -284,11 +273,14 @@ import { agenticAlbumSlots, checklistAlbumSlot, checklistDescription, coinAlbumS
 import { criteriaToFilters, filtersName, filtersToCriteria, type SimpleSetFilters } from '@/utils/setFilters'
 import { setDisplayTitle } from '@/utils/setTitle'
 import DesktopPageContext from '@/components/DesktopPageContext.vue'
+import { useBackFallback } from '@/composables/useBackNavigation'
 import AppIconButton from '@/components/ui/AppIconButton.vue'
 import { t } from '@/i18n'
 import BaseModal from '@/components/ui/BaseModal.vue'
 
 const router = useRouter()
+// The top bar's arrow: back to the sets when the set was opened otherwise than from a page.
+useBackFallback({ name: 'sets' }, () => t('sets.backToSets'))
 const route = useRoute()
 const { isMobile } = useLayout()
 const setId = computed(() => Number(route.params.id))
@@ -487,7 +479,7 @@ async function deleteSet() {
   try {
     await deleteSetApi(resource.id)
     if (!resource.isCurrent()) return
-    router.push({ name: 'sets' })
+    router.replace({ name: 'sets' })
   } catch (error) {
     if (!resource.isCurrent()) return
     console.error('Failed to delete set:', error)

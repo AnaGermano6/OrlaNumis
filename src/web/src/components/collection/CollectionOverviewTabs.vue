@@ -11,14 +11,14 @@
     </div>
 
     <div v-show="tab === 'coins'" id="overview-panel-coins" class="flex flex-col gap-4" role="tabpanel" aria-labelledby="overview-tab-coins">
-      <OverviewKpis :summary="coins" kind="coin" extinct-link :wishlist="coinWishlist" @show-extinct="openGallery({ country: EXTINCT_COUNTRIES })" />
+      <OverviewKpis :summary="coins" kind="coin" extinct-link openable :wishlist="coinWishlist" @show-extinct="openGallery({ country: EXTINCT_COUNTRIES })" @open-items="openGallery()" />
       <CollectionDistribution :summary="coins" @open="openGallery" />
       <StatsConservation id="overview-coins" :by-grade="coins?.byGrade" :total="coins?.coins ?? 0" @grade-now="gradeNow('coins')" />
       <CollectionHighlights :summary="coins" :title="t('collectionOverview.coins.highlights')" />
     </div>
 
     <div v-show="tab === 'banknotes'" id="overview-panel-banknotes" class="flex flex-col gap-4" role="tabpanel" aria-labelledby="overview-tab-banknotes">
-      <OverviewKpis :summary="banknotes" kind="banknote" />
+      <OverviewKpis :summary="banknotes" kind="banknote" openable @open-items="openBanknotes({})" />
       <template v-if="banknotes && banknotes.coins > 0">
         <CollectionDistribution kind="banknote" :summary="banknotes" @open="openBanknotes" />
         <StatsConservation id="overview-banknotes" :by-grade="banknotes.byGrade" :total="banknotes.coins" @grade-now="gradeNow('banknotes')" />
@@ -36,7 +36,8 @@
 // The collection at a glance, in three tabs: the whole collection, its coins
 // and its banknotes. Each has three headline numbers (how many pieces and how
 // many different ones, what they are worth against their face value, how
-// many countries); then the coins by kind of coin and the banknotes by
+// many countries; the coins' and the banknotes' count opens their whole
+// gallery); then the coins by kind of coin and the banknotes by
 // circulation, whose parts open the coin gallery or the banknotes filtered,
 // their condition (in each tab, the whole collection's too) and their
 // highlights (those held more than once are on the wishlist's page). The tab

@@ -158,11 +158,9 @@ describe('UI pattern recipes', () => {
     expect(viteConfig).toContain('inlineWorkboxRuntime: true')
   })
 
-  it('keeps Stats and Collection sidebar parents collapsed with submenu children', () => {
-    const app = readRepoFile('App.vue')
+  it('keeps Stats and Collection as menu sections with their pages under them', () => {
+    const app = readRepoFile('composables/useNavMenu.ts')
 
-    expect(app).toContain("const statsExpanded = ref(false)")
-    expect(app).toContain("const collectionExpanded = ref(false)")
     expect(app).toContain("id: 'collection'")
     expect(app).toContain("labelKey: 'nav.gallery'")
     expect(app).toContain("labelKey: 'nav.banknotes'")

@@ -8,6 +8,7 @@ import { buildRomanDenariusCore } from '@/test/fixtures/coins'
 const coin = buildRomanDenariusCore()
 const fetchCoin = vi.fn()
 const routerPush = vi.fn()
+const routerReplace = vi.fn()
 const shareCoinCard = vi.fn()
 const sharing = ref(false)
 const showConfirm = vi.fn()
@@ -26,7 +27,7 @@ vi.mock('vue-router', async (importOriginal) => {
   return {
     ...actual,
     useRoute: () => route,
-    useRouter: () => ({ push: routerPush }),
+    useRouter: () => ({ push: routerPush, replace: routerReplace }),
   }
 })
 
@@ -69,6 +70,7 @@ describe('CoinDetailPage', () => {
     vi.mocked(getCoinStatus).mockResolvedValue({ data: { current: null, commemorative: null } } as Awaited<ReturnType<typeof getCoinStatus>>)
     fetchCoin.mockReset()
     routerPush.mockReset()
+    routerReplace.mockReset()
     shareCoinCard.mockReset()
     shareCoinCard.mockResolvedValue({ mode: 'downloaded' })
     vi.mocked(duplicateCoin).mockReset()
@@ -272,7 +274,7 @@ describe('CoinDetailPage', () => {
     await wrapper.get('button[aria-label="Delete"]').trigger('click')
     await flushPromises()
     expect(deleteCoin).toHaveBeenCalledWith(coin.id)
-    expect(routerPush).toHaveBeenCalledWith('/')
+    expect(routerReplace).toHaveBeenCalledWith('/')
 
     await wrapper.find('button[aria-label="Open overflow actions"]').trigger('click')
     expect(wrapper.find('button[aria-label="Sell Coin"]').exists()).toBe(false)

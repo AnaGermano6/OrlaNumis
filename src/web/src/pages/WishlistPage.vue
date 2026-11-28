@@ -26,9 +26,6 @@
         <AppIconButton :title="t('wishlist.share')" data-testid="wishlist-share" @click="openShare('wishlist')">
           <Share2 :size="20" />
         </AppIconButton>
-        <AppIconButton :title="t('wishlist.addTo')" @click="showAddDialog = true">
-          <CirclePlus :size="20" />
-        </AppIconButton>
       </template>
       <div class="page-header">
         <h1>{{ t('nav.wishlist') }}</h1>
@@ -71,15 +68,6 @@
           >
             <Share2 :size="22" />
           </button>
-          <button
-            type="button"
-            class="pwa-icon-btn focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-gold)]"
-            :title="t('wishlist.addTo')"
-            :aria-label="t('wishlist.addTo')"
-            @click="showAddDialog = true"
-          >
-            <CirclePlus :size="22" />
-          </button>
         </div>
         <div v-else class="header-actions flex-wrap gap-3">
           <button class="btn btn-secondary" :disabled="checking" @click="handleCheckAvailability">
@@ -94,9 +82,6 @@
           <router-link to="/wishlist/availability-runs" class="btn btn-secondary">
             <History :size="16" /> {{ t('wishlist.runHistory') }}
           </router-link>
-          <button type="button" class="btn btn-secondary" @click="showAddDialog = true">
-            <CirclePlus :size="16" /> {{ t('nav.addCoin') }}
-          </button>
         </div>
       </div>
     </DesktopPageContext>
@@ -163,7 +148,7 @@
       <h3>{{ t('wishlist.empty.title') }}</h3>
       <p>{{ t('wishlist.empty.body') }}</p>
       <div class="mt-3 flex flex-wrap justify-center gap-3">
-        <button class="btn btn-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-gold)]" @click="showChat = true">
+        <button v-if="aiAvailable" class="btn btn-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-gold)]" @click="showChat = true">
           <Bot :size="16" /> {{ t('wishlist.empty.searchAi') }}
         </button>
         <router-link
@@ -211,7 +196,7 @@
             <small>{{ t('wishlist.add.fromUrlHint') }}</small>
           </span>
         </button>
-        <router-link to="/lookup" class="add-method" @click="closeAddDialog">
+        <router-link v-if="aiAvailable" to="/lookup" class="add-method" @click="closeAddDialog">
           <ScanLine :size="24" />
           <span>
             <strong>{{ t('wishlist.add.fromImage') }}</strong>
@@ -228,7 +213,7 @@
       </div>
     </BaseModal>
 
-    <CoinSearchChat v-if="showChat" @close="showChat = false" @added="loadCoins" />
+    <CoinSearchChat v-if="showChat && aiAvailable" @close="showChat = false" @added="loadCoins" />
     <ShareListDialog :open="showShareList" :initial-list="shareList" @close="showShareList = false" />
   </div>
 </template>
@@ -238,6 +223,8 @@ import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import { useCoinsStore } from '@/stores/coins'
 import WishlistCard from '@/components/wishlist/WishlistCard.vue'
 import CoinSearchChat from '@/components/CoinSearchChat.vue'
+import { useAiAvailability } from '@/composables/useAiAvailability'
+import { useFloatingAdd } from '@/composables/useFloatingButtons'
 import PurchaseModal from '@/components/PurchaseModal.vue'
 import WishlistURLIntake from '@/components/wishlist/WishlistURLIntake.vue'
 import ShareListDialog from '@/components/collection/ShareListDialog.vue'
@@ -245,7 +232,7 @@ import DesktopPageContext from '@/components/DesktopPageContext.vue'
 import AppIconButton from '@/components/ui/AppIconButton.vue'
 import { purchaseCoin, checkWishlistAvailability, getWishlistFilters, updateListingStatus, type WishlistFilters } from '@/api/client'
 import type { Coin, AvailabilityRunSummary } from '@/types'
-import { CirclePlus, Bot, ShieldCheck, CalendarClock, History, ChevronLeft, Link, ScanLine, Share2, X } from 'lucide-vue-next'
+import { Bot, ShieldCheck, CalendarClock, History, ChevronLeft, Link, ScanLine, Share2, X } from 'lucide-vue-next'
 import { useDialog } from '@/composables/useDialog'
 import { useLayout } from '@/composables/useLayout'
 import { useToast } from '@/composables/useToast'
@@ -265,7 +252,11 @@ const { isMobile } = useLayout()
 const { showConfirm } = useDialog()
 const { showToast } = useToast()
 const showChat = ref(false)
+// The agent, and identifying a coin from a photo: only with the AI the admin set up.
+const { aiAvailable } = useAiAvailability()
 const showAddDialog = ref(false)
+// The app's floating "+" offers adding a coin to the wishlist here: its dialog.
+useFloatingAdd({ action: () => { showAddDialog.value = true }, label: () => t('wishlist.addTo') })
 const showShareList = ref(false)
 /** The list the share dialog starts on (the trade list has a page of its own). */
 const shareList = ref<'wishlist' | 'trades'>('wishlist')

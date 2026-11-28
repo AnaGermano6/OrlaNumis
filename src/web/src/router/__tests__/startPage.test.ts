@@ -20,3 +20,29 @@ describe('the page the app opens on', () => {
     expect(router.currentRoute.value.name).toBe('collection')
   })
 })
+
+describe('the pages that need the AI', () => {
+  it('open the new releases instead while the AI the admin set up cannot be used', async () => {
+    vi.resetModules()
+    const getAIStatus = vi.fn().mockResolvedValue({ data: { available: false } })
+    vi.doMock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/api/client')>()), getAIStatus }))
+    vi.doMock('@/pages/CoinLookupPage.vue', () => ({ default: { template: '<div />' } }))
+    vi.doMock('@/pages/DeepAnalysisHistoryPage.vue', () => ({ default: { template: '<div />' } }))
+    setActivePinia(createPinia())
+    const { useAuthStore } = await import('@/stores/auth')
+    useAuthStore().token = 'token'
+    const { default: router } = await import('@/router')
+    const { loadAiAvailability } = await import('@/composables/useAiAvailability')
+
+    await router.push('/stats')
+    await router.push('/lookup')
+    expect(router.currentRoute.value.name).toBe('collection-overview')
+    await router.push('/deep-analysis/history')
+    expect(router.currentRoute.value.name).toBe('collection-overview')
+
+    getAIStatus.mockResolvedValue({ data: { available: true } })
+    await loadAiAvailability(true)
+    await router.push('/lookup')
+    expect(router.currentRoute.value.name).toBe('lookup')
+  })
+})

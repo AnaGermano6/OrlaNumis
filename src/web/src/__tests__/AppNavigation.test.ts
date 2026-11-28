@@ -11,18 +11,17 @@ import en from '@/i18n/locales/en'
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 const appPath = path.resolve(__dirname, '../App.vue')
+// The menu's sections and their pages.
+const menuPath = path.resolve(__dirname, '../composables/useNavMenu.ts')
 
 const mockIsMobile = vi.hoisted(() => ({ value: false }))
 const mockGetSets = vi.hoisted(() => vi.fn())
+const mockAi = vi.hoisted(() => ({ available: true }))
 
 vi.mock('@/composables/useLayout', async () => {
   const { ref } = await import('vue')
   return { useLayout: () => ({ isMobile: ref(mockIsMobile.value) }) }
 })
-
-vi.mock('sortablejs', () => ({
-  default: { create: vi.fn(() => ({ destroy: vi.fn(), toArray: () => [] })) },
-}))
 
 vi.mock('virtual:pwa-register', () => ({
   registerSW: () => vi.fn(async () => undefined),
@@ -38,14 +37,15 @@ vi.mock('@/api/client', async (importOriginal) => {
     ...actual,
     getSets: (...args: unknown[]) => mockGetSets(...args),
     getMe: vi.fn(async () => ({ data: { id: 1, emailMissing: false, createdAt: '2020-01-01T00:00:00Z' } })),
+    getAIStatus: vi.fn(async () => ({ data: { available: mockAi.available } })),
     getCoinOptions: vi.fn(async () => ({ data: { categories: [], eras: [], labels: {} } })),
     updateProfile: vi.fn(async () => ({ data: {} })),
   }
 })
 
-describe('App sidebar navigation', () => {
+describe('App menu sections', () => {
   it('offers the overview, the gallery and the banknotes under Collection, without the removed tray views', () => {
-    const source = fs.readFileSync(appPath, 'utf8')
+    const source = fs.readFileSync(menuPath, 'utf8')
     const routerSource = fs.readFileSync(path.resolve(__dirname, '../router/index.ts'), 'utf8')
 
     expect(source).toContain("labelKey: 'nav.collectionOverview', to: '/collection'")
@@ -63,8 +63,8 @@ describe('App sidebar navigation', () => {
     expect(routerSource).toContain("{ path: '/:pathMatch(.*)*', name: 'not-found', redirect: '/' }")
   })
 
-  it('renders Stats as a collapsible parent with dedicated route children', () => {
-    const source = fs.readFileSync(appPath, 'utf8')
+  it('renders Stats as a section with dedicated route children', () => {
+    const source = fs.readFileSync(menuPath, 'utf8')
 
     expect(source).toContain("labelKey: 'nav.stats'")
     expect(source).toContain("labelKey: 'nav.timeline', to: '/stats/timeline'")
@@ -82,8 +82,8 @@ describe('App sidebar navigation', () => {
     expect(source).not.toContain('#value-over-time')
   })
 
-  it('renders Sets as a collapsible parent, without the removed Emperors, pins, notifications or Quick Access', () => {
-    const source = fs.readFileSync(appPath, 'utf8')
+  it('renders Sets as a section, without the removed Emperors, pins, notifications or Quick Access', () => {
+    const source = fs.readFileSync(menuPath, 'utf8')
 
     expect(source).toContain("labelKey: 'nav.sets'")
     expect(source).toContain("labelKey: 'nav.mySets', to: '/sets'")
@@ -95,7 +95,8 @@ describe('App sidebar navigation', () => {
   })
 
   it('uses Identify Coin as the single merged quick capture entry point', () => {
-    const source = fs.readFileSync(appPath, 'utf8')
+    const source = fs.readFileSync(menuPath, 'utf8')
+    const app = fs.readFileSync(appPath, 'utf8')
 
     expect(source).not.toContain("id: 'quick-capture'")
     expect(source).not.toContain("labelKey: 'nav.quickCapture'")
@@ -103,13 +104,16 @@ describe('App sidebar navigation', () => {
     expect(source).toContain("id: 'lookup'")
     expect(source).toContain("labelKey: 'nav.identifyCoin'")
     expect(source).toContain("to: '/lookup'")
-    expect(source).toContain("id: 'add-coin'")
-    expect(source).toContain("labelKey: 'nav.addCoin'")
+    // Adding a coin (or a banknote) is the floating +.
+    const addFab = fs.readFileSync(path.resolve(__dirname, '../components/nav/AddFab.vue'), 'utf8')
+    expect(app).toContain('<AddFab')
+    expect(addFab).toContain("{ id: 'coin', label: t('nav.addCoin'), icon: Coins, to: '/add' }")
+    expect(addFab).toContain("{ id: 'banknote', label: t('banknotes.add'), icon: Banknote, to: '/banknotes/add' }")
     expect([en.nav.identifyCoin, en.nav.addCoin]).toEqual(['Identify Coin', 'Add Coin'])
   })
 
   it('preserves AI intake identification navigation without adding Quick Capture AI expansion', () => {
-    const source = fs.readFileSync(appPath, 'utf8')
+    const source = fs.readFileSync(menuPath, 'utf8')
     const routerSource = fs.readFileSync(path.resolve(__dirname, '../router/index.ts'), 'utf8')
 
     expect(source).toContain("id: 'lookup'")
@@ -130,7 +134,7 @@ describe('App sidebar navigation', () => {
   })
 
   it('has no shipment tracker, auctions or calendar: their old addresses lead elsewhere', () => {
-    const source = fs.readFileSync(appPath, 'utf8')
+    const source = fs.readFileSync(menuPath, 'utf8')
     const routerSource = fs.readFileSync(path.resolve(__dirname, '../router/index.ts'), 'utf8')
 
     for (const id of ['shipments', 'auctions', 'calendar']) expect(source).not.toContain(`id: '${id}'`)
@@ -143,17 +147,19 @@ describe('App sidebar navigation', () => {
   it('keeps the same app-wide Agent drawer entry points for legacy chat and Coin Copilot', () => {
     const source = fs.readFileSync(appPath, 'utf8')
 
-    expect(source).toContain('{ id: \'agent\', labelKey: \'nav.agent\'')
+    expect(fs.readFileSync(menuPath, 'utf8')).toContain('{ id: \'agent\', labelKey: \'nav.agent\'')
     expect(source).toContain('handleAgentFabClick')
-    expect(source).toContain('<CoinSearchChat v-if="showChat"')
-    expect(source.match(/<CoinSearchChat v-if="showChat"/g) ?? []).toHaveLength(1)
+    expect(source).toContain('<CoinSearchChat v-if="showChat && aiAvailable"')
+    expect(source.match(/<CoinSearchChat v-if="showChat && aiAvailable"/g) ?? []).toHaveLength(1)
   })
 })
 
-// Behavioural coverage for the mounted sidebar and title bar.
-describe('App sidebar', () => {
+// Behavioural coverage for the mounted top bar and its menu.
+describe('App top bar', () => {
   let router: Router
   let wrapper: VueWrapper | null = null
+  // The wishlist's dialogs opened by the floating +.
+  const addDialogs: string[] = []
 
   async function mountApp(initialPath = '/') {
     const DesktopPageContext = (await import('../components/DesktopPageContext.vue')).default
@@ -166,10 +172,18 @@ describe('App sidebar', () => {
         <div>Context page</div>
       `,
     }
+    const { useBackFallback } = await import('../composables/useBackNavigation')
+    const { useFloatingAdd } = await import('../composables/useFloatingButtons')
+    // A page under another: the sets'.
+    const UnderSets = { setup: () => useBackFallback('/sets', 'Back to Sets'), template: '<div>Under the sets</div>' }
+    // A page adding something besides: a wanted coin, in a dialog.
+    const Wishlist = { setup: () => useFloatingAdd({ action: () => addDialogs.push('dialog'), label: 'Add to wishlist' }), template: '<div>Wishlist</div>' }
     router = createRouter({
       history: createMemoryHistory(),
       routes: [
         { path: '/', name: 'collection', component: { template: '<div />' } },
+        { path: '/under-sets', name: 'under-sets', component: UnderSets },
+        { path: '/wishlist', name: 'wishlist', component: Wishlist },
         { path: '/sets', name: 'sets', component: { template: '<div />' } },
         { path: '/sets/:id', name: 'set-detail', component: { template: '<div />' } },
         { path: '/context', name: 'context', component: ContextPage },
@@ -199,11 +213,6 @@ describe('App sidebar', () => {
     return wrapper
   }
 
-  async function openSidebar() {
-    await wrapper!.find('nav button').trigger('click')
-    await flushPromises()
-  }
-
   beforeEach(() => {
     vi.clearAllMocks()
     localStorage.clear()
@@ -211,6 +220,7 @@ describe('App sidebar', () => {
     localStorage.setItem('user', JSON.stringify({ id: 1, username: 'tester', role: 'user' }))
     setActivePinia(createPinia())
     mockIsMobile.value = false
+    mockAi.available = true
     mockGetSets.mockReset()
   })
 
@@ -235,9 +245,11 @@ describe('App sidebar', () => {
   it('has the menu in the top bar on a wider screen, its pages in lists, and the account on the right', async () => {
     await mountApp('/sets/7')
 
-    const menu = wrapper!.get('nav [data-testid="desktop-nav"]')
+    const menu = wrapper!.get('nav [data-testid="top-nav"]')
     expect(menu.findAll(':scope > ul > li').map((item) => item.attributes('data-id'))).toEqual(['collection', 'lookup', 'agent', 'stats', 'sets'])
     expect(wrapper!.find('aside').exists()).toBe(false)
+    expect(wrapper!.find('[role="group"][aria-label="Language"]').exists()).toBe(true)
+    expect(wrapper!.find('[data-testid="add-coin"]').exists()).toBe(false)
     expect(wrapper!.get('[data-testid="brand-home"]').attributes('href')).toBe('/collection')
 
     // The wishlist is under the collection.
@@ -271,28 +283,137 @@ describe('App sidebar', () => {
   it('marks only the most specific page open in a menu list', async () => {
     await mountApp('/stats/timeline')
 
-    const menu = wrapper!.get('nav [data-testid="desktop-nav"]')
+    const menu = wrapper!.get('nav [data-testid="top-nav"]')
     await menu.get('li[data-id="stats"] button').trigger('click')
     const current = menu.findAll('li[data-id="stats"] a').filter((link) => link.classes().includes('text-gold'))
     expect(current.map((link) => link.attributes('href'))).toEqual(['/stats/timeline'])
   })
 
-  it('keeps the Sets parent collapsed on load and lists its views once opened', async () => {
+  it("on a phone has the menu in the top bar too: its icons, a section's pages across the screen, adding a coin and the account", async () => {
+    mockIsMobile.value = true
+    await mountApp('/sets/7')
+
+    const menu = wrapper!.get('nav [data-testid="top-nav"]')
+    expect(menu.findAll(':scope > ul > li').map((item) => item.attributes('data-id'))).toEqual(['collection', 'lookup', 'agent', 'stats', 'sets'])
+    expect(wrapper!.find('aside').exists()).toBe(false)
+    expect(wrapper!.get('[data-testid="brand-home"]').attributes('href')).toBe('/collection')
+    // Only their icons, each named for screen readers; the open page's marked.
+    const sets = menu.get('li[data-id="sets"] button')
+    expect(sets.text()).toBe('')
+    expect(sets.attributes('aria-label')).toBe('Sets')
+    expect(sets.classes()).toContain('text-gold')
+
+    // Its pages are read only once opened, across the screen, under its name.
+    expect(menu.find('li[data-id="sets"] a').exists()).toBe(false)
+    await sets.trigger('click')
+    const panel = menu.get('li[data-id="sets"] [data-sheet]')
+    expect(panel.get('p').text()).toBe('Sets')
+    expect(panel.findAll('a').map((link) => link.text())).toEqual(['My Sets', 'Commemorative catalogue'])
+    expect(panel.findAll('a').map((link) => link.attributes('href'))).toEqual(['/sets', '/sets/commemoratives'])
+    expect(mockGetSets).not.toHaveBeenCalled()
+    // A second tap closes it.
+    await sets.trigger('click')
+    expect(menu.find('li[data-id="sets"] a').exists()).toBe(false)
+
+    // Adding a coin floats; the language is in Settings.
+    expect(wrapper!.find('[data-testid="add-coin"]').exists()).toBe(false)
+    expect(document.body.querySelector('[data-testid="add-fab"]')).not.toBeNull()
+    expect(wrapper!.find('[role="group"][aria-label="Language"]').exists()).toBe(false)
+
+    // The account's menu, across the screen too.
+    await wrapper!.get('[data-testid="account-menu"] button').trigger('click')
+    const account = wrapper!.get('[data-testid="account-menu"] [data-sheet]')
+    expect(account.findAll('a').map((link) => link.attributes('href'))).toEqual(['/settings'])
+  })
+
+  it('opens the agent from its section of the menu', async () => {
     mockIsMobile.value = true
     await mountApp()
-    await openSidebar()
 
-    expect(wrapper!.find('aside').exists()).toBe(true)
-    expect(wrapper!.find('[aria-label="Sets views"]').exists()).toBe(false)
+    expect(wrapper!.findComponent({ name: 'CoinSearchChat' }).exists()).toBe(false)
+    await wrapper!.get('nav [data-testid="top-nav"] li[data-id="agent"] button').trigger('click')
+    expect(wrapper!.findComponent({ name: 'CoinSearchChat' }).exists()).toBe(true)
+  })
 
-    const setsParent = wrapper!.findAll('.sidebar-link').find((el) => el.text() === 'Sets')
-    await setsParent!.trigger('click')
+  it('shows the sections in the order chosen in Settings', async () => {
+    localStorage.setItem('sidebarNavOrder:1', JSON.stringify(['sets', 'add-coin', 'collection']))
+    await mountApp()
+
+    const menu = wrapper!.get('nav [data-testid="top-nav"]')
+    expect(menu.findAll(':scope > ul > li').map((item) => item.attributes('data-id'))).toEqual(['sets', 'collection', 'lookup', 'agent', 'stats'])
+  })
+
+  it("shows the arrow back where there is a page to go back to: on a phone in the brand's place", async () => {
+    await mountApp('/plain')
+    expect(wrapper!.find('[data-testid="app-back"]').exists()).toBe(false)
+    expect(wrapper!.find('[data-testid="brand-home"]').exists()).toBe(true)
+    wrapper!.unmount()
+
+    await mountApp('/under-sets')
+    expect(wrapper!.get('[data-testid="app-back"]').attributes('aria-label')).toBe('Back to Sets')
+    expect(wrapper!.find('[data-testid="brand-home"]').exists()).toBe(true)
+    wrapper!.unmount()
+
+    mockIsMobile.value = true
+    await mountApp('/under-sets')
+    expect(wrapper!.find('[data-testid="brand-home"]').exists()).toBe(false)
+    await wrapper!.get('[data-testid="app-back"]').trigger('click')
     await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/sets')
+    expect(wrapper!.find('[data-testid="app-back"]').exists()).toBe(false)
+    expect(wrapper!.find('[data-testid="brand-home"]').exists()).toBe(true)
+  })
 
-    const links = wrapper!.get('[aria-label="Sets views"]').findAll('a')
-    expect(links.map((l) => l.text())).toEqual(['My Sets', 'Commemorative catalogue'])
-    expect(links.map((l) => l.attributes('href'))).toEqual(['/sets', '/sets/commemoratives'])
-    expect(mockGetSets).not.toHaveBeenCalled()
+  it('offers neither identifying a coin nor the agent while the AI the admin set up cannot be used', async () => {
+    mockAi.available = false
+    mockIsMobile.value = true
+    await mountApp('/sets')
+
+    const menu = wrapper!.get('nav [data-testid="top-nav"]')
+    expect(menu.findAll(':scope > ul > li').map((item) => item.attributes('data-id'))).toEqual(['collection', 'stats', 'sets'])
+    expect(document.body.querySelector('[aria-label="Open AI Agent"]')).toBeNull()
+  })
+
+  it('floats the only + on every page but the adding ones: a coin or a banknote to choose, and what the page adds', async () => {
+    const q = (selector: string) => document.body.querySelector<HTMLElement>(selector)
+    const options = () => [...document.body.querySelectorAll<HTMLElement>('[data-testid="add-menu"] [role="menuitem"]')]
+    await mountApp('/plain')
+    const fab = q('[data-testid="add-fab"]')!
+    expect(fab.getAttribute('aria-label')).toBe('Add')
+    expect(q('[data-testid="add-menu"]')).toBeNull()
+
+    // A tap opens the choice; a tap elsewhere closes it.
+    fab.click()
+    await flushPromises()
+    expect(fab.getAttribute('aria-expanded')).toBe('true')
+    expect(options().map((option) => [option.textContent?.trim(), option.getAttribute('href')])).toEqual([['Add Coin', '/add'], ['Add banknote', '/banknotes/add']])
+    document.body.click()
+    await flushPromises()
+    expect(q('[data-testid="add-menu"]')).toBeNull()
+
+    // The wishlist's adds a wanted coin in its dialog besides.
+    await router.push('/wishlist')
+    await flushPromises()
+    q('[data-testid="add-fab"]')!.click()
+    await flushPromises()
+    expect(options().map((option) => option.textContent?.trim())).toEqual(['Add Coin', 'Add banknote', 'Add to wishlist'])
+    addDialogs.length = 0
+    q('[data-testid="add-page"]')!.click()
+    await flushPromises()
+    expect(addDialogs).toEqual(['dialog'])
+    expect(q('[data-testid="add-menu"]')).toBeNull()
+
+    for (const adding of ['/add', '/banknotes/add']) {
+      await router.push(adding)
+      await flushPromises()
+      expect(q('[data-testid="add-fab"]')).toBeNull()
+    }
+    wrapper!.unmount()
+
+    // On a phone too, above the agent's button.
+    mockIsMobile.value = true
+    await mountApp('/plain')
+    expect(q('[data-testid="add-fab"]')?.parentElement?.style.bottom).toBe('calc(88px + env(safe-area-inset-bottom))')
   })
 
   it('has no notification bell or Quick Access link', async () => {
@@ -302,12 +423,12 @@ describe('App sidebar', () => {
     expect(wrapper!.find('nav a[aria-label="Quick Access"]').exists()).toBe(false)
   })
 
-  it('signs out to the login page from the sidebar', async () => {
+  it("signs out to the login page from a phone's account menu", async () => {
     mockIsMobile.value = true
     await mountApp()
-    await openSidebar()
 
-    const logoutButton = wrapper!.findAll('.sidebar-link').find((el) => el.text() === 'Logout')
+    await wrapper!.get('[data-testid="account-menu"] button').trigger('click')
+    const logoutButton = wrapper!.get('[data-testid="account-menu"]').findAll('button').find((el) => el.text() === 'Logout')
     await logoutButton!.trigger('click')
     await flushPromises()
 

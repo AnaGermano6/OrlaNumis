@@ -3,6 +3,13 @@ import { DOMWrapper, flushPromises, shallowMount } from '@vue/test-utils'
 import type { Coin } from '@/types'
 import WishlistPage from '../WishlistPage.vue'
 import WishlistCard from '@/components/wishlist/WishlistCard.vue'
+import { useFloatingButtons } from '@/composables/useFloatingButtons'
+
+// The AI the admin set up can be used.
+vi.mock('@/composables/useAiAvailability', async () => {
+  const { ref } = await import('vue')
+  return { useAiAvailability: () => ({ aiAvailable: ref(true) }) }
+})
 
 // The page with its dialogs, which open at the end of the document.
 const page = () => new DOMWrapper(document.body)
@@ -219,12 +226,14 @@ describe('WishlistPage', () => {
     expect(finderLink.text()).toContain('Add Wish List Finder Agent')
   })
 
-  it('opens the desktop add dialog with URL and image-analysis choices', async () => {
+  it("offers its add dialog, with URL and image-analysis choices, in the app's floating + menu: no button of its own", async () => {
     const wrapper = mountPage()
+    await flushPromises()
 
-    const addButton = wrapper.find('[data-testid="page-context"] button[title="Add to wishlist"]')
-    expect(addButton.exists()).toBe(true)
-    await addButton.trigger('click')
+    expect(wrapper.find('button[title="Add to wishlist"]').exists()).toBe(false)
+    const { pageOption } = useFloatingButtons()
+    expect(pageOption.value?.label).toBe('Add to wishlist')
+    pageOption.value!.action!()
     await wrapper.vm.$nextTick()
 
     expect(page().get('[role="dialog"]').text()).toContain('Add from URL')
@@ -243,12 +252,15 @@ describe('WishlistPage', () => {
     expect(finderLink.attributes('title')).toBe('Search Alerts')
   })
 
-  it('opens the add dialog from the PWA plus icon', async () => {
+  it("opens the add dialog from the app's floating + on a phone too", async () => {
     mockIsMobile = true
 
     const wrapper = mountPage()
+    await flushPromises()
 
-    await wrapper.get('button[aria-label="Add to wishlist"]').trigger('click')
+    expect(wrapper.find('button[aria-label="Add to wishlist"]').exists()).toBe(false)
+    useFloatingButtons().pageOption.value!.action!()
+    await wrapper.vm.$nextTick()
 
     expect(page().get('[role="dialog"]').text()).toContain('Add from URL')
     expect(page().get('[role="dialog"]').text()).toContain('Add from image analysis')

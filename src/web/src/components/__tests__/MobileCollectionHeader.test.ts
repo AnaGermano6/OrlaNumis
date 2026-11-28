@@ -38,9 +38,20 @@ describe('MobileCollectionHeader', () => {
         userSets: [], denominationOptions: [], sortKey: 'updated_desc', viewMode: 'grid', layout: 'grid',
         gridSide: null, activeFilters: 0, total: 26, ...props,
       },
-      global: { stubs: { SearchBar: true, DenominationFilter: true, SortSelect: true } },
+      global: { stubs: { SearchBar: true, DenominationFilter: true, SortSelect: true, RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } } },
     })
   }
+
+  it('floats the search, which opens with the filters (adding is the app\'s floating +)', async () => {
+    const wrapper = mountHeader()
+    const fabs = wrapper.get('[data-testid="gallery-fabs"]')
+    expect(fabs.findAll('a, button').map((node) => node.attributes('data-testid'))).toEqual(['gallery-filters-button'])
+    expect(wrapper.find('[data-testid="gallery-search"]').exists()).toBe(false)
+
+    await wrapper.setProps({ menuOpen: true })
+    expect(wrapper.get('[data-testid="gallery-filters"]').find('[data-testid="gallery-search"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
 
   it('shows how many filters are on and opens them in a sheet', async () => {
     const wrapper = mountHeader({ activeFilters: 2 })

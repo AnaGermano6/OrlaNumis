@@ -1,5 +1,5 @@
 <template>
-  <section class="rounded-md border border-border-subtle bg-card p-4" :aria-label="t('map.controls.title')">
+  <section :class="bare ? '' : 'rounded-md border border-border-subtle bg-card p-4'" :aria-label="t('map.controls.title')">
     <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <label class="flex min-w-0 flex-col gap-1">
         <span class="section-label mb-0">{{ t('map.controls.colorBy') }}</span>
@@ -77,12 +77,14 @@ import { t } from '@/i18n'
 import { eraLabel } from '@/i18n/coinVocabulary'
 import { EMPTY_MAP_FILTERS, hasMapFilters, type MapFilters, type MapMetric, type MapTarget } from '@/utils/collectionMap'
 
-defineProps<{
+withDefaults(defineProps<{
   /** The periods of the collection's coins. */
   eras: string[]
   shownCount: number
   totalCount: number
-}>()
+  /** Without a card of its own: in a phone's sheet. */
+  bare?: boolean
+}>(), { bare: false })
 
 const metric = defineModel<MapMetric>('metric', { required: true })
 const target = defineModel<MapTarget>('target', { required: true })
