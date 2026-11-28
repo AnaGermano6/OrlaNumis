@@ -163,7 +163,7 @@
       <h3>{{ t('wishlist.empty.title') }}</h3>
       <p>{{ t('wishlist.empty.body') }}</p>
       <div class="mt-3 flex flex-wrap justify-center gap-3">
-        <button class="btn btn-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-gold)]" @click="showChat = true">
+        <button v-if="aiAvailable" class="btn btn-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-gold)]" @click="showChat = true">
           <Bot :size="16" /> {{ t('wishlist.empty.searchAi') }}
         </button>
         <router-link
@@ -211,7 +211,7 @@
             <small>{{ t('wishlist.add.fromUrlHint') }}</small>
           </span>
         </button>
-        <router-link to="/lookup" class="add-method" @click="closeAddDialog">
+        <router-link v-if="aiAvailable" to="/lookup" class="add-method" @click="closeAddDialog">
           <ScanLine :size="24" />
           <span>
             <strong>{{ t('wishlist.add.fromImage') }}</strong>
@@ -228,7 +228,7 @@
       </div>
     </BaseModal>
 
-    <CoinSearchChat v-if="showChat" @close="showChat = false" @added="loadCoins" />
+    <CoinSearchChat v-if="showChat && aiAvailable" @close="showChat = false" @added="loadCoins" />
     <ShareListDialog :open="showShareList" :initial-list="shareList" @close="showShareList = false" />
   </div>
 </template>
@@ -238,6 +238,7 @@ import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import { useCoinsStore } from '@/stores/coins'
 import WishlistCard from '@/components/wishlist/WishlistCard.vue'
 import CoinSearchChat from '@/components/CoinSearchChat.vue'
+import { useAiAvailability } from '@/composables/useAiAvailability'
 import PurchaseModal from '@/components/PurchaseModal.vue'
 import WishlistURLIntake from '@/components/wishlist/WishlistURLIntake.vue'
 import ShareListDialog from '@/components/collection/ShareListDialog.vue'
@@ -265,6 +266,8 @@ const { isMobile } = useLayout()
 const { showConfirm } = useDialog()
 const { showToast } = useToast()
 const showChat = ref(false)
+// The agent, and identifying a coin from a photo: only with the AI the admin set up.
+const { aiAvailable } = useAiAvailability()
 const showAddDialog = ref(false)
 const showShareList = ref(false)
 /** The list the share dialog starts on (the trade list has a page of its own). */

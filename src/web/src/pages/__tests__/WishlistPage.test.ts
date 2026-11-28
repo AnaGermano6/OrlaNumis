@@ -4,6 +4,12 @@ import type { Coin } from '@/types'
 import WishlistPage from '../WishlistPage.vue'
 import WishlistCard from '@/components/wishlist/WishlistCard.vue'
 
+// The AI the admin set up can be used.
+vi.mock('@/composables/useAiAvailability', async () => {
+  const { ref } = await import('vue')
+  return { useAiAvailability: () => ({ aiAvailable: ref(true) }) }
+})
+
 // The page with its dialogs, which open at the end of the document.
 const page = () => new DOMWrapper(document.body)
 

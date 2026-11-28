@@ -16,6 +16,7 @@ const menuPath = path.resolve(__dirname, '../composables/useNavMenu.ts')
 
 const mockIsMobile = vi.hoisted(() => ({ value: false }))
 const mockGetSets = vi.hoisted(() => vi.fn())
+const mockAi = vi.hoisted(() => ({ available: true }))
 
 vi.mock('@/composables/useLayout', async () => {
   const { ref } = await import('vue')
@@ -36,6 +37,7 @@ vi.mock('@/api/client', async (importOriginal) => {
     ...actual,
     getSets: (...args: unknown[]) => mockGetSets(...args),
     getMe: vi.fn(async () => ({ data: { id: 1, emailMissing: false, createdAt: '2020-01-01T00:00:00Z' } })),
+    getAIStatus: vi.fn(async () => ({ data: { available: mockAi.available } })),
     getCoinOptions: vi.fn(async () => ({ data: { categories: [], eras: [], labels: {} } })),
     updateProfile: vi.fn(async () => ({ data: {} })),
   }
@@ -145,8 +147,8 @@ describe('App menu sections', () => {
 
     expect(fs.readFileSync(menuPath, 'utf8')).toContain('{ id: \'agent\', labelKey: \'nav.agent\'')
     expect(source).toContain('handleAgentFabClick')
-    expect(source).toContain('<CoinSearchChat v-if="showChat"')
-    expect(source.match(/<CoinSearchChat v-if="showChat"/g) ?? []).toHaveLength(1)
+    expect(source).toContain('<CoinSearchChat v-if="showChat && aiAvailable"')
+    expect(source.match(/<CoinSearchChat v-if="showChat && aiAvailable"/g) ?? []).toHaveLength(1)
   })
 })
 
@@ -210,6 +212,7 @@ describe('App top bar', () => {
     localStorage.setItem('user', JSON.stringify({ id: 1, username: 'tester', role: 'user' }))
     setActivePinia(createPinia())
     mockIsMobile.value = false
+    mockAi.available = true
     mockGetSets.mockReset()
   })
 
@@ -350,6 +353,16 @@ describe('App top bar', () => {
     expect(router.currentRoute.value.path).toBe('/sets')
     expect(wrapper!.find('[data-testid="app-back"]').exists()).toBe(false)
     expect(wrapper!.find('[data-testid="brand-home"]').exists()).toBe(true)
+  })
+
+  it('offers neither identifying a coin nor the agent while the AI the admin set up cannot be used', async () => {
+    mockAi.available = false
+    mockIsMobile.value = true
+    await mountApp('/sets')
+
+    const menu = wrapper!.get('nav [data-testid="top-nav"]')
+    expect(menu.findAll(':scope > ul > li').map((item) => item.attributes('data-id'))).toEqual(['collection', 'stats', 'sets'])
+    expect(document.body.querySelector('[aria-label="Open AI Agent"]')).toBeNull()
   })
 
   it('has no notification bell or Quick Access link', async () => {

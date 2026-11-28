@@ -9,7 +9,8 @@
           <X :size="20" aria-hidden="true" />
         </button>
 
-        <div class="segmented" role="tablist" :aria-label="t('lookup.shell.mode')">
+        <!-- Adding a coin, or identifying one (only with the AI the admin set up). -->
+        <div v-if="aiAvailable" class="segmented" role="tablist" :aria-label="t('lookup.shell.mode')">
           <button
             type="button"
             role="tab"
@@ -210,6 +211,7 @@ import { useRouter } from 'vue-router'
 import { AlertCircle, Images, Microscope, Pencil, X, Zap } from 'lucide-vue-next'
 import InlineCameraCapturePanel from '@/components/InlineCameraCapturePanel.vue'
 import VoiceDictationButton from '@/components/voice/VoiceDictationButton.vue'
+import { useAiAvailability } from '@/composables/useAiAvailability'
 import { useDialog } from '@/composables/useDialog'
 import { useImmersiveShellClaim } from '@/composables/useImmersiveShell'
 import { appendVoiceTranscript } from '@/composables/useVoiceDictation'
@@ -252,6 +254,8 @@ const emit = defineEmits<{
   'update:notes': [value: string]
   'update:includePriceEstimate': [value: boolean]
 }>()
+
+const { aiAvailable } = useAiAvailability()
 
 const router = useRouter()
 const { showConfirm } = useDialog()

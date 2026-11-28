@@ -73,7 +73,7 @@
         />
 
         <SavedConversationsSection
-          v-if="activeTab === 'conversations'"
+          v-if="activeTab === 'conversations' && aiAvailable"
           :conversations="conversations"
           :loading="conversationsLoading"
           @open="openConversation"
@@ -85,7 +85,7 @@
         <SettingsAboutSection v-if="activeTab === 'about'" />
 
         <CoinSearchChat
-          v-if="showChat"
+          v-if="showChat && aiAvailable"
           :load-conversation="chatConversation"
           @close="showChat = false; chatConversation = null"
           @added="() => {}"
@@ -106,6 +106,7 @@ import { useDialog } from '@/composables/useDialog'
 import { useLayout } from '@/composables/useLayout'
 import type { Theme } from '@/types'
 import CoinSearchChat from '@/components/CoinSearchChat.vue'
+import { useAiAvailability } from '@/composables/useAiAvailability'
 import HelpSection from '@/components/HelpSection.vue'
 import SettingsAboutSection from '@/components/settings/SettingsAboutSection.vue'
 import SettingsAccountSection from '@/components/settings/SettingsAccountSection.vue'
@@ -157,8 +158,11 @@ const tabLabelKeys: Record<string, MessageKey> = {
 const baseTabIds = ['account', 'appearance', 'data', 'tools', 'conversations', 'backups', 'help', 'about']
 const validTabIds = baseTabIds.concat('admin')
 // In the installed app, admins reach Admin through the settings menu, right after Account.
+// The agent's conversations only with the AI the admin set up.
+const { aiAvailable } = useAiAvailability()
 const tabs = computed(() => {
-  const ids = isMobile.value && auth.isAdmin ? ['account', 'admin', ...baseTabIds.slice(1)] : baseTabIds
+  const ids = (isMobile.value && auth.isAdmin ? ['account', 'admin', ...baseTabIds.slice(1)] : baseTabIds)
+    .filter((id) => id !== 'conversations' || aiAvailable.value)
   return ids.map((id) => ({ id, label: t(tabLabelKeys[id]!) }))
 })
 

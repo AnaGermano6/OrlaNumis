@@ -10,6 +10,7 @@ import { CATEGORIES, COIN_ERAS } from '@/types'
 import { formatOptionList } from '@/utils/options'
 import { t } from '@/i18n'
 import { loadCoinVocabulary } from '@/i18n/coinVocabulary'
+import { loadAiAvailability } from '@/composables/useAiAvailability'
 
 // Settings of retired features (auction tracking, shipments) that an older
 // database may still hold: dropped so the page does not save them back.
@@ -213,6 +214,8 @@ export function useAdminConfig() {
       savedAnthropicAPIKey = settings.value.AnthropicAPIKey ?? ''
       // Pick up renamed or newly translated categories and eras right away.
       void loadCoinVocabulary()
+      // The AI set up or taken away: identifying a coin and the agent follow.
+      void loadAiAvailability(true)
       settingsMsg.value = t('admin.config.saved')
       availSettingsMsg.value = t('admin.config.saved')
       valSettingsMsg.value = t('admin.config.saved')

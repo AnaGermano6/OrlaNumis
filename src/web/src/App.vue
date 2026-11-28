@@ -67,7 +67,7 @@
     <Teleport to="body">
       <!-- PWA floating agent button -->
       <button
-        v-if="isMobile && auth.isAuthenticated && !showChat && !bulkSelectActive && !immersive && !overlayOpen"
+        v-if="isMobile && aiAvailable && auth.isAuthenticated && !showChat && !bulkSelectActive && !immersive && !overlayOpen"
         class="fixed z-(--z-fab) flex h-[52px] w-[52px] touch-none items-center justify-center rounded-full border border-border-accent bg-card text-gold shadow-card bottom-[calc(24px+env(safe-area-inset-bottom))] right-[calc(24px+env(safe-area-inset-right))]"
         :style="fabPositionStyle"
         @click="handleAgentFabClick"
@@ -82,7 +82,7 @@
     </Teleport>
 
     <!-- AI Agent Chat -->
-    <CoinSearchChat v-if="showChat" :initial-prompt="agentInitialPrompt" @close="closeAgentChat" />
+    <CoinSearchChat v-if="showChat && aiAvailable" :initial-prompt="agentInitialPrompt" @close="closeAgentChat" />
 
     <!-- Email prompt modal for legacy users -->
     <BaseModal :open="showEmailPrompt" :aria-label="t('app.emailPrompt.title')" max-width="md:max-w-[360px]" @close="dismissEmailPrompt">
@@ -134,6 +134,7 @@ import TopNavMenu from '@/components/nav/TopNavMenu.vue'
 import NavDropdown from '@/components/nav/NavDropdown.vue'
 import { useNavMenu, type NavMenuItem } from '@/composables/useNavMenu'
 import { menuLink, useBackButton } from '@/composables/useBackNavigation'
+import { loadAiAvailability, resetAiAvailability, useAiAvailability } from '@/composables/useAiAvailability'
 import { t } from '@/i18n'
 import { loadCoinVocabulary, resetCoinVocabulary } from '@/i18n/coinVocabulary'
 
@@ -172,6 +173,8 @@ const ACCOUNT_ITEM = 'flex items-center gap-2 border-0 bg-transparent px-4 text-
 
 const { items: menuItems } = useNavMenu()
 const { visible: backVisible, label: backLabel, goBack } = useBackButton()
+// Identifying a coin and the agent: only with the AI the admin set up.
+const { aiAvailable } = useAiAvailability()
 
 // The menu's one section that opens no page: the agent's chat.
 function handleMenuAction(item: NavMenuItem) {
@@ -276,6 +279,9 @@ watch(() => auth.isAuthenticated ? auth.user?.id : undefined, (userId) => {
   if (userId) {
     // Category/era display names are site-wide; every page that shows them reads this.
     void loadCoinVocabulary()
+    void loadAiAvailability(true)
+  } else {
+    resetAiAvailability()
   }
 }, { immediate: true, flush: 'sync' })
 

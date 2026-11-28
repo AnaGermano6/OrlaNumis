@@ -1,10 +1,12 @@
 // The app's menu: its sections, in the order the account chose (Settings →
 // Appearance), those with pages under them with their pages. The top bar
 // shows it, on a phone as on a wider screen. The order is kept in this
-// browser, for each account.
+// browser, for each account. Identifying a coin and the agent are there
+// only when the AI the admin set up can be used.
 import { computed, markRaw, ref, type Component } from 'vue'
 import { BarChart3, Bot, Landmark, Layers3, Search } from 'lucide-vue-next'
 import { useAuthStore } from '@/stores/auth'
+import { useAiAvailability } from '@/composables/useAiAvailability'
 import { t, type MessageKey } from '@/i18n'
 
 export interface NavSection {
@@ -13,6 +15,8 @@ export interface NavSection {
   icon: Component
   /** Its page; none for the agent, which opens the chat. */
   to?: string
+  /** Offered only when the AI the admin set up can be used. */
+  requiresAi?: boolean
   children?: { id: string; labelKey: MessageKey; to: string }[]
 }
 
@@ -43,12 +47,13 @@ export const NAV_SECTIONS: NavSection[] = [
     labelKey: 'nav.identifyCoin',
     icon: markRaw(Search),
     to: '/lookup',
+    requiresAi: true,
     children: [
       { id: 'lookup-identify', labelKey: 'nav.identifyCoin', to: '/lookup' },
       { id: 'lookup-history', labelKey: 'nav.analysisHistory', to: '/deep-analysis/history' },
     ],
   },
-  { id: 'agent', labelKey: 'nav.agent', icon: markRaw(Bot) },
+  { id: 'agent', labelKey: 'nav.agent', icon: markRaw(Bot), requiresAi: true },
   {
     id: 'stats',
     labelKey: 'nav.stats',
@@ -105,11 +110,13 @@ export function useNavMenu() {
   const auth = useAuthStore()
   // The key the side menu kept the order under, so an order chosen there stays.
   const key = computed(() => `sidebarNavOrder:${auth.user?.id || 'default'}`)
+  const { aiAvailable } = useAiAvailability()
   const sections = computed(() => {
     void saved.value
     return inOrder(readOrder(key.value))
   })
-  const items = computed<NavMenuItem[]>(() => sections.value.map((section) => ({
+  const shown = computed(() => sections.value.filter((section) => !section.requiresAi || aiAvailable.value))
+  const items = computed<NavMenuItem[]>(() => shown.value.map((section) => ({
     id: section.id,
     label: t(section.labelKey),
     icon: section.icon,
@@ -117,13 +124,15 @@ export function useNavMenu() {
     children: section.children?.map((child) => ({ id: child.id, label: t(child.labelKey), to: child.to })),
   })))
 
-  /** Moves a section one place up (-1) or down (+1). */
+  /** Moves a section one place up (-1) or down (+1) among those shown; those not shown keep their places. */
   function move(id: string, step: -1 | 1) {
-    const order = sections.value.map((section) => section.id)
-    const from = order.indexOf(id)
+    const visible = shown.value.map((section) => section.id)
+    const from = visible.indexOf(id)
     const to = from + step
-    if (from < 0 || to < 0 || to >= order.length) return
-    order.splice(to, 0, ...order.splice(from, 1))
+    if (from < 0 || to < 0 || to >= visible.length) return
+    visible.splice(to, 0, ...visible.splice(from, 1))
+    let next = 0
+    const order = sections.value.map((section) => (visible.includes(section.id) ? visible[next++]! : section.id))
     try {
       localStorage.setItem(key.value, JSON.stringify(order))
     } catch {
