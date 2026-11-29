@@ -223,13 +223,17 @@ type currencySearch struct {
 }
 
 // searches are a catalogue's searches: its face values', or its years',
-// oldest first.
+// oldest first. A country still issuing its currency and searched by face
+// value is searched by its last two years too, for the new releases.
 func (c currencyCatalogue) searches(thisYear int) []currencySearch {
 	searches := []currencySearch{}
 	for _, query := range c.queries {
 		searches = append(searches, currencySearch{query: query})
 	}
 	if len(c.queries) > 0 {
+		if c.to == 0 {
+			searches = append(searches, currencySearch{year: thisYear - 1}, currencySearch{year: thisYear})
+		}
 		return searches
 	}
 	last := c.to
@@ -362,16 +366,21 @@ func (s *CoinReleasesService) currencyCoinsOf(start bool, wanted func(currencyCa
 	thisYear := s.now().Year()
 	complete = true
 	seen := map[int]bool{}
+	// Each catalogue read, whether it is still to be read (see currencyCataloguePending).
+	pending := map[string]bool{}
 	for _, catalogue := range currencyCatalogues {
 		if !wanted(catalogue) {
 			continue
 		}
+		key := currencyCatalogueKey(catalogue.country, catalogue.currency)
+		pending[key] = false
 		for _, search := range catalogue.searches(thisYear) {
 			types, kept, fresh := s.keptSearch(catalogue, search, thisYear)
 			if !fresh {
 				complete = false
 			}
 			if !kept {
+				pending[key] = true
 				continue
 			}
 			for _, item := range types {
@@ -381,7 +390,7 @@ func (s *CoinReleasesService) currencyCoinsOf(start bool, wanted func(currencyCa
 				facts, known := s.numista.CachedTypeFacts(item.ID)
 				if catalogue.numistaSays && !known && catalogue.candidate(item.Title, item.MinYear, item.MaxYear) {
 					// Its details are still to be asked for.
-					complete = false
+					complete, pending[key] = false, true
 					continue
 				}
 				if coin, ok := catalogue.release(item.ID, item.Title, item.MinYear, item.MaxYear, facts.Classification); ok {
@@ -393,6 +402,12 @@ func (s *CoinReleasesService) currencyCoinsOf(start bool, wanted func(currencyCa
 		}
 	}
 	s.currencyMu.Lock()
+	if s.currencyPending == nil {
+		s.currencyPending = map[string]bool{}
+	}
+	for key, still := range pending {
+		s.currencyPending[key] = still
+	}
 	if !complete && start && !s.currencyLoading && s.now().Sub(s.currencyLoadedAt) >= currencyRetry {
 		s.currencyLoading = true
 		s.currencyLoads.Add(1)
@@ -457,11 +472,123 @@ func (s *CoinReleasesService) currencyDailyRequests() int {
 	return perKey * keys
 }
 
-// loadCurrencyCatalogues asks Numista for the searches currencyCoins misses
-// or keeps stale, one country after another, then for the details of the
-// candidates only Numista can tell (numistaSays), within the day's share of
-// requests; when Numista refuses (its quota, no key) it stops, to go on at a
-// later reading.
+// forNewReleases tells the searches the new releases need: those of the
+// last two years of a country still issuing its currency.
+func (c currencyCatalogue) forNewReleases(search currencySearch, thisYear int) bool {
+	return c.to == 0 && search.query == "" && search.year >= thisYear-1
+}
+
+// currencyCatalogueKey names a catalogue: its country and currency.
+func currencyCatalogueKey(country, currency string) string {
+	return country + "|" + currency
+}
+
+// currencyCataloguePending tells whether a catalogue is still to be read: a
+// search Numista has not answered, or a candidate only Numista can tell
+// (numistaSays) it has not described.
+func (s *CoinReleasesService) currencyCataloguePending(c currencyCatalogue, thisYear int) bool {
+	for _, search := range c.searches(thisYear) {
+		types, kept, _ := s.keptSearch(c, search, thisYear)
+		if !kept {
+			return true
+		}
+		if !c.numistaSays {
+			continue
+		}
+		for _, item := range types {
+			if _, known := s.numista.CachedTypeFacts(item.ID); !known && c.candidate(item.Title, item.MinYear, item.MaxYear) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// PendingCurrencyCatalogues names the catalogues in other currencies still
+// to be read (by country and currency: "GB|GBP"), as the catalogue was last
+// built (see Catalogue), when Numista is set up: the catalogue lists them
+// already, their coins coming as Numista answers. One never built yet is.
+func (s *CoinReleasesService) PendingCurrencyCatalogues() map[string]bool {
+	pending := map[string]bool{}
+	if s.numista == nil || !s.withCurrencies || s.numistaKeys != nil && s.numistaKeys() == 0 {
+		return pending
+	}
+	s.currencyMu.Lock()
+	defer s.currencyMu.Unlock()
+	for _, catalogue := range currencyCatalogues {
+		key := currencyCatalogueKey(catalogue.country, catalogue.currency)
+		if still, known := s.currencyPending[key]; still || !known {
+			pending[key] = true
+		}
+	}
+	return pending
+}
+
+// WantCurrencyCatalogue puts a catalogue the user opened (a country's coins
+// in another currency) before the others in the readings, and starts one
+// when it is still to be read: at once the first time it is opened, else
+// not within a quarter of an hour of the last reading.
+func (s *CoinReleasesService) WantCurrencyCatalogue(country, currency string) {
+	if s.numista == nil || !s.withCurrencies {
+		return
+	}
+	thisYear := s.now().Year()
+	key := currencyCatalogueKey(country, currency)
+	found := false
+	for _, catalogue := range currencyCatalogues {
+		if currencyCatalogueKey(catalogue.country, catalogue.currency) == key {
+			found = s.currencyCataloguePending(catalogue, thisYear)
+		}
+	}
+	if !found {
+		return
+	}
+	s.currencyMu.Lock()
+	defer s.currencyMu.Unlock()
+	if s.currencyWanted == nil {
+		s.currencyWanted = map[string]time.Time{}
+	}
+	_, before := s.currencyWanted[key]
+	s.currencyWanted[key] = s.now()
+	if s.currencyLoading || before && s.now().Sub(s.currencyLoadedAt) < currencyRetry {
+		return
+	}
+	s.currencyLoading = true
+	s.currencyLoads.Add(1)
+	go s.loadCurrencyCatalogues(thisYear)
+}
+
+// wantedCurrencyCatalogues are the catalogues the user opened that are
+// still to be read, the last opened first.
+func (s *CoinReleasesService) wantedCurrencyCatalogues() []currencyCatalogue {
+	s.currencyMu.Lock()
+	wanted := make(map[string]time.Time, len(s.currencyWanted))
+	for key, at := range s.currencyWanted {
+		wanted[key] = at
+	}
+	s.currencyMu.Unlock()
+	catalogues := []currencyCatalogue{}
+	for _, catalogue := range currencyCatalogues {
+		if _, ok := wanted[currencyCatalogueKey(catalogue.country, catalogue.currency)]; ok {
+			catalogues = append(catalogues, catalogue)
+		}
+	}
+	sort.SliceStable(catalogues, func(i, j int) bool {
+		return wanted[currencyCatalogueKey(catalogues[i].country, catalogues[i].currency)].After(wanted[currencyCatalogueKey(catalogues[j].country, catalogues[j].currency)])
+	})
+	return catalogues
+}
+
+// loadCurrencyCatalogues asks Numista for what currencyCoins misses or
+// keeps stale, country by country: a country's searches, then the details
+// of its candidates only Numista can tell (numistaSays), so that each
+// country is listed whole as soon as it is read; within the day's share of
+// requests, and when Numista refuses (its quota, no key) it stops, to go on
+// at a later reading. First the new releases' searches (the last two years
+// of the countries still issuing their currency), then the countries the
+// user opened in the catalogue, the last first, then the others in turn: a
+// new install shows the coins outside the euro on its first day, and a
+// country opened before the rest.
 func (s *CoinReleasesService) loadCurrencyCatalogues(thisYear int) {
 	defer s.currencyLoads.Done()
 	ctx, recorder := withNumistaOperationRecorder(WithNumistaBackground(context.Background()))
@@ -469,31 +596,34 @@ func (s *CoinReleasesService) loadCurrencyCatalogues(thisYear int) {
 	budget := s.currencyBudget()
 	spent := func() int { return int(recorder.attempts.Load()) }
 	within := func() bool { return spent() < budget }
-	read, stopped := false, budget <= 0
-searching:
-	for _, catalogue := range currencyCatalogues {
+	asked, stopped := false, budget <= 0
+	// read asks for a catalogue's searches wanted, then for the details of their candidates.
+	read := func(catalogue currencyCatalogue, wanted func(currencySearch) bool) {
 		for _, search := range catalogue.searches(thisYear) {
 			if stopped {
-				break searching
+				return
+			}
+			if !wanted(search) {
+				continue
 			}
 			if _, _, fresh := s.keptSearch(catalogue, search, thisYear); fresh {
 				continue
 			}
 			err := s.askSearch(ctx, catalogue, search, thisYear, within)
 			if err == nil {
-				read = true
+				asked = true
 			}
 			stopped = err != nil && numistaRefuses(err) || !within()
 		}
-	}
-describing:
-	for _, catalogue := range currencyCatalogues {
 		if !catalogue.numistaSays {
-			continue
+			return
 		}
 		for _, search := range catalogue.searches(thisYear) {
 			if stopped {
-				break describing
+				return
+			}
+			if !wanted(search) {
+				continue
 			}
 			types, kept, _ := s.keptSearch(catalogue, search, thisYear)
 			if !kept {
@@ -505,23 +635,41 @@ describing:
 				}
 				if !within() {
 					stopped = true
-					break describing
+					return
 				}
 				_, err := s.numista.typeDetail(ctx, item.ID, "en")
 				if err == nil {
-					read = true
+					asked = true
 				}
 				if stopped = err != nil && numistaRefuses(err) || !within(); stopped {
-					break describing
+					return
 				}
 			}
 		}
 	}
+	every := func(currencySearch) bool { return true }
+	for _, catalogue := range currencyCatalogues {
+		read(catalogue, func(search currencySearch) bool { return catalogue.forNewReleases(search, thisYear) })
+	}
+	for _, catalogue := range s.wantedCurrencyCatalogues() {
+		read(catalogue, every)
+	}
+	for _, catalogue := range currencyCatalogues {
+		read(catalogue, every)
+	}
 	s.addCurrencySpent(day, spent())
 	s.currencyMu.Lock()
+	// A catalogue opened and read whole is wanted no more.
+	for key := range s.currencyWanted {
+		for _, catalogue := range currencyCatalogues {
+			if currencyCatalogueKey(catalogue.country, catalogue.currency) == key && !s.currencyCataloguePending(catalogue, thisYear) {
+				delete(s.currencyWanted, key)
+			}
+		}
+	}
 	s.currencyLoading = false
 	s.currencyLoadedAt = s.now()
-	if read {
+	if asked {
 		s.currencyVersion++
 	}
 	s.currencyMu.Unlock()

@@ -262,8 +262,9 @@ func TestCoinCatalogue_OtherCurrenciesStopWhenNumistaRefuses(t *testing.T) {
 	service := newCurrencyCatalogue(t, client, time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC))
 	service.Catalogue(context.Background())
 	service.currencyLoads.Wait()
-	// Refused: no other search, and none again within a quarter of an hour.
-	if client.refused != 1 || client.issuers["royaume-uni"] != 0 {
+	// Refused (the first search, the new releases' United Kingdom of last
+	// year): no other search, and none again within a quarter of an hour.
+	if client.refused != 1 || client.issuers["royaume-uni"] != 1 || client.issuers["allemagne"] != 0 || client.issuers["suisse"] != 0 {
 		t.Fatalf("searches after a refusal = %d, %v", client.refused, client.issuers)
 	}
 	service.catalogueLoadedAt = time.Time{}
@@ -332,6 +333,127 @@ func TestCoinReleases_CountriesOutsideTheEuro(t *testing.T) {
 	}
 }
 
+// A new install shows the coins outside the euro on its first day: their
+// last two years come before the rest of the catalogue.
+func TestCoinReleases_OutsideTheEuroReadFirst(t *testing.T) {
+	client := &currencyNumista{issuers: map[string]int{}, bodies: map[string]string{
+		"etats-unis|2026": `{"count": 1, "types": [
+			{"id": 701, "title": "¼ Dollar \"Washington Quarter\" (Semiquincentennial)", "issuer": {"code": "etats-unis"}, "min_year": 2026, "max_year": 2026}
+		]}`,
+		"suisse|2025": `{"count": 1, "types": [
+			{"id": 801, "title": "5 Francs (Matterhorn)", "issuer": {"code": "suisse"}, "min_year": 2025, "max_year": 2025}
+		]}`,
+		"canada|2026": `{"count": 2, "types": [
+			{"id": 901, "title": "2 Dollars - Charles III (Polar bear)", "issuer": {"code": "canada"}, "min_year": 2026, "max_year": 2026},
+			{"id": 902, "title": "1 Dollar - Charles III (Loon; Tribute)", "issuer": {"code": "canada"}, "min_year": 2026, "max_year": 2026}
+		]}`,
+	}, details: map[int]string{
+		901: `{"id": 901, "title": "2 Dollars - Charles III (Polar bear)", "category": "coin", "issuer": {"code": "canada", "name": "Canada"}, "min_year": 2026, "max_year": 2026, "type": "Circulating commemorative coins"}`,
+		902: `{"id": 902, "title": "1 Dollar - Charles III (Loon; Tribute)", "category": "coin", "issuer": {"code": "canada", "name": "Canada"}, "min_year": 2026, "max_year": 2026, "type": "Non-circulating coins"}`,
+	}}
+	service := newCurrencyCatalogue(t, client, time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC))
+	// The day's share: the last two years of the countries still issuing
+	// their currency (3 by year, 17 by face value) and Canada's two details.
+	service.currencyDailyLimit = 42
+
+	service.Releases(context.Background())
+	service.currencyLoads.Wait()
+	if client.issuers["allemagne"] != 0 || client.issuers["royaume-uni"] != 2 || client.issuers["suisse"] != 2 || client.issuers["canada"] != 2 || client.issuers["guernesey"] != 2 {
+		t.Fatalf("searches on the first day = %v", client.issuers)
+	}
+	if len(client.described) != 2 {
+		t.Fatalf("described = %v", client.described)
+	}
+	groups := service.Releases(context.Background())
+	if len(groups) != 3 || groups[2].Source != CoinReleaseGroupOthers {
+		t.Fatalf("groups = %+v", groups)
+	}
+	titles := []string{}
+	for _, release := range groups[2].Releases {
+		titles = append(titles, release.Country+" "+release.Title)
+	}
+	// Canada's circulating commemorative, not its collector coin.
+	if strings.Join(titles, ", ") != "CA Polar bear, US Semiquincentennial, CH Matterhorn" {
+		t.Fatalf("outside the euro = %v", titles)
+	}
+}
+
+// The catalogue is read country by country, each whole (its searches, then
+// the details only Numista can tell) before the next, so that each is listed
+// as soon as it is read; a country the user opened comes before the others;
+// the countries still to be read are named.
+func TestCoinCatalogue_OtherCurrenciesCountryByCountryTheOpenedFirst(t *testing.T) {
+	client := &currencyNumista{issuers: map[string]int{}, bodies: map[string]string{
+		"france|1989": `{"count": 1, "types": [
+			{"id": 401, "title": "5 Francs (Eiffel Tower)", "issuer": {"code": "france"}, "min_year": 1989, "max_year": 1989}
+		]}`,
+	}, details: map[int]string{
+		401: `{"id": 401, "title": "5 Francs (Eiffel Tower)", "category": "coin", "issuer": {"code": "france", "name": "France"}, "min_year": 1989, "max_year": 1989, "type": "Circulating commemorative coins"}`,
+	}}
+	now := time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC)
+	service := newCurrencyCatalogue(t, client, now)
+	service.now = func() time.Time { return now }
+	// Nothing built yet: every country is still to be read.
+	if pending := service.PendingCurrencyCatalogues(); len(pending) != len(currencyCatalogues) {
+		t.Fatalf("pending before any reading = %v", pending)
+	}
+
+	// Japan opened: after the new releases' searches (the last two years of
+	// 3 countries by year and of 17 by face value), its two face values,
+	// before Germany's years.
+	service.currencyDailyLimit = 42
+	service.WantCurrencyCatalogue("JP", "JPY")
+	service.currencyLoads.Wait()
+	if client.issuers["japon"] != 4 || client.issuers["allemagne"] != 0 {
+		t.Fatalf("searches = %v", client.issuers)
+	}
+	service.Catalogue(context.Background())
+	service.currencyLoads.Wait()
+	if pending := service.PendingCurrencyCatalogues(); pending["JP|JPY"] || !pending["DE|DEM"] || !pending["FR|FRF"] {
+		t.Fatalf("pending = %v", pending)
+	}
+	// Read whole, it is wanted no more.
+	service.currencyMu.Lock()
+	wanted := len(service.currencyWanted)
+	service.currencyMu.Unlock()
+	if wanted != 0 {
+		t.Fatalf("still wanted: %d", wanted)
+	}
+
+	// The next day: Germany's and Spain's years, then France's and the
+	// details of its candidate at once, before Italy's years.
+	// (Spain, France and Italy are searched for their euro collector coins too: counted apart.)
+	now = now.Add(24 * time.Hour)
+	before := map[string]int{}
+	for issuer, count := range client.issuers {
+		before[issuer] = count
+	}
+	service.currencyDailyLimit = 50 + 27 + 42 + 1
+	service.catalogueLoadedAt = time.Time{}
+	service.currencyLoadedAt = time.Time{}
+	service.Catalogue(context.Background())
+	service.currencyLoads.Wait()
+	if read := func(issuer string) int { return client.issuers[issuer] - before[issuer] }; read("allemagne") != 50 || read("espagne") != 27 || read("france") != 42 || read("italie") != 0 {
+		t.Fatalf("searches = %v, before %v", client.issuers, before)
+	}
+	if len(client.described) != 1 || client.described[0] != 401 {
+		t.Fatalf("described = %v", client.described)
+	}
+	service.catalogueLoadedAt = time.Time{}
+	titles := []string{}
+	for _, coin := range service.Catalogue(context.Background()) {
+		if coin.Currency == "FRF" {
+			titles = append(titles, coin.Title)
+		}
+	}
+	if fmt.Sprint(titles) != "[Eiffel Tower]" {
+		t.Fatalf("France = %v", titles)
+	}
+	if pending := service.PendingCurrencyCatalogues(); pending["FR|FRF"] || pending["DE|DEM"] || !pending["IT|ITL"] {
+		t.Fatalf("pending = %v", pending)
+	}
+}
+
 func TestIsNumistaImage(t *testing.T) {
 	for image, want := range map[string]bool{
 		"https://en.numista.com/catalogue/photos/canada/2965-180.jpg": true,
@@ -393,7 +515,8 @@ func TestCoinCatalogue_OtherCurrenciesByFaceValueWithinTheDaysShare(t *testing.T
 	if !service.CatalogueComplete() {
 		t.Fatal("never complete")
 	}
-	if client.issuers["canada"] != 3 || client.issuers["pologne"] != 1 {
+	// Each face value once, and the last two years for the new releases.
+	if client.issuers["canada"] != 5 || client.issuers["pologne"] != 3 {
 		t.Fatalf("searches = %v", client.issuers)
 	}
 	if len(client.described) != 2 {

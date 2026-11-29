@@ -48,7 +48,7 @@ describe('CollectionOverviewTabs', () => {
           { key: 'Padrão', label: 'Padrão', count: 12 },
         ],
       })
-        : kind === 'banknote' ? summary(6, 4, 25, { uniqueCoins: 5, invested: 0, investedPieces: 0, circulation: { current: 2, demonetized: 2, nonCirculating: 0, unknown: 1 }, faceValue: 14.96, withoutFaceValue: 0, valueOverFace: 67.1, highlights: { rarest: null, oldest: { id: 1820, name: '2000 Escudos 1991', country: 'Portugal', year: 1991, dateRange: '1991', rarity: '', grade: '', currentValue: 25 }, mostValuable: null } })
+        : kind === 'banknote' ? summary(6, 4, 25, { uniqueCoins: 5, extinctCountries: 1, extinctTotal: 98, invested: 0, investedPieces: 0, circulation: { current: 2, demonetized: 2, nonCirculating: 0, unknown: 1 }, faceValue: 14.96, withoutFaceValue: 0, valueOverFace: 67.1, highlights: { rarest: null, oldest: { id: 1820, name: '2000 Escudos 1991', country: 'Portugal', year: 1991, dateRange: '1991', rarity: '', grade: '', currentValue: 25 }, mostValuable: null } })
           : summary(455, 84, 3863.11, { uniqueCoins: 441, faceValue: 912.4, withoutFaceValue: 31, valueOverFace: -2.5, extinctCountries: 5, extinctTotal: 98, invested: 515.98, investedPieces: 98 }),
     ))
   })
@@ -105,6 +105,11 @@ describe('CollectionOverviewTabs', () => {
     // The banknotes', in their own tab.
     await wrapper.get('[data-testid="overview-tab-banknotes"]').trigger('click')
     expect(wrapper.get('[data-testid="overview-banknote-items"]').text()).toBe('6Notas5 únicas')
+    // The banknotes' extinct countries open their tab of the extinct countries' page.
+    const extinct = wrapper.get('[data-testid="overview-banknote-extinct"]')
+    expect(extinct.text()).toBe('Extintos: 1 de 98')
+    await extinct.trigger('click')
+    expect(mocks.push).toHaveBeenLastCalledWith({ path: '/stats/extinct', query: { kind: 'banknote' } })
     // No banknote has a purchase price: nothing to add up.
     expect(wrapper.get('[data-testid="overview-banknote-invested"]').text().replace(/\s+/g, ' ')).toBe('—Valor investidoNenhuma com preço de compra')
     expect(wrapper.get('[data-testid="overview-banknote-face"]').text().replace(/\s/g, ' ')).toMatch(/^Facial: 14,96 \S+ \(\+67,1%\)$/)

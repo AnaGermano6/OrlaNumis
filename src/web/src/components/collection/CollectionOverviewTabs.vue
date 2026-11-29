@@ -18,7 +18,7 @@
     </div>
 
     <div v-show="tab === 'banknotes'" id="overview-panel-banknotes" class="flex flex-col gap-4" role="tabpanel" aria-labelledby="overview-tab-banknotes">
-      <OverviewKpis :summary="banknotes" kind="banknote" openable @open-items="openBanknotes({})" />
+      <OverviewKpis :summary="banknotes" kind="banknote" extinct-link openable @show-extinct="router.push({ path: '/stats/extinct', query: { kind: 'banknote' } })" @open-items="openBanknotes({})" />
       <template v-if="banknotes && banknotes.coins > 0">
         <CollectionDistribution kind="banknote" :summary="banknotes" @open="openBanknotes" />
         <StatsConservation id="overview-banknotes" :by-grade="banknotes.byGrade" :total="banknotes.coins" @grade-now="gradeNow('banknotes')" />

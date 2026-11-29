@@ -254,6 +254,11 @@ definitions:
         type: integer
       ownedCommemoratives:
         type: integer
+      pending:
+        description: |-
+          Pending is true for a country in another currency whose coins are
+          still being read from Numista: some, or all, are still to come.
+        type: boolean
     type: object
   handlers.CatalogueOverrideRequest:
     properties:
@@ -5553,7 +5558,7 @@ info:
   description: REST API for managing a personal coin collection. Supports coin CRUD,
     image uploads, AI-powered analysis, user management, and admin features.
   title: Orla Numis API
-  version: 1.7.0
+  version: 1.8.0
 paths:
   /admin/availability-cycles:
     get:
@@ -7873,9 +7878,10 @@ paths:
         in escudos (currency PTE), Portugal''s commemorative and collector coins of
         1911–2001; in another currency (DEM, FRF, ESP, ITL for the currencies the
         euro replaced; GBP, CHF, USD, CAD, AUD and the others of countries outside
-        it), the country''s commemoratives struck for circulation, from Numista. Each
-        says whether a coin of the collection is it. The coins the user hid, or joined
-        to another, are listed apart.'
+        it), the country''s commemoratives struck for circulation, from Numista (a
+        country still being read is read before the others, and is not complete until
+        then). Each says whether a coin of the collection is it. The coins the user
+        hid, or joined to another, are listed apart.'
       parameters:
       - description: The country's ISO code, e.g. PT
         in: query
@@ -7949,13 +7955,14 @@ paths:
         lira) and of countries outside it (the United Kingdom, Switzerland, the United
         States, Canada, Australia, New Zealand, Poland, Hungary, Romania, Russia,
         Brazil, Mexico, Argentina, Japan, Denmark, Norway, Gibraltar, the Isle of
-        Man, Jersey, Guernsey), read in the background (a share of requests a day)
-        and listed as Numista answers. Each says how many commemorative and collector
-        coins it lists, and how many of them the user has; a euro country, its €2
-        commemoratives year by year too. Then, year by year, the euro area''s €2 commemoratives,
-        with how many of each year the collection has; and each euro country''s circulation
-        coins, the eight of each year since its first euro coins, with how many of
-        them the collection has.'
+        Man, Jersey, Guernsey), read in the background (a share of requests a day,
+        country by country) and listed as Numista answers: a country still being read
+        is listed already, pending, with the coins read so far. Each says how many
+        commemorative and collector coins it lists, and how many of them the user
+        has; a euro country, its €2 commemoratives year by year too. Then, year by
+        year, the euro area''s €2 commemoratives, with how many of each year the collection
+        has; and each euro country''s circulation coins, the eight of each year since
+        its first euro coins, with how many of them the collection has.'
       produces:
       - application/json
       responses:

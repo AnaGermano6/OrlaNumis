@@ -210,6 +210,8 @@ import type { CountrySelectOption } from '@/components/CountrySelect.vue'
 import ExportDialog from '@/components/collection/ExportDialog.vue'
 import { rememberBrowseSequence } from '@/utils/browseSequence'
 import { hasCountryFlag } from '@/utils/countryFlags'
+import { extinctCountryFilter, extinctQuery, isExtinctFilter } from '@/utils/countryFilter'
+import { extinctCountryName } from '@/utils/setAlbum'
 
 // Every banknote is loaded, to show each country's together: pages of 100, up to 2000.
 const PAGE_SIZE = 100
@@ -230,7 +232,8 @@ const { isMobile } = useLayout()
 const menuOpen = ref(false)
 
 const search = ref('')
-const country = ref('')
+// A country, or one that no longer exists, from the extinct countries' page: "?extinct=ussr".
+const country = ref(typeof route.query.extinct === 'string' && route.query.extinct ? extinctCountryFilter(route.query.extinct) : '')
 // Only the banknotes held more than once: "?repeated=true".
 const repeated = ref(route.query.repeated === 'true')
 // Only those still legal tender, or no longer: "?circulation=current" or "demonetized".
@@ -248,9 +251,11 @@ const layoutOptions = computed(() => [
   { value: 'list' as const, label: t('collection.view.list'), icon: List },
 ])
 
-// "All countries", then each country with its flag and count.
+// "All countries", the country that no longer exists chosen on its page,
+// then each country with its flag and count.
 const countryChoices = computed((): CountrySelectOption[] => [
   { value: '', label: t('collection.view.allCountries') },
+  ...(extinctQuery(country.value) ? [{ value: country.value, label: extinctCountryName(extinctQuery(country.value)) }] : []),
   ...countries.value.map((option) => ({ value: option.country, label: `${option.country} (${option.count})`, country: option.country })),
 ])
 const filtered = computed(() => Boolean(search.value.trim() || country.value || repeated.value || circulation.value || ungraded.value || classification.value))
@@ -369,6 +374,7 @@ function clearFilters() {
   delete query.repeated
   delete query.circulation
   delete query.ungraded
+  delete query.extinct
   void router.replace({ query })
 }
 
@@ -412,7 +418,8 @@ function listParams() {
     kind: 'banknote' as const,
     wishlist: 'false',
     search: search.value.trim() || undefined,
-    country: country.value || undefined,
+    country: country.value && !isExtinctFilter(country.value) ? country.value : undefined,
+    extinct: extinctQuery(country.value),
     repeated: repeated.value ? 'true' : undefined,
     circulation: circulation.value || undefined,
     ungraded: ungraded.value ? 'true' : undefined,
@@ -475,6 +482,14 @@ watch(search, () => {
   searchTimer = setTimeout(() => void load(), 300)
 })
 watch([country, sortKey, repeated, circulation, ungraded, classification], () => void load())
+// Another country chosen: the address no longer keeps the extinct one.
+watch(country, (value) => {
+  if (route.query.extinct && !isExtinctFilter(value)) {
+    const query = { ...route.query }
+    delete query.extinct
+    void router.replace({ query })
+  }
+})
 
 onMounted(() => {
   void load()

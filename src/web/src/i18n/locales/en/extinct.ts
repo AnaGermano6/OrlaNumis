@@ -5,6 +5,7 @@ export default {
   summaryLabel: 'Extinct countries in the collection',
   missing: { one: '{count} missing', other: '{count} missing' },
   groupFilter: 'Show only: {group}',
+  allGroups: 'Show every group',
   show: {
     all: 'All',
     owned: 'In the collection',
@@ -15,6 +16,9 @@ export default {
   failed: 'The extinct countries could not be loaded.',
   coins: { one: '{count} coin', other: '{count} coins' },
   openCoins: 'See the coins of {country} in the gallery',
+  banknotes: { one: '{count} banknote', other: '{count} banknotes' },
+  openBanknotes: 'See the banknotes of {country} in the banknotes\' gallery',
+  kinds: 'Coins or banknotes',
   onWishlist: 'On the wishlist',
   notOwned: 'Missing',
   years: '{from}–{to}',

@@ -30,6 +30,9 @@ type CatalogueCountry struct {
 	// oldest first, with how many of each year the collection has (euro
 	// countries only).
 	CommemorativeYears []CatalogueYear `json:"commemorativeYears,omitempty"`
+	// Pending is true for a country in another currency whose coins are
+	// still being read from Numista: some, or all, are still to come.
+	Pending bool `json:"pending,omitempty"`
 }
 
 // CoinCatalogueCountriesResponse lists the catalogue's countries, and year by
@@ -201,7 +204,7 @@ func (h *CoinCatalogueHandler) ownedKeysOf(c *gin.Context, coins []models.Coin, 
 // Countries godoc
 //
 //	@Summary		Countries of the coin catalogue
-//	@Description	The countries of the catalogue, each in its currency: the euro (every €2 commemorative the ECB has published since 2004, the €5, €10 and €20 coins, and the collector coins the mints of Portugal, France and Austria sell) Portugal's escudo (its commemorative and collector coins, 1911–2001), and the commemoratives struck for circulation, from Numista, of the currencies the euro replaced (Germany's mark, France's franc, Spain's peseta, Italy's lira) and of countries outside it (the United Kingdom, Switzerland, the United States, Canada, Australia, New Zealand, Poland, Hungary, Romania, Russia, Brazil, Mexico, Argentina, Japan, Denmark, Norway, Gibraltar, the Isle of Man, Jersey, Guernsey), read in the background (a share of requests a day) and listed as Numista answers. Each says how many commemorative and collector coins it lists, and how many of them the user has; a euro country, its €2 commemoratives year by year too. Then, year by year, the euro area's €2 commemoratives, with how many of each year the collection has; and each euro country's circulation coins, the eight of each year since its first euro coins, with how many of them the collection has.
+//	@Description	The countries of the catalogue, each in its currency: the euro (every €2 commemorative the ECB has published since 2004, the €5, €10 and €20 coins, and the collector coins the mints of Portugal, France and Austria sell) Portugal's escudo (its commemorative and collector coins, 1911–2001), and the commemoratives struck for circulation, from Numista, of the currencies the euro replaced (Germany's mark, France's franc, Spain's peseta, Italy's lira) and of countries outside it (the United Kingdom, Switzerland, the United States, Canada, Australia, New Zealand, Poland, Hungary, Romania, Russia, Brazil, Mexico, Argentina, Japan, Denmark, Norway, Gibraltar, the Isle of Man, Jersey, Guernsey), read in the background (a share of requests a day, country by country) and listed as Numista answers: a country still being read is listed already, pending, with the coins read so far. Each says how many commemorative and collector coins it lists, and how many of them the user has; a euro country, its €2 commemoratives year by year too. Then, year by year, the euro area's €2 commemoratives, with how many of each year the collection has; and each euro country's circulation coins, the eight of each year since its first euro coins, with how many of them the collection has.
 //	@Tags			Coins
 //	@Produce		json
 //	@Success		200	{object}	CoinCatalogueCountriesResponse
@@ -256,6 +259,14 @@ func (h *CoinCatalogueHandler) Countries(c *gin.Context) {
 		response.Circulation = append(response.Circulation, CatalogueCirculation{Country: country, Years: years})
 	}
 	sort.Slice(response.Circulation, func(i, j int) bool { return response.Circulation[i].Country < response.Circulation[j].Country })
+	// The other currencies' countries still being read: listed already, without coins or with some.
+	for key := range h.releases.PendingCurrencyCatalogues() {
+		country, currency, _ := strings.Cut(key, "|")
+		if byCountry[key] == nil {
+			byCountry[key] = &CatalogueCountry{Country: country, Currency: currency}
+		}
+		byCountry[key].Pending = true
+	}
 	for key, country := range byCountry {
 		if years := countryYears[key]; len(years) > 0 {
 			country.CommemorativeYears = sortedYears(years)
@@ -272,7 +283,7 @@ func (h *CoinCatalogueHandler) Countries(c *gin.Context) {
 // Country godoc
 //
 //	@Summary		A country's coin catalogue
-//	@Description	A country's coins in one currency, newest first: in euros, its €2 commemoratives (every one the ECB has published since 2004), its €5, €10 and €20 coins and the collector coins its mint sells (Portugal, France, Austria); in escudos (currency PTE), Portugal's commemorative and collector coins of 1911–2001; in another currency (DEM, FRF, ESP, ITL for the currencies the euro replaced; GBP, CHF, USD, CAD, AUD and the others of countries outside it), the country's commemoratives struck for circulation, from Numista. Each says whether a coin of the collection is it. The coins the user hid, or joined to another, are listed apart.
+//	@Description	A country's coins in one currency, newest first: in euros, its €2 commemoratives (every one the ECB has published since 2004), its €5, €10 and €20 coins and the collector coins its mint sells (Portugal, France, Austria); in escudos (currency PTE), Portugal's commemorative and collector coins of 1911–2001; in another currency (DEM, FRF, ESP, ITL for the currencies the euro replaced; GBP, CHF, USD, CAD, AUD and the others of countries outside it), the country's commemoratives struck for circulation, from Numista (a country still being read is read before the others, and is not complete until then). Each says whether a coin of the collection is it. The coins the user hid, or joined to another, are listed apart.
 //	@Tags			Coins
 //	@Produce		json
 //	@Param			country		query		string	true	"The country's ISO code, e.g. PT"
@@ -322,7 +333,15 @@ func (h *CoinCatalogueHandler) Country(c *gin.Context) {
 		}
 	}
 	services.MarkWishlistReleases(coins, h.releases.OwnedKeys(c.Request.Context(), wishlistQueries(ofCountry, nil), h.photos))
-	c.JSON(http.StatusOK, CoinCatalogueResponse{Country: country, Coins: coins, Hidden: hidden, Complete: h.releases.CatalogueComplete()})
+	complete := h.releases.CatalogueComplete()
+	if currency != "" && currency != "PTE" {
+		// A country in another currency: read before the others while some of its coins are still to come.
+		complete = !h.releases.PendingCurrencyCatalogues()[country+"|"+currency]
+		if !complete {
+			h.releases.WantCurrencyCatalogue(country, currency)
+		}
+	}
+	c.JSON(http.StatusOK, CoinCatalogueResponse{Country: country, Coins: coins, Hidden: hidden, Complete: complete})
 }
 
 // SetOverride godoc
