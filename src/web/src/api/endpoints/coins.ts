@@ -814,6 +814,8 @@ export interface CatalogueCountry {
   ownedCollector: number
   /** A euro country's €2 commemoratives year by year, oldest first, and how many of each the collection has. */
   commemorativeYears?: CatalogueYear[]
+  /** A country in another currency whose coins are still being read from Numista: some, or all, are still to come. */
+  pending?: boolean
 }
 
 /** A €2 coin the euro area's countries issued together (the Treaty of Rome in 2007…), with each country's version. */

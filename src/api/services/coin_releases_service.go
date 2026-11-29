@@ -179,6 +179,12 @@ type CoinReleasesService struct {
 	currencyLoadedAt time.Time
 	currencyVersion  int
 	currencyLoads    sync.WaitGroup
+	// currencyWanted are the catalogues the user opened while still to be
+	// read ("GB|GBP"), and when: read before the others.
+	currencyWanted map[string]time.Time
+	// currencyPending tells, of each catalogue the coins were last listed
+	// from, whether it is still to be read.
+	currencyPending map[string]bool
 	// How many requests the readings may make a day (0: currencyDailyRequests);
 	// those made each day are kept with Numista's answers.
 	currencyDailyLimit int

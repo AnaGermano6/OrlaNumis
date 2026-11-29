@@ -105,6 +105,39 @@ describe('CommemorativeCataloguePage', () => {
     expect(text(wrapper.get('[data-testid="catalogue-country"]'))).toContain('50 pence')
   })
 
+  it('lists the countries whose coins are still being read from Numista, and says so when one is opened', async () => {
+    mocks.getCoinCatalogueCountries.mockResolvedValue({ data: { countries: [
+      country('PT', 3, 2, 2, 1), { ...country('GB', 0, 0, 0, 0, 'GBP'), pending: true }, { ...country('JP', 2, 0, 0, 0, 'JPY'), pending: true },
+    ] } })
+    mocks.getCoinCatalogue.mockImplementation(async (code: string, currency?: string) => ({ data: {
+      country: code,
+      coins: currency === 'JPY' ? [coin({ source: 'numista', country: 'JP', title: 'Expo', faceValue: 500, currency: 'JPY', imageUrl: '', from: '2025-01', to: '2025-12' })] : currency ? [] : PORTUGAL,
+      complete: !currency,
+    } }))
+    const wrapper = mount(CommemorativeCataloguePage)
+    await flushPromises()
+    const list = wrapper.get('[data-testid="catalogue-countries"]')
+    await list.get('[data-testid="catalogue-group-other"]').trigger('click')
+
+    // None of its coins yet: "A carregar" for its share; some already: its share.
+    const gb = list.get('[data-testid="catalogue-country-GB-GBP"]')
+    expect(gb.get('[data-testid="catalogue-reading"]').text()).toBe('A carregar')
+    expect(gb.get('[data-testid="catalogue-reading"]').attributes('title')).toContain('ainda estão a ser lidas do Numista')
+    expect(list.get('[data-testid="catalogue-country-JP-JPY"]').find('[data-testid="catalogue-reading"]').exists()).toBe(false)
+
+    // Opened: the note says they are coming (and that it goes first), no "nothing to show".
+    await gb.trigger('click')
+    await flushPromises()
+    expect(mocks.getCoinCatalogue).toHaveBeenLastCalledWith('GB', 'GBP')
+    expect(wrapper.get('[data-testid="catalogue-partial"]').text()).toContain('a ser lidas do Numista, um pouco por dia')
+    expect(wrapper.find('[data-testid="catalogue-empty"]').exists()).toBe(false)
+
+    await list.get('[data-testid="catalogue-country-JP-JPY"]').trigger('click')
+    await flushPromises()
+    expect(cards(wrapper)).toEqual(['Expo'])
+    expect(wrapper.get('[data-testid="catalogue-partial"]').text()).toContain('a ser lidas do Numista')
+  })
+
   it('lists the euro countries beside, the escudos apart, and opens the country the collection has most of', async () => {
     const wrapper = mount(CommemorativeCataloguePage)
     await flushPromises()

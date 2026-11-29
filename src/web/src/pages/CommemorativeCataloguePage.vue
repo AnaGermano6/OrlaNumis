@@ -20,7 +20,7 @@
       >
         <optgroup v-for="group in groups" :key="group.id" :label="group.title">
           <option v-for="entry in group.entries" :key="entryKey(entry)" :value="entryKey(entry)">
-            {{ withFlagOfCode(entry.country, entryName(entry)) }} — {{ t('sets.catalogue.progress', { owned: owned(entry), total: total(entry) }) }}
+            {{ withFlagOfCode(entry.country, entryName(entry)) }} — {{ reading(entry) ? t('sets.catalogue.reading') : t('sets.catalogue.progress', { owned: owned(entry), total: total(entry) }) }}
           </option>
         </optgroup>
       </select>
@@ -41,11 +41,15 @@
             >
               <span class="shrink-0 font-sans" aria-hidden="true" data-testid="catalogue-flag">{{ flagOfCode(entry.country) }}</span>
               <span class="min-w-0 flex-1 truncate text-body font-medium text-text-primary">{{ releaseCountryName(entry.country) }}</span>
-              <span class="shrink-0 text-chip text-text-secondary">{{ formatShare(share(entry)) }}</span>
-              <span v-if="entryKey(entry) === selected" class="shrink-0 text-chip text-text-muted">{{ owned(entry) }}/{{ total(entry) }}</span>
-              <span v-else class="block h-1.5 w-12 shrink-0 overflow-hidden rounded-full bg-card" aria-hidden="true">
-                <span class="block h-full rounded-full bg-gold" :style="{ width: `${percent(entry)}%` }"></span>
-              </span>
+              <!-- A country whose coins are still to come from Numista says so. -->
+              <span v-if="reading(entry)" class="shrink-0 text-chip text-text-muted" :title="t('sets.catalogue.readingHint')" data-testid="catalogue-reading">{{ t('sets.catalogue.reading') }}</span>
+              <template v-else>
+                <span class="shrink-0 text-chip text-text-secondary">{{ formatShare(share(entry)) }}</span>
+                <span v-if="entryKey(entry) === selected" class="shrink-0 text-chip text-text-muted">{{ owned(entry) }}/{{ total(entry) }}</span>
+                <span v-else class="block h-1.5 w-12 shrink-0 overflow-hidden rounded-full bg-card" aria-hidden="true">
+                  <span class="block h-full rounded-full bg-gold" :style="{ width: `${percent(entry)}%` }"></span>
+                </span>
+              </template>
             </button>
           </li>
           <li v-if="!listed.length" class="px-1 text-body text-text-muted" data-testid="catalogue-search-none">{{ t('sets.byCountry.noMatch') }}</li>
@@ -153,12 +157,13 @@
         </div>
 
         <p v-if="!loadingCountry && !complete" class="mb-4 mt-0 rounded-md border border-border-subtle bg-card p-3 text-body text-text-secondary" role="status" data-testid="catalogue-partial">
-          {{ t('sets.catalogue.partialNumista') }}
+          {{ selectedSummary?.pending ? t('sets.catalogue.pendingNumista') : t('sets.catalogue.partialNumista') }}
         </p>
         <p v-if="loadingCountry" class="text-body text-text-muted">{{ t('common.loading') }}</p>
         <p v-else-if="countryFailed" class="text-body text-text-secondary" role="alert">{{ t('sets.catalogue.failed') }}</p>
-        <p v-else-if="!filtered.length" class="text-body text-text-secondary" data-testid="catalogue-empty">{{ t('sets.catalogue.empty') }}</p>
-        <template v-else>
+        <!-- A country still being read without a coin yet: the note above says so. -->
+        <p v-else-if="!filtered.length && !(selectedSummary?.pending && !coins.length)" class="text-body text-text-secondary" data-testid="catalogue-empty">{{ t('sets.catalogue.empty') }}</p>
+        <template v-else-if="filtered.length">
           <!-- The coins, newest first, two in a row on a wide screen. -->
           <ul class="m-0 grid list-none gap-4 p-0 xl:grid-cols-2" data-testid="catalogue-coins">
             <CoinReleaseCard
@@ -323,6 +328,11 @@ function share(country: CatalogueCountry): number {
 
 function percent(country: CatalogueCountry): number {
   return total(country) ? Math.round((owned(country) / total(country)) * 100) : 0
+}
+
+// A country in another currency whose coins have not come from Numista yet.
+function reading(entry: CatalogueCountry): boolean {
+  return Boolean(entry.pending) && total(entry) === 0
 }
 
 function entryKey(entry: CatalogueCountry): string {
