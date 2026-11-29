@@ -4,6 +4,27 @@ Each version's section is its release notes: the release workflow publishes
 it on GitHub, and **Admin → Updates** shows it to the apps that can update.
 Versions follow [Semantic Versioning](https://semver.org).
 
+## [1.8.0] - 2026-11-29
+
+### Added
+- Estatísticas › Países extintos has a tab for the coins and one for the
+  banknotes, each with how many of the countries the collection has; a
+  country's banknotes open in the banknotes' gallery, showing only them.
+- In the statistics' banknotes tab, the count of extinct countries opens
+  the page on its banknotes' tab, as the coins' count does on the coins'.
+
+### Fixed
+- Novos lançamentos' tab "Fora do euro" shows on an app that had not read
+  the coins outside the euro yet: their last two years are read from
+  Numista first, the rest of the catalogue on the days after (before, the
+  countries before the euro came first, and the tab took days to show).
+- The commemorative catalogue lists every country of "Outras moedas" at
+  once, those whose coins are still coming from Numista marked "A
+  carregar". The coins are read country by country, each listed whole as
+  soon as it is read (before, every search came first and the coins only
+  after, weeks later on an app with one key); a country opened is read
+  before the others.
+
 ## [1.7.0] - 2026-11-29
 
 ### Added

@@ -40,7 +40,7 @@ Orla Numis is based on [Aurearia](https://github.com/briandenicola/Aurearia) by 
 - A **euro grid**: every euro country's circulation coins value by value and its €2 commemoratives year by year, the collection's ticked, with Numista's mintages.
 
 ### 📊 Stats
-- Summary cards, distributions, top coins, a heat map, timeline, mint map with continents, **extinct countries** (98, in three groups: how many the collection has) and **collection health** with quick fixes.
+- Summary cards, distributions, top coins, a heat map, timeline, mint map with continents, **extinct countries** (98, in three groups: how many the coins and the banknotes have) and **collection health** with quick fixes.
 
 ### 🎯 Wish list
 - Dealer pages turned into wishlist coins, availability checks, saved search alerts with a review queue, and **Mark as purchased**.

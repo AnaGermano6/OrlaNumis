@@ -3569,7 +3569,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "A country's coins in one currency, newest first: in euros, its €2 commemoratives (every one the ECB has published since 2004), its €5, €10 and €20 coins and the collector coins its mint sells (Portugal, France, Austria); in escudos (currency PTE), Portugal's commemorative and collector coins of 1911–2001; in another currency (DEM, FRF, ESP, ITL for the currencies the euro replaced; GBP, CHF, USD, CAD, AUD and the others of countries outside it), the country's commemoratives struck for circulation, from Numista. Each says whether a coin of the collection is it. The coins the user hid, or joined to another, are listed apart.",
+                "description": "A country's coins in one currency, newest first: in euros, its €2 commemoratives (every one the ECB has published since 2004), its €5, €10 and €20 coins and the collector coins its mint sells (Portugal, France, Austria); in escudos (currency PTE), Portugal's commemorative and collector coins of 1911–2001; in another currency (DEM, FRF, ESP, ITL for the currencies the euro replaced; GBP, CHF, USD, CAD, AUD and the others of countries outside it), the country's commemoratives struck for circulation, from Numista (a country still being read is read before the others, and is not complete until then). Each says whether a coin of the collection is it. The coins the user hid, or joined to another, are listed apart.",
                 "produces": [
                     "application/json"
                 ],
@@ -3654,7 +3654,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "The countries of the catalogue, each in its currency: the euro (every €2 commemorative the ECB has published since 2004, the €5, €10 and €20 coins, and the collector coins the mints of Portugal, France and Austria sell) Portugal's escudo (its commemorative and collector coins, 1911–2001), and the commemoratives struck for circulation, from Numista, of the currencies the euro replaced (Germany's mark, France's franc, Spain's peseta, Italy's lira) and of countries outside it (the United Kingdom, Switzerland, the United States, Canada, Australia, New Zealand, Poland, Hungary, Romania, Russia, Brazil, Mexico, Argentina, Japan, Denmark, Norway, Gibraltar, the Isle of Man, Jersey, Guernsey), read in the background (a share of requests a day) and listed as Numista answers. Each says how many commemorative and collector coins it lists, and how many of them the user has; a euro country, its €2 commemoratives year by year too. Then, year by year, the euro area's €2 commemoratives, with how many of each year the collection has; and each euro country's circulation coins, the eight of each year since its first euro coins, with how many of them the collection has.",
+                "description": "The countries of the catalogue, each in its currency: the euro (every €2 commemorative the ECB has published since 2004, the €5, €10 and €20 coins, and the collector coins the mints of Portugal, France and Austria sell) Portugal's escudo (its commemorative and collector coins, 1911–2001), and the commemoratives struck for circulation, from Numista, of the currencies the euro replaced (Germany's mark, France's franc, Spain's peseta, Italy's lira) and of countries outside it (the United Kingdom, Switzerland, the United States, Canada, Australia, New Zealand, Poland, Hungary, Romania, Russia, Brazil, Mexico, Argentina, Japan, Denmark, Norway, Gibraltar, the Isle of Man, Jersey, Guernsey), read in the background (a share of requests a day, country by country) and listed as Numista answers: a country still being read is listed already, pending, with the coins read so far. Each says how many commemorative and collector coins it lists, and how many of them the user has; a euro country, its €2 commemoratives year by year too. Then, year by year, the euro area's €2 commemoratives, with how many of each year the collection has; and each euro country's circulation coins, the eight of each year since its first euro coins, with how many of them the collection has.",
                 "produces": [
                     "application/json"
                 ],
@@ -13646,6 +13646,10 @@ const docTemplate = `{
                 },
                 "ownedCommemoratives": {
                     "type": "integer"
+                },
+                "pending": {
+                    "description": "Pending is true for a country in another currency whose coins are\nstill being read from Numista: some, or all, are still to come.",
+                    "type": "boolean"
                 }
             }
         },
@@ -21052,7 +21056,7 @@ const docTemplate = `{
 
 // SwaggerInfo holds exported Swagger Info so clients can modify it
 var SwaggerInfo = &swag.Spec{
-	Version:          "1.7.0",
+	Version:          "1.8.0",
 	Host:             "",
 	BasePath:         "/api",
 	Schemes:          []string{},
