@@ -5,6 +5,7 @@ export default {
   summaryLabel: 'Países extintos na coleção',
   missing: { one: 'Falta {count}', other: 'Faltam {count}' },
   groupFilter: 'Mostrar só: {group}',
+  allGroups: 'Mostrar todos os grupos',
   show: {
     all: 'Todos',
     owned: 'Na coleção',
@@ -15,6 +16,9 @@ export default {
   failed: 'Não foi possível carregar os países extintos.',
   coins: { one: '{count} moeda', other: '{count} moedas' },
   openCoins: 'Ver as moedas de {country} na galeria',
+  banknotes: { one: '{count} nota', other: '{count} notas' },
+  openBanknotes: 'Ver as notas de {country} na galeria das notas',
+  kinds: 'Moedas ou notas',
   onWishlist: 'Na lista de desejos',
   notOwned: 'Em falta',
   years: '{from}–{to}',

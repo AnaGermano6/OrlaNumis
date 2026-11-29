@@ -4,9 +4,20 @@ import StatsExtinctPage from '@/pages/StatsExtinctPage.vue'
 import { setLocale } from '@/i18n'
 import type { ExtinctCountriesReport } from '@/api/client'
 
-const mocks = vi.hoisted(() => ({ getExtinctCountries: vi.fn(), openGallery: vi.fn() }))
+const mocks = vi.hoisted(() => ({
+  getExtinctCountries: vi.fn(),
+  openGallery: vi.fn(),
+  push: vi.fn(),
+  replace: vi.fn(),
+  route: { query: {} as Record<string, string> },
+}))
 vi.mock('@/api/client', () => ({ getExtinctCountries: mocks.getExtinctCountries }))
 vi.mock('@/composables/useOpenGallery', () => ({ useOpenGallery: () => mocks.openGallery }))
+vi.mock('vue-router', async (importOriginal) => ({
+  ...await importOriginal<typeof import('vue-router')>(),
+  useRoute: () => mocks.route,
+  useRouter: () => ({ push: mocks.push, replace: mocks.replace }),
+}))
 
 const REPORT: ExtinctCountriesReport = {
   owned: 2,
@@ -38,6 +49,7 @@ describe('StatsExtinctPage', () => {
   beforeEach(() => {
     setLocale('pt-PT')
     vi.clearAllMocks()
+    mocks.route.query = {}
     mocks.getExtinctCountries.mockResolvedValue({ data: REPORT })
   })
 
@@ -81,14 +93,59 @@ describe('StatsExtinctPage', () => {
     await wrapper.get('[data-testid="extinct-show-missing"]').trigger('click')
     expect(names(wrapper)).toEqual(['Jugoslávia'])
 
-    // The group's card again shows every group.
-    await wrapper.get('[data-testid="extinct-group-twentieth"]').trigger('click')
+    // The total's card shows every group again, as the group's card a second time.
+    expect(wrapper.get('[data-testid="extinct-total"]').attributes('aria-pressed')).toBe('false')
+    await wrapper.get('[data-testid="extinct-total"]').trigger('click')
+    expect(wrapper.get('[data-testid="extinct-total"]').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.get('[data-testid="extinct-group-twentieth"]').attributes('aria-pressed')).toBe('false')
+    expect(names(wrapper)).toEqual(['Jugoslávia', 'Baden'])
+    await wrapper.get('[data-testid="extinct-group-empires"]').trigger('click')
+    expect(names(wrapper)).toEqual(['Baden'])
+    await wrapper.get('[data-testid="extinct-group-empires"]').trigger('click')
     expect(names(wrapper)).toEqual(['Jugoslávia', 'Baden'])
     await wrapper.get('[data-testid="extinct-show-all"]').trigger('click')
     await wrapper.get('[data-testid="extinct-search"]').setValue('angola')
     expect(names(wrapper)).toEqual(['Angola (colónia)'])
     await wrapper.get('[data-testid="extinct-search"]').setValue('atlântida')
     expect(wrapper.get('[data-testid="extinct-nothing"]').text()).toBe('Nenhum país corresponde.')
+  })
+
+  it("has the banknotes' countries in a tab of their own, kept in the address, which open in the banknotes' gallery", async () => {
+    const banknotes: ExtinctCountriesReport = {
+      ...REPORT,
+      owned: 1,
+      countries: REPORT.countries.map((country) => ({ ...country, coins: country.key === 'yugoslavia' ? 2 : 0, wishlist: 0 })),
+    }
+    mocks.getExtinctCountries.mockImplementation((kind: string) => Promise.resolve({ data: kind === 'banknote' ? banknotes : REPORT }))
+    const wrapper = mountPage()
+    await flushPromises()
+    expect(wrapper.get('[data-testid="extinct-tab-coin"]').attributes('aria-selected')).toBe('true')
+    expect(wrapper.get('[data-testid="extinct-tab-banknote"]').text()).toBe('Notas')
+
+    await wrapper.get('[data-testid="extinct-tab-banknote"]').trigger('click')
+    await flushPromises()
+    expect(mocks.getExtinctCountries).toHaveBeenLastCalledWith('banknote')
+    expect(mocks.replace).toHaveBeenLastCalledWith({ query: { kind: 'banknote' } })
+    expect(wrapper.get('[data-testid="extinct-total"]').text()).toContain('1 / 4')
+    const notes = wrapper.get('[data-testid="extinct-coins"]')
+    expect(notes.text()).toBe('2 notas')
+    await notes.trigger('click')
+    expect(mocks.push).toHaveBeenCalledWith({ name: 'banknotes', query: { extinct: 'yugoslavia' } })
+
+    // Back to the coins: read once already, not asked again.
+    await wrapper.get('[data-testid="extinct-tab-coin"]').trigger('click')
+    await flushPromises()
+    expect(mocks.getExtinctCountries).toHaveBeenCalledTimes(2)
+    expect(mocks.replace).toHaveBeenLastCalledWith({ query: {} })
+    expect(wrapper.get('[data-testid="extinct-total"]').text()).toContain('2 / 4')
+  })
+
+  it("opens on the banknotes' tab when the address asks for it", async () => {
+    mocks.route.query = { kind: 'banknote' }
+    const wrapper = mountPage()
+    await flushPromises()
+    expect(mocks.getExtinctCountries).toHaveBeenCalledWith('banknote')
+    expect(wrapper.get('[data-testid="extinct-tab-banknote"]').attributes('aria-selected')).toBe('true')
   })
 
   it('says when the countries could not be loaded, and tries again', async () => {

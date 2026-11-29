@@ -188,6 +188,22 @@ describe('BanknotesPage', () => {
     expect(wrapper.find('[data-testid="banknotes-filter-circulation"]').exists()).toBe(false)
   })
 
+  it('shows only the banknotes of a country that no longer exists when opened from its page, until another country is chosen', async () => {
+    mocks.route.query = { extinct: 'ussr' }
+    const wrapper = mountPage()
+    await flushPromises()
+    expect(mocks.getCoins).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'banknote', extinct: 'ussr', country: undefined }))
+
+    // The country's menu names it, and offers the others.
+    await wrapper.get('[data-testid="banknotes-country"]').trigger('click')
+    const options = [...document.querySelectorAll<HTMLElement>('[data-testid="country-select-option"]')]
+    expect(options.map((option) => option.textContent?.trim())).toEqual(['Todos os países', 'União Soviética', '🇵🇹Portugal (2)'])
+    options[2]!.click()
+    await flushPromises()
+    expect(mocks.getCoins).toHaveBeenLastCalledWith(expect.objectContaining({ country: 'Portugal', extinct: undefined }))
+    expect(mocks.replace).toHaveBeenLastCalledWith({ query: {} })
+  })
+
   it('turns every filter off at once, those the address brought too, keeping the search', async () => {
     mocks.route.query = { repeated: 'true', ungraded: 'true', from: 'overview' }
     const wrapper = mountPage()
