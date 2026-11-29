@@ -38,6 +38,7 @@
         :title="t('map.controls.title')"
         :active-filters="activeMapFilters"
         :done-label="t('collection.menu.showResults', { count: filteredCoins.length })"
+        @clear="clearMapFilters"
       >
         <MapControlsPanel
           v-model:metric="metric"
@@ -45,6 +46,8 @@
           v-model:filters="filters"
           v-model:show-mints="showMints"
           v-model:show-extinct="showExtinct"
+          v-model:continent="continent"
+          :continents="continents"
           bare
           :eras="eras"
           :shown-count="filteredCoins.length"
@@ -117,10 +120,13 @@
         @select="selectPlace"
       />
 
-      <MapContinentSummary :totals="continents" :selected="continent" @select="selectContinent" />
+      <!-- A phone has their coins and value as numbers to read at a glance,
+           the continent also chosen among the map's options. -->
+      <MapContinentKpis v-if="isMobile" :totals="continents" :selected="continent" @select="selectContinent" />
+      <MapContinentSummary v-else :totals="continents" :selected="continent" @select="selectContinent" />
 
       <div class="grid gap-4 md:grid-cols-[minmax(240px,320px)_1fr]">
-        <MapPlaceList :places="listedPlaces" :metric="metric" :selected-key="selectedKey" @select="selectPlace" />
+        <MapPlaceList :places="listedPlaces" :metric="metric" :selected-key="selectedKey" :compact="isMobile" @select="selectPlace" />
         <MapSelectionPanel
           :title="panel.title"
           :kicker="panel.kicker"
@@ -153,6 +159,7 @@ import { useBackFallback } from '@/composables/useBackNavigation'
 import CountryCoinsMap, { type MapOverlay, type MapPin } from '@/components/map/CountryCoinsMap.vue'
 import MapContinentSummary from '@/components/map/MapContinentSummary.vue'
 import MapControlsPanel from '@/components/map/MapControlsPanel.vue'
+import MapContinentKpis from '@/components/map/MapContinentKpis.vue'
 import MobileFilterBar from '@/components/collection/MobileFilterBar.vue'
 import { useLayout } from '@/composables/useLayout'
 import MapPlaceList from '@/components/map/MapPlaceList.vue'
@@ -207,8 +214,15 @@ const filters = ref<MapFilters>({ ...EMPTY_MAP_FILTERS })
 // On a phone the options are in a sheet; its button counts the filters on and a target.
 const { isMobile } = useLayout()
 const optionsOpen = ref(false)
-const activeMapFilters = computed(() => [filters.value.era, filters.value.circulation, filters.value.commemorative, filters.value.yearFrom, filters.value.yearTo, target.value]
+const activeMapFilters = computed(() => [filters.value.era, filters.value.circulation, filters.value.commemorative, filters.value.yearFrom, filters.value.yearTo, target.value, continent.value]
   .filter((value) => value !== '' && value !== null).length)
+// The sheet's button turns them all off, as the panel's on a wider screen;
+// the continent too, chosen there on a phone.
+function clearMapFilters() {
+  filters.value = { ...EMPTY_MAP_FILTERS }
+  target.value = ''
+  continent.value = ''
+}
 const showMints = ref(false)
 const showExtinct = ref(false)
 const continent = ref<Continent | 'other' | ''>('')

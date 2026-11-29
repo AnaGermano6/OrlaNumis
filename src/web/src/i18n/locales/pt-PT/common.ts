@@ -60,6 +60,7 @@ const messages: Messages['common'] = {
   searching: 'A pesquisar...',
   reset: 'Repor',
   clear: 'Limpar',
+  clearFilters: 'Limpar filtros',
   image: 'Imagem',
   download: 'Transferir',
   adding: 'A adicionar...',

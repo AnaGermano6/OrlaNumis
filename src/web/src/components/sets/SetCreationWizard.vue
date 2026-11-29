@@ -139,7 +139,7 @@ import { criteriaToFilters, emptyFilters, EURO_COUNTRIES, filtersName, filtersTo
 import { intlLocale, t } from '@/i18n'
 
 type Path = 'catalogue' | 'challenge' | 'filters' | 'manual' | 'goal'
-type Challenge = 'euroCountries' | 'jointIssue' | 'annualSeries' | 'escudoTypes' | 'reisTypes' | 'birthYear'
+type Challenge = 'euroCountries' | 'jointIssue' | 'annualSeries' | 'escudoTypes' | 'reisTypes' | 'extinctCountries' | 'birthYear'
 
 const PATHS = [
   { id: 'catalogue', icon: BookOpenCheck },
@@ -147,7 +147,7 @@ const PATHS = [
   { id: 'filters', icon: SlidersHorizontal },
   { id: 'manual', icon: Hand },
 ] as const
-const CHALLENGES: Challenge[] = ['euroCountries', 'jointIssue', 'annualSeries', 'escudoTypes', 'reisTypes', 'birthYear']
+const CHALLENGES: Challenge[] = ['euroCountries', 'jointIssue', 'annualSeries', 'escudoTypes', 'reisTypes', 'extinctCountries', 'birthYear']
 /** The challenges the server keeps as checklists, by their id there. */
 const CHECKLIST_CHALLENGES: Partial<Record<Challenge, ChecklistDefinition['challenge']>> = {
   euroCountries: 'euro-countries',
@@ -155,6 +155,7 @@ const CHECKLIST_CHALLENGES: Partial<Record<Challenge, ChecklistDefinition['chall
   annualSeries: 'annual-series',
   escudoTypes: 'escudo-types',
   reisTypes: 'reis-types',
+  extinctCountries: 'extinct-countries',
 }
 const EURO_FIRST_YEAR = 1999
 

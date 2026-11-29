@@ -24,6 +24,7 @@
           test-id-prefix="gallery-side"
           @update:model-value="$emit('update:gridSide', $event)"
         />
+        <ClearFiltersButton v-if="activeFilters" @clear="$emit('clear')" />
       </div>
 
       <!-- The usual filters, each the same size; the others a click away. -->
@@ -67,7 +68,8 @@
 
 <script setup lang="ts">
 // The gallery's search and filters on a wider screen: the search with how
-// the coins show (grid or list, which side), then the usual filters (face
+// the coins show (grid or list, which side) and, while a filter is on, a
+// button turning every one off; then the usual filters (face
 // value, order, grouping, country) and, a click away, the others (set,
 // period, kind of coin, presentation, rarity), open by themselves while one
 // of them is on.
@@ -78,6 +80,7 @@ import type { CoinDenominationCount } from '@/api/client'
 import DenominationFilter from '@/components/collection/DenominationFilter.vue'
 import ViewToggle from '@/components/collection/ViewToggle.vue'
 import SearchBar from '@/components/SearchBar.vue'
+import ClearFiltersButton from '@/components/ui/ClearFiltersButton.vue'
 import SortSelect from '@/components/SortSelect.vue'
 import { t } from '@/i18n'
 
@@ -92,7 +95,9 @@ const props = withDefaults(defineProps<{
   layout: 'grid' | 'list'
   /** How many of the other filters are on. */
   moreActive?: number
-}>(), { moreActive: 0 })
+  /** How many filters are on, every one: a button turns them off. */
+  activeFilters?: number
+}>(), { moreActive: 0, activeFilters: 0 })
 
 defineEmits<{
   'update:search': [value: string]
@@ -101,6 +106,8 @@ defineEmits<{
   'update:sortKey': [value: string]
   'update:gridSide': [value: ImageType | null]
   'update:layout': [value: 'grid' | 'list']
+  /** Every filter off (the search stays). */
+  clear: []
 }>()
 
 const moreOpen = ref(props.moreActive > 0)

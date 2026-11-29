@@ -114,7 +114,7 @@ export interface CreateCoinSetRequest {
 }
 
 /** The challenges a checklist set can be. */
-export type ChecklistChallenge = 'euro-countries' | 'joint-issue' | 'annual-series' | 'escudo-types' | 'reis-types'
+export type ChecklistChallenge = 'euro-countries' | 'joint-issue' | 'annual-series' | 'escudo-types' | 'reis-types' | 'extinct-countries'
 
 /**
  * What a checklist set lists: a country's coins in the catalogue (all, or
@@ -125,7 +125,7 @@ export interface ChecklistDefinition {
   source: 'catalogue' | 'challenge'
   /** ISO code: the catalogue's country, or the annual series'. */
   country?: string
-  /** "PTE" for Portugal's escudos; the euro otherwise. */
+  /** The coins' currency when not the euro: "PTE" for Portugal's escudos, "GBP" for the United Kingdom's pounds… */
   currency?: string
   faceValue?: number
   challenge?: ChecklistChallenge
@@ -164,7 +164,16 @@ export interface ChecklistSlot {
   /** A slot not filled whose coin is on the wishlist, and that wishlist coin. */
   wishlist?: boolean
   wishlistCoinId?: number
+  /** A slot of the extinct countries' challenge: the country's key (its name is the app's), how a coin of it is written, its group, the ISO codes of today's countries it is part of, and a name its flag is shown by. Year and toYear are the years it existed. */
+  extinct?: string
+  countryName?: string
+  group?: ExtinctGroup
+  today?: string[]
+  flag?: string
 }
+
+/** The groups of the countries that no longer exist. */
+export type ExtinctGroup = 'twentieth' | 'empires' | 'colonies'
 
 export interface ChecklistResponse {
   slots: ChecklistSlot[]

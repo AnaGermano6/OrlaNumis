@@ -5,7 +5,11 @@ import { setLocale } from '@/i18n'
 import type { CoinRelease } from '@/api/client'
 import { releaseAddRoute } from '@/utils/releasePrefill'
 
-const mocks = vi.hoisted(() => ({ getCoinReleases: vi.fn(), saveToWishlist: vi.fn(), removeFromWishlist: vi.fn(), showToast: vi.fn() }))
+const mocks = vi.hoisted(() => ({ getCoinReleases: vi.fn(), saveToWishlist: vi.fn(), removeFromWishlist: vi.fn(), showToast: vi.fn(), mobile: false }))
+vi.mock('@/composables/useLayout', async () => {
+  const { ref } = await import('vue')
+  return { useLayout: () => ({ isMobile: ref(mocks.mobile) }) }
+})
 vi.mock('@/api/client', () => ({ getCoinReleases: mocks.getCoinReleases }))
 vi.mock('@/composables/useReleaseWishlist', () => ({ useReleaseWishlist: () => ({ saveToWishlist: mocks.saveToWishlist, removeFromWishlist: mocks.removeFromWishlist }) }))
 vi.mock('@/composables/useToast', () => ({ useToast: () => ({ showToast: mocks.showToast }) }))
@@ -39,6 +43,7 @@ describe('CoinReleases', () => {
     setLocale('pt-PT')
     mocks.getCoinReleases.mockReset()
     mocks.getCoinReleases.mockResolvedValue({ data: { groups: GROUPS } })
+    mocks.mobile = false
   })
 
   it("shows the ECB's latest list, what is to come and what the collection has", async () => {
@@ -155,18 +160,50 @@ describe('CoinReleases', () => {
     expect(wrapper.find('[data-testid="release-wishlist"]').exists()).toBe(false)
   })
 
+  it('shows the commemoratives of the countries outside the euro in a tab of their own, each in its currency', async () => {
+    mocks.getCoinReleases.mockResolvedValue({ data: { groups: [...GROUPS, { source: 'others', year: 2026, releases: [
+      release({ source: 'numista', country: 'US', title: 'Semiquincentennial', faceValue: 0.25, currency: 'USD', imageUrl: 'https://en.numista.com/catalogue/photos/etats-unis/701-180.jpg', pageUrl: 'https://en.numista.com/catalogue/pieces701.html', from: '2026-01', to: '2026-12' }),
+      release({ source: 'numista', country: 'GB', title: 'Brexit', faceValue: 0.5, currency: 'GBP', imageUrl: 'https://en.numista.com/catalogue/photos/royaume-uni/501-180.jpg', pageUrl: 'https://en.numista.com/catalogue/pieces501.html', from: '2025-01', to: '2025-12', owned: true }),
+    ] }] } })
+    const wrapper = mount(CoinReleases, { global: { stubs: { RouterLink: RouterLinkStub } } })
+    await flushPromises()
+
+    const tab = wrapper.get('[data-testid="releases-tab-others"]')
+    expect(tab.text()).toBe('Fora do euro')
+    await tab.trigger('click')
+    const cards = wrapper.findAll('[data-testid="release"]')
+    expect(cards.map((card) => card.find('.line-clamp-3').text())).toEqual(['Semiquincentennial', 'Brexit'])
+    expect(text(cards[0]!)).toContain('Estados Unidos · 25 cêntimos')
+    expect(text(cards[1]!)).toContain('Reino Unido · 50 pence')
+    expect(cards[1]!.find('[data-testid="release-owned"]').exists()).toBe(true)
+    // Numista's thumbnails; one the browser cannot show leaves the coin's icon.
+    expect(cards[0]!.get('[data-testid="release-image"]').attributes('src')).toBe('https://en.numista.com/catalogue/photos/etats-unis/701-180.jpg')
+    await cards[1]!.get('[data-testid="release-image"]').trigger('error')
+    expect(cards[1]!.find('[data-testid="release-image"]').exists()).toBe(false)
+    expect(cards[1]!.find('[data-testid="release-no-image"]').exists()).toBe(true)
+    expect(cards[0]!.find('[data-testid="release-image"]').exists()).toBe(true)
+    // Where they come from, under the ⓘ; filtered by country as the others.
+    expect(wrapper.get('[data-testid="releases-info"]').attributes('title')).toContain('dos países fora do euro (Reino Unido, Suíça, Estados Unidos, Canadá')
+    expect(wrapper.get('[data-testid="releases-country"]').findAll('option').map((option) => text(option))).toEqual(['Todos os países (2)', '🇺🇸 Estados Unidos (1)', '🇬🇧 Reino Unido (1)'])
+    await wrapper.get('[data-testid="releases-country"]').setValue('GB')
+    expect(wrapper.findAll('[data-testid="release"]').map((card) => card.find('.line-clamp-3').text())).toEqual(['Brexit'])
+  })
+
   it("filters what is to come and what is missing, and shows the mints' list", async () => {
     const wrapper = mount(CoinReleases, { global: { stubs: { RouterLink: RouterLinkStub } } })
     await flushPromises()
 
-    const status = wrapper.get('[data-testid="releases-status"]')
-    expect(status.findAll('option').map((option) => text(option))).toEqual(['Estado: Todas', 'Estado: Em breve', 'Estado: Ainda não tenho'])
-    await status.setValue('upcoming')
+    // The filters in a row of their own under the lists, the status as buttons.
+    expect(wrapper.get('[data-testid="releases-filter-row"] [data-testid="releases-status"]').text()).toBe('Estado:TodasEm breveAinda não tenho')
+    const status = (option: string) => wrapper.get(`[data-testid="releases-status-${option}"]`)
+    expect(status('all').attributes('aria-pressed')).toBe('true')
+    await status('upcoming').trigger('click')
+    expect(status('upcoming').attributes('aria-pressed')).toBe('true')
     expect(wrapper.findAll('[data-testid="release"]').map((card) => card.find('.line-clamp-3').text())).toEqual(['Lithuanian Minor'])
-    await status.setValue('missing')
+    await status('missing').trigger('click')
     expect(wrapper.findAll('[data-testid="release"]')).toHaveLength(2)
 
-    await status.setValue('all')
+    await status('all').trigger('click')
     await wrapper.get('[data-testid="releases-tab-mints"]').trigger('click')
     expect(wrapper.get('[data-testid="releases-tab-mints"]').attributes('aria-selected')).toBe('true')
     expect(wrapper.get('[data-testid="releases-tab-mints"]').text()).toBe('Moedas de coleção')
@@ -231,11 +268,71 @@ describe('CoinReleases', () => {
     // the mint does not say.
     await metal().setValue('gold')
     const editions = wrapper.get('[data-testid="releases-editions"]')
-    expect(editions.findAll('option').map((option) => text(option))).toEqual(['Edições: todas', 'Sem edições especiais'])
+    expect(text(editions)).toBe('Sem edições especiais')
+    expect(editions.attributes('aria-pressed')).toBe('false')
     expect(editions.attributes('title')).toBe('Esconde as moedas de ouro e as de acabamento proof ou FDC.')
-    await editions.setValue('none')
+    await editions.trigger('click')
+    expect(editions.attributes('aria-pressed')).toBe('true')
     expect((metal().element as HTMLSelectElement).value).toBe('')
     expect(titles()).toEqual(['Year of the goat', 'Rotary', 'FIFA World Cup'])
+  })
+
+  it('turns the country, the status, the metal and the editions off at once, offered while one is on', async () => {
+    const wrapper = mount(CoinReleases, { global: { stubs: { RouterLink: RouterLinkStub } } })
+    await flushPromises()
+    await wrapper.get('[data-testid="releases-tab-mints"]').trigger('click')
+    const count = () => wrapper.findAll('[data-testid="release"]').length
+    const all = count()
+    expect(wrapper.find('[data-testid="clear-filters"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="releases-status-missing"]').trigger('click')
+    await wrapper.get('[data-testid="releases-metal"]').setValue('silver')
+    expect(count()).toBeLessThan(all)
+
+    await wrapper.get('[data-testid="clear-filters"]').trigger('click')
+    expect(count()).toBe(all)
+    expect(wrapper.get('[data-testid="releases-status-all"]').attributes('aria-pressed')).toBe('true')
+    expect((wrapper.get('[data-testid="releases-metal"]').element as HTMLSelectElement).value).toBe('')
+    expect(wrapper.find('[data-testid="clear-filters"]').exists()).toBe(false)
+  })
+
+  it('on a phone, keeps the filters behind a floating button, in a sheet, as the coin gallery', async () => {
+    mocks.mobile = true
+    // The sheet (BaseModal) renders in place, where the wrapper finds it.
+    const wrapper = mount(CoinReleases, { global: { stubs: { RouterLink: RouterLinkStub, teleport: true } } })
+    await flushPromises()
+    const titles = () => wrapper.findAll('[data-testid="release"]').map((card) => card.find('.line-clamp-3').text())
+
+    // Only the lists and the ⓘ on top; the floating button opens the filters.
+    expect(wrapper.find('[data-testid="releases-status"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="releases-tab-ecb"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="releases-info"]').exists()).toBe(true)
+    const button = wrapper.get('[data-testid="gallery-fabs"] [data-testid="gallery-filters-button"]')
+    expect(button.attributes('aria-label')).toBe('Filtros')
+
+    await button.trigger('click')
+    const sheet = () => wrapper.get('[data-testid="gallery-filters"]')
+    expect(sheet().get('h2').text()).toBe('Filtros')
+    // Each with its name above it, its choices plain.
+    expect(sheet().findAll('.section-label').map((label) => label.text())).toEqual(['País', 'Estado', 'Metal'])
+    expect(sheet().get('[data-testid="releases-status"]').findAll('option').map((option) => text(option))).toEqual(['Todas', 'Em breve', 'Ainda não tenho'])
+    expect(sheet().get('[data-testid="releases-metal"]').findAll('option').map((option) => text(option))).toEqual(['Todos', 'Metal comum'])
+    expect(sheet().get('[data-testid="gallery-filters-done"]').text()).toBe('Ver 3 moedas')
+
+    await sheet().get('[data-testid="releases-status"]').setValue('missing')
+    expect(titles()).toHaveLength(2)
+    expect(sheet().get('[data-testid="gallery-filters-done"]').text()).toBe('Ver 2 moedas')
+    await sheet().get('[data-testid="gallery-filters-done"]').trigger('click')
+    expect(wrapper.find('[data-testid="gallery-filters"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="gallery-filters-count"]').text()).toBe('1')
+    expect(wrapper.get('[data-testid="gallery-filters-button"]').attributes('aria-label')).toBe('Filtros · 1 filtro ativo')
+
+    // All off from the sheet.
+    await wrapper.get('[data-testid="gallery-filters-button"]').trigger('click')
+    await sheet().get('[data-testid="gallery-filters-clear"]').trigger('click')
+    expect(titles()).toHaveLength(3)
+    expect(wrapper.find('[data-testid="gallery-filters-count"]').exists()).toBe(false)
+    wrapper.unmount()
   })
 
   it('says so when the lists cannot be loaded', async () => {

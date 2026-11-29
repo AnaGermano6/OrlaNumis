@@ -310,18 +310,21 @@ func (h *CoinHandler) listFilters(c *gin.Context) (filters repository.CoinListFi
 			filters.IDs = intersectIDs(filters.IDs, sorted.ClassificationCoins(classification))
 		}
 	}
-	if c.Query("extinct") == "true" {
-		countries, err := h.repo.DistinctCountries(userID)
+	if extinctQuery := c.Query("extinct"); extinctQuery != "" && extinctQuery != "false" {
+		// A colony with today's country's name counts by its coins' years;
+		// "true" keeps every country that no longer exists, a key only it.
+		coins, err := h.repo.CoinCountryYears(userID, "", nil)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch coins"})
 			return repository.CoinListFilters{}, false
 		}
-		filters.Countries = []string{}
-		for _, country := range countries {
-			if services.IsExtinctCountry(country) {
-				filters.Countries = append(filters.Countries, country)
+		extinct := []uint{}
+		for _, coin := range coins {
+			if country, ok := services.ExtinctCountryOf(coin.Country, coin.Year); ok && (extinctQuery == "true" || extinctQuery == country.Key) {
+				extinct = append(extinct, coin.CoinID)
 			}
 		}
+		filters.IDs = intersectIDs(filters.IDs, extinct)
 	}
 	if s := c.Query("set"); s != "" {
 		if setID, err := strconv.ParseUint(s, 10, strconv.IntSize); err == nil {
@@ -358,7 +361,7 @@ func (h *CoinHandler) listFilters(c *gin.Context) (filters repository.CoinListFi
 //	@Param			repeated		query	bool	false	"Only coins held more than once (a quantity above one), the copies there to trade"
 //	@Param			ungraded		query	bool	false	"Only coins without a grade"
 //	@Param			year			query	int		false	"Only coins of one year (negative before Christ)"
-//	@Param			extinct			query	bool	false	"Only coins of countries that no longer exist (USSR, Yugoslavia, Ottoman Empire…)"
+//	@Param			extinct			query	string	false	"Only coins of countries that no longer exist (USSR, Yugoslavia, Ottoman Empire…): true for all of them, or one's key (see /coins/extinct-countries)"
 //	@Param			circulation		query	string	false	"Only collection coins issued for circulation and still legal tender (current), or no longer legal tender (demonetized), as Numista says of their types; collector (non-circulating) coins are not current"	Enums(current, demonetized)
 //	@Param			commemorative	query	bool	false	"Only collection coins of commemorative types (true) or of regular ones (false), as Numista says"
 //	@Param			classification	query	string	false	"Only collection coins of one Numista kind of coin: standard, circulating-commemorative, non-circulating, or another kind's label (see the summary's classifications)"

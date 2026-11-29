@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { setLocale } from '@/i18n'
 import type { CoinRelease } from '@/api/client'
-import { buildReleasePrefill, buildReleaseWishlistCoin, buildTypeWishlistCoin, completeReleasePrefill, releaseAddRoute, releaseDenomination, releaseFromQuery } from '@/utils/releasePrefill'
+import { buildExtinctWishlistCoin, buildReleasePrefill, buildReleaseWishlistCoin, buildTypeWishlistCoin, completeReleasePrefill, releaseAddRoute, releaseDenomination, releaseFromQuery } from '@/utils/releasePrefill'
 import type { CatalogPrefill } from '@/utils/numistaCatalogPrefill'
 
 const OPTIONS = { categories: ['Roman', 'Modern', 'Other'], materials: ['Silver', 'Gold', 'Other'] }
@@ -27,6 +27,35 @@ describe('release prefill', () => {
     expect(releaseDenomination(1000, 'PTE')).toBe('1000 escudos')
     expect(releaseDenomination(1, 'PTE')).toBe('1 escudo')
     expect(releaseDenomination(2.5, 'PTE')).toBe('2½ escudos')
+    // The currencies before the euro and outside it, below one in hundredths.
+    expect(releaseDenomination(5, 'DEM')).toBe('5 marcos')
+    expect(releaseDenomination(0.5, 'GBP')).toBe('50 pence')
+    expect(releaseDenomination(0.01, 'GBP')).toBe('1 penny')
+    expect(releaseDenomination(2, 'GBP')).toBe('2 libras')
+    expect(releaseDenomination(0.25, 'USD')).toBe('25 cêntimos')
+    expect(releaseDenomination(1, 'USD')).toBe('1 dólar')
+    expect(releaseDenomination(1000, 'ITL')).toBe('1000 liras')
+    expect(releaseDenomination(5, 'CHF')).toBe('5 francos suíços')
+    expect(releaseDenomination(10, 'RUB')).toBe('10 rublos')
+    expect(releaseDenomination(0.5, 'RON')).toBe('50 bani')
+    expect(releaseDenomination(500, 'JPY')).toBe('500 ienes')
+    expect(releaseDenomination(2, 'PLN')).toBe('2 złote')
+    expect(releaseDenomination(0.5, 'IMP')).toBe('50 pence')
+    expect(releaseDenomination(0.25, 'CAD')).toBe('25 cêntimos')
+    expect(releaseDenomination(1, 'BRL')).toBe('1 real')
+    expect(releaseDenomination(20, 'DKK')).toBe('20 coroas')
+  })
+
+  it("fills in a commemorative of another currency: no longer legal tender when the euro replaced it", () => {
+    const brexit = buildReleasePrefill(release({ source: 'numista', kind: 'commemorative', country: 'GB', title: 'Brexit', faceValue: 0.5, currency: 'GBP', pageUrl: 'https://en.numista.com/catalogue/pieces7.html', from: '2020-01' }), OPTIONS)
+    expect(brexit.fields).toMatchObject({ name: '50 pence 2020 – Brexit', denomination: '50 pence', country: 'Reino Unido', circulation: 'current_commemorative' })
+    expect(brexit.references).toEqual([{ catalog: 'Numista', number: '7', uri: 'https://en.numista.com/catalogue/pieces7.html' }])
+    const mark = buildReleasePrefill(release({ source: 'numista', kind: 'commemorative', country: 'DE', title: 'Kant', faceValue: 5, currency: 'DEM', from: '1974-01' }), OPTIONS)
+    expect(mark.fields).toMatchObject({ denomination: '5 marcos', country: 'Alemanha', circulation: 'demonetized_commemorative' })
+    // Through the address: its currency kept.
+    const original = release({ source: 'numista', kind: 'commemorative', country: 'GB', faceValue: 0.5, currency: 'GBP' })
+    expect(releaseFromQuery((releaseAddRoute(original) as { query: { release: string } }).query.release)?.currency).toBe('GBP')
+    expect(releaseFromQuery(JSON.stringify({ ...original, currency: 'XYZ' }))?.currency).toBeUndefined()
   })
 
   it("fills in a mint's coin, its metal only when it comes in one", () => {
@@ -151,5 +180,17 @@ describe('release prefill', () => {
     expect(buildTypeWishlistCoin({ key: 'type:9', title: '1000 Réis', country: 'PT', year: 1898, faceValue: 1000, currency: 'PTR', pageUrl: 'https://pt.numista.com/catalogue/pieces9.html', owned: false }, OPTIONS))
       .toEqual(expect.objectContaining({ denomination: '1000 réis', year: 1898, dateRange: undefined }))
     expect(buildTypeWishlistCoin({ key: 'type:7', title: '2½ Escudos', country: 'PT', year: 1932, faceValue: 2.5, currency: 'PTE', owned: false }, OPTIONS).denomination).toBe('2½ escudos')
+  })
+
+  it('saves any coin of a country that no longer exists, written as the server counts it whatever the year', () => {
+    expect(buildExtinctWishlistCoin({ key: 'extinct:portuguese-angola', extinct: 'portuguese-angola', countryName: 'Angola Portuguesa', year: 1575, toYear: 1975, owned: false }, 'Angola (colónia)', OPTIONS)).toEqual({
+      name: 'Qualquer moeda · Angola (colónia)',
+      category: 'Modern',
+      dateRange: '1575–1975',
+      country: 'Angola Portuguesa',
+      circulation: 'demonetized',
+      quantity: 1,
+      isWishlist: true,
+    })
   })
 })

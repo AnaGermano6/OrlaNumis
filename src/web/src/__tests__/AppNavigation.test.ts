@@ -260,7 +260,7 @@ describe('App top bar', () => {
 
     // The statistics' own page comes first in their list.
     await menu.get('li[data-id="stats"] button').trigger('click')
-    expect(menu.findAll('li[data-id="stats"] a').map((link) => link.attributes('href'))).toEqual(['/stats', '/stats/timeline', '/stats/mint-map', '/stats/health'])
+    expect(menu.findAll('li[data-id="stats"] a').map((link) => link.attributes('href'))).toEqual(['/stats', '/stats/timeline', '/stats/mint-map', '/stats/extinct', '/stats/health'])
     await menu.get('li[data-id="stats"] button').trigger('click')
 
     // The page open is under Sets.
@@ -268,8 +268,8 @@ describe('App top bar', () => {
     expect(sets.classes()).toContain('text-gold')
     await sets.trigger('click')
     const links = menu.findAll('li[data-id="sets"] a')
-    expect(links.map((link) => link.text())).toEqual(['My Sets', 'Commemorative catalogue'])
-    expect(links.map((link) => link.attributes('href'))).toEqual(['/sets', '/sets/commemoratives'])
+    expect(links.map((link) => link.text())).toEqual(['My Sets', 'Commemorative catalogue', 'Euro grid'])
+    expect(links.map((link) => link.attributes('href'))).toEqual(['/sets', '/sets/commemoratives', '/sets/euro-grid'])
 
     // The account's menu: settings and signing out.
     await wrapper!.get('[data-testid="account-menu"] button').trigger('click')
@@ -308,8 +308,8 @@ describe('App top bar', () => {
     await sets.trigger('click')
     const panel = menu.get('li[data-id="sets"] [data-sheet]')
     expect(panel.get('p').text()).toBe('Sets')
-    expect(panel.findAll('a').map((link) => link.text())).toEqual(['My Sets', 'Commemorative catalogue'])
-    expect(panel.findAll('a').map((link) => link.attributes('href'))).toEqual(['/sets', '/sets/commemoratives'])
+    expect(panel.findAll('a').map((link) => link.text())).toEqual(['My Sets', 'Commemorative catalogue', 'Euro grid'])
+    expect(panel.findAll('a').map((link) => link.attributes('href'))).toEqual(['/sets', '/sets/commemoratives', '/sets/euro-grid'])
     expect(mockGetSets).not.toHaveBeenCalled()
     // A second tap closes it.
     await sets.trigger('click')

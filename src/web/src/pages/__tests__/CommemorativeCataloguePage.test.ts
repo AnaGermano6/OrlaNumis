@@ -78,6 +78,33 @@ describe('CommemorativeCataloguePage', () => {
     } }))
   })
 
+  it('names the coins before the euro and outside it "Other coins", each country by its currency', async () => {
+    mocks.getCoinCatalogueCountries.mockResolvedValue({ data: { countries: [
+      country('PT', 3, 2, 2, 1), country('PT', 40, 1, 6, 0, 'PTE'), country('GB', 12, 2, 0, 0, 'GBP'), country('DE', 20, 0, 0, 0, 'DEM'),
+    ] } })
+    mocks.getCoinCatalogue.mockImplementation(async (code: string, currency?: string) => ({ data: {
+      country: code,
+      coins: currency === 'GBP' ? [coin({ source: 'numista', country: 'GB', title: 'Brexit', faceValue: 0.5, currency: 'GBP', imageUrl: '', from: '2020-01', to: '2020-12' })] : PORTUGAL,
+      complete: true,
+    } }))
+    const wrapper = mount(CommemorativeCataloguePage)
+    await flushPromises()
+
+    const list = wrapper.get('[data-testid="catalogue-countries"]')
+    const other = list.get('[data-testid="catalogue-group-other"]')
+    expect(other.text()).toBe('Outras moedas')
+    expect(other.attributes('title')).toBe('Moedas de antes do euro, e de países fora do euro')
+    await other.trigger('click')
+    expect(list.findAll('[data-testid^="catalogue-country-"]').map((button) => button.attributes('data-testid'))).toEqual([
+      'catalogue-country-DE-DEM', 'catalogue-country-PT-PTE', 'catalogue-country-GB-GBP',
+    ])
+    await list.get('[data-testid="catalogue-country-GB-GBP"]').trigger('click')
+    await flushPromises()
+    expect(mocks.getCoinCatalogue).toHaveBeenLastCalledWith('GB', 'GBP')
+    expect(wrapper.get('#catalogue-country-title').text()).toBe('🇬🇧Reino Unido · Libras')
+    expect(text(wrapper.get('[data-testid="catalogue-country"]'))).toContain('50 pence')
+  })
+
   it('lists the euro countries beside, the escudos apart, and opens the country the collection has most of', async () => {
     const wrapper = mount(CommemorativeCataloguePage)
     await flushPromises()
@@ -140,6 +167,25 @@ describe('CommemorativeCataloguePage', () => {
     expect(cards(wrapper)).toEqual(['Sustainable development'])
     await value.setValue('')
     expect(cards(wrapper)).toEqual(['Sustainable development', 'Faróis', 'Mosteiro dos Jerónimos'])
+  })
+
+  it('turns the year, the face value and the state off at once, offered while one is on', async () => {
+    const wrapper = mount(CommemorativeCataloguePage)
+    await flushPromises()
+    const all = cards(wrapper)
+    expect(wrapper.find('[data-testid="clear-filters"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="catalogue-year-filter"]').setValue('2025')
+    await wrapper.get('[data-testid="catalogue-value-filter"]').setValue('2')
+    await wrapper.get('[data-testid="catalogue-owned-missing"]').trigger('click')
+    expect(cards(wrapper)).not.toEqual(all)
+
+    await wrapper.get('[data-testid="clear-filters"]').trigger('click')
+    expect(cards(wrapper)).toEqual(all)
+    expect((wrapper.get('[data-testid="catalogue-year-filter"]').element as HTMLSelectElement).value).toBe('')
+    expect((wrapper.get('[data-testid="catalogue-value-filter"]').element as HTMLSelectElement).value).toBe('')
+    expect(wrapper.get('[data-testid="catalogue-owned-all"]').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.find('[data-testid="clear-filters"]').exists()).toBe(false)
   })
 
   it('leaves out the special editions: gold coins, and those in proof or FDC only', async () => {

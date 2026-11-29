@@ -18,8 +18,10 @@ import (
 // lists, and how many of each the user has.
 type CatalogueCountry struct {
 	Country string `json:"country" example:"PT"`
-	// Currency is "PTE" for Portugal's coins in escudos; empty for the euro.
-	Currency            string `json:"currency,omitempty" enums:",PTE"`
+	// Currency is the coins' currency when not the euro: "PTE" for
+	// Portugal's escudos, "DEM", "FRF", "ESP", "ITL" for the currencies the
+	// euro replaced, the currency of a country outside it ("GBP", "USD"…).
+	Currency            string `json:"currency,omitempty" enums:",PTE,DEM,FRF,ESP,ITL,GBP,CHF,USD,CAD,AUD,NZD,PLN,HUF,RON,RUB,BRL,MXN,ARS,JPY,DKK,NOK,GIP,IMP,JEP,GGP"`
 	Commemoratives      int    `json:"commemoratives"`
 	Collector           int    `json:"collector"`
 	OwnedCommemoratives int    `json:"ownedCommemoratives"`
@@ -132,6 +134,7 @@ type CoinCatalogueHandler struct {
 	coins     *repository.CoinRepository
 	photos    *services.CoinPhotoSearchService
 	overrides *repository.CatalogueOverrideRepository
+	numista   *services.NumistaCatalogService
 }
 
 // NewCoinCatalogueHandler creates the handler; photos finds which coins of
@@ -144,6 +147,12 @@ func NewCoinCatalogueHandler(releases *services.CoinReleasesService, coins *repo
 // another.
 func (h *CoinCatalogueHandler) WithOverrides(overrides *repository.CatalogueOverrideRepository) *CoinCatalogueHandler {
 	h.overrides = overrides
+	return h
+}
+
+// WithNumista finds how many of each euro circulation coin were struck.
+func (h *CoinCatalogueHandler) WithNumista(numista *services.NumistaCatalogService) *CoinCatalogueHandler {
+	h.numista = numista
 	return h
 }
 
@@ -192,7 +201,7 @@ func (h *CoinCatalogueHandler) ownedKeysOf(c *gin.Context, coins []models.Coin, 
 // Countries godoc
 //
 //	@Summary		Countries of the coin catalogue
-//	@Description	The countries of the catalogue, each in its currency: the euro (every €2 commemorative the ECB has published since 2004, the €5, €10 and €20 coins, and the collector coins the mints of Portugal, France and Austria sell) and Portugal's escudo (its commemorative and collector coins, 1911–2001). Each says how many commemorative and collector coins it lists, and how many of them the user has; a euro country, its €2 commemoratives year by year too. Then, year by year, the euro area's €2 commemoratives, with how many of each year the collection has; and each euro country's circulation coins, the eight of each year since its first euro coins, with how many of them the collection has.
+//	@Description	The countries of the catalogue, each in its currency: the euro (every €2 commemorative the ECB has published since 2004, the €5, €10 and €20 coins, and the collector coins the mints of Portugal, France and Austria sell) Portugal's escudo (its commemorative and collector coins, 1911–2001), and the commemoratives struck for circulation, from Numista, of the currencies the euro replaced (Germany's mark, France's franc, Spain's peseta, Italy's lira) and of countries outside it (the United Kingdom, Switzerland, the United States, Canada, Australia, New Zealand, Poland, Hungary, Romania, Russia, Brazil, Mexico, Argentina, Japan, Denmark, Norway, Gibraltar, the Isle of Man, Jersey, Guernsey), read in the background (a share of requests a day) and listed as Numista answers. Each says how many commemorative and collector coins it lists, and how many of them the user has; a euro country, its €2 commemoratives year by year too. Then, year by year, the euro area's €2 commemoratives, with how many of each year the collection has; and each euro country's circulation coins, the eight of each year since its first euro coins, with how many of them the collection has.
 //	@Tags			Coins
 //	@Produce		json
 //	@Success		200	{object}	CoinCatalogueCountriesResponse
@@ -263,11 +272,11 @@ func (h *CoinCatalogueHandler) Countries(c *gin.Context) {
 // Country godoc
 //
 //	@Summary		A country's coin catalogue
-//	@Description	A country's coins in one currency, newest first: in euros, its €2 commemoratives (every one the ECB has published since 2004), its €5, €10 and €20 coins and the collector coins its mint sells (Portugal, France, Austria); in escudos (currency PTE), Portugal's commemorative and collector coins of 1911–2001. Each says whether a coin of the collection is it. The coins the user hid, or joined to another, are listed apart.
+//	@Description	A country's coins in one currency, newest first: in euros, its €2 commemoratives (every one the ECB has published since 2004), its €5, €10 and €20 coins and the collector coins its mint sells (Portugal, France, Austria); in escudos (currency PTE), Portugal's commemorative and collector coins of 1911–2001; in another currency (DEM, FRF, ESP, ITL for the currencies the euro replaced; GBP, CHF, USD, CAD, AUD and the others of countries outside it), the country's commemoratives struck for circulation, from Numista. Each says whether a coin of the collection is it. The coins the user hid, or joined to another, are listed apart.
 //	@Tags			Coins
 //	@Produce		json
 //	@Param			country		query		string	true	"The country's ISO code, e.g. PT"
-//	@Param			currency	query		string	false	"PTE for Portugal's coins in escudos; the euro coins when omitted"	Enums(PTE)
+//	@Param			currency	query		string	false	"The coins' currency (PTE for Portugal's escudos, DEM, FRF, ESP, ITL, or a country's outside the euro: GBP, USD…); the euro coins when omitted"	Enums(PTE, DEM, FRF, ESP, ITL, GBP, CHF, USD, CAD, AUD, NZD, PLN, HUF, RON, RUB, BRL, MXN, ARS, JPY, DKK, NOK, GIP, IMP, JEP, GGP)
 //	@Success		200		{object}	CoinCatalogueResponse
 //	@Failure		400		{object}	ErrorResponse
 //	@Failure		401		{object}	ErrorResponse
@@ -276,13 +285,13 @@ func (h *CoinCatalogueHandler) Countries(c *gin.Context) {
 //	@Router			/coin-catalogue [get]
 func (h *CoinCatalogueHandler) Country(c *gin.Context) {
 	country := strings.ToUpper(strings.TrimSpace(c.Query("country")))
-	if services.CatalogueCountryName(country) == "" {
+	currency := strings.ToUpper(strings.TrimSpace(c.Query("currency")))
+	if currency == "" && services.CatalogueCountryName(country) == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "country must be the ISO code of a country of the catalogue"})
 		return
 	}
-	currency := strings.ToUpper(strings.TrimSpace(c.Query("currency")))
-	if currency != "" && currency != "PTE" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "currency must be PTE, or omitted for the euro"})
+	if currency != "" && !services.CatalogueCurrency(country, currency) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "currency must be one the catalogue has the country's coins in, or omitted for the euro"})
 		return
 	}
 	coins := []services.CoinRelease{}
@@ -390,4 +399,112 @@ func (h *CoinCatalogueHandler) DeleteOverride(c *gin.Context) {
 		return
 	}
 	c.Status(http.StatusNoContent)
+}
+
+// EuroGridResponse is every euro country's coins, to show in a grid: the
+// eight face values (from 2 euro), the common side's two series, and each
+// country's circulation coins series by series and €2 commemoratives, with
+// those the collection has.
+type EuroGridResponse struct {
+	Values      []string                  `json:"values" example:"2euro,1euro,50cent,20cent,10cent,5cent,2cent,1cent"`
+	CommonSides []services.EuroGridSeries `json:"commonSides"`
+	Countries   []EuroGridCountry         `json:"countries"`
+}
+
+// EuroGridCountry is a euro country's circulation coins, series by series
+// (oldest first), and its €2 commemoratives (oldest first), each saying
+// whether the collection has it.
+type EuroGridCountry struct {
+	Country        string                    `json:"country" example:"BE"`
+	Series         []services.EuroGridSeries `json:"series"`
+	Commemoratives []services.CoinRelease    `json:"commemoratives"`
+}
+
+// EuroGrid godoc
+//
+//	@Summary		Every euro coin, by country
+//	@Description	Each euro country's coins, for a grid: its circulation coins series by series (a new monarch, pope or design; the ECB's image of each of the eight coins, and the years of the series the collection has it of), and its €2 commemoratives (every one the ECB has published since 2004, the joint issues included, oldest first, marked when the collection has it, and when the wishlist has it with that wishlist coin). With the eight face values and the common side's two series (the first map of Europe, and the new one from 2007). The coins the user hid from the catalogue are left out.
+//	@Tags			Coins
+//	@Produce		json
+//	@Success		200	{object}	EuroGridResponse
+//	@Failure		401	{object}	ErrorResponse
+//	@Failure		500	{object}	ErrorResponse
+//	@Security		BearerAuth
+//	@Router			/coin-catalogue/euro-grid [get]
+func (h *CoinCatalogueHandler) EuroGrid(c *gin.Context) {
+	commemoratives := []services.CoinRelease{}
+	for _, coin := range h.releases.Catalogue(c.Request.Context()) {
+		if coin.Kind == services.CoinReleaseKindCommemorative && coin.Currency == "" && coin.Country != "" && coin.FaceValue == 2 {
+			commemoratives = append(commemoratives, coin)
+		}
+	}
+	commemoratives, _, ok := h.userCatalogue(c, commemoratives)
+	if !ok {
+		return
+	}
+	coins, err := h.coins.CollectionCoinsWithReferences(c.GetUint("userId"), models.CoinKindCoin)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to read the catalogue"})
+		return
+	}
+	services.MarkOwnedReleases(commemoratives, h.ownedKeysOf(c, coins, ""))
+	wishlist, err := h.coins.WishlistCoinsWithReferences(c.GetUint("userId"), models.CoinKindCoin)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to read the catalogue"})
+		return
+	}
+	services.MarkWishlistReleases(commemoratives, h.releases.OwnedKeys(c.Request.Context(), wishlistQueries(wishlist, nil), h.photos))
+	sort.SliceStable(commemoratives, func(i, j int) bool { return commemoratives[i].From < commemoratives[j].From })
+	byCountry := map[string][]services.CoinRelease{}
+	for _, coin := range commemoratives {
+		byCountry[coin.Country] = append(byCountry[coin.Country], coin)
+	}
+	response := EuroGridResponse{Values: services.EuroGridValues, CommonSides: services.EuroCommonSides(), Countries: []EuroGridCountry{}}
+	for _, country := range services.EuroCirculationGrid(coins, time.Now().Year()) {
+		ofCountry := byCountry[country.Country]
+		if ofCountry == nil {
+			ofCountry = []services.CoinRelease{}
+		}
+		response.Countries = append(response.Countries, EuroGridCountry{Country: country.Country, Series: country.Series, Commemoratives: ofCountry})
+	}
+	c.JSON(http.StatusOK, response)
+}
+
+// EuroGridMintages godoc
+//
+//	@Summary		How many of a euro circulation coin were struck
+//	@Description	A euro country's circulation coin of a face value, struck from one year to another (a series of the grid): its Numista types of those years, each with its issues of those years (the year, the mint mark, how many were struck, Numista's comment). Numista's answers are kept: its search of a country and value for three months, a type's issues as the shared cache keeps them.
+//	@Tags			Coins
+//	@Produce		json
+//	@Param			country	query		string	true	"The country's ISO code, e.g. BE"
+//	@Param			value	query		string	true	"The face value"	Enums(2euro, 1euro, 50cent, 20cent, 10cent, 5cent, 2cent, 1cent)
+//	@Param			from	query		int		true	"The series' first year"
+//	@Param			to		query		int		false	"The series' last year; still struck when omitted"
+//	@Success		200		{object}	services.EuroGridMintages
+//	@Failure		400		{object}	ErrorResponse
+//	@Failure		401		{object}	ErrorResponse
+//	@Security		BearerAuth
+//	@Router			/coin-catalogue/euro-grid/mintages [get]
+func (h *CoinCatalogueHandler) EuroGridMintages(c *gin.Context) {
+	country := strings.ToUpper(strings.TrimSpace(c.Query("country")))
+	value := strings.TrimSpace(c.Query("value"))
+	from, fromErr := strconv.Atoi(c.Query("from"))
+	to := 0
+	if raw := strings.TrimSpace(c.Query("to")); raw != "" {
+		parsed, err := strconv.Atoi(raw)
+		if err != nil || parsed < from {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "to must be a year from the series' first"})
+			return
+		}
+		to = parsed
+	}
+	if services.CatalogueCountryName(country) == "" || !services.EuroGridValue(value) || fromErr != nil || from < 1999 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "country must be a euro country's ISO code, value one of the eight face values, and from a year since 1999"})
+		return
+	}
+	if h.numista == nil {
+		c.JSON(http.StatusOK, services.EuroGridMintages{Status: models.NumistaDataStatusUnconfigured, Types: []services.EuroGridMintageType{}})
+		return
+	}
+	c.JSON(http.StatusOK, h.numista.EuroCirculationMintages(c.Request.Context(), country, value, from, to, time.Now().Year()))
 }

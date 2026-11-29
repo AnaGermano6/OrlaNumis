@@ -18,6 +18,15 @@
           <option value="world">{{ t('map.controls.targetWorld') }}</option>
         </select>
       </label>
+      <!-- A phone has the continents here, in place of their totals under the
+           map: one alone still zooms the map to it. -->
+      <label v-if="continents?.length" class="flex min-w-0 flex-col gap-1">
+        <span class="section-label mb-0">{{ t('map.controls.continent') }}</span>
+        <select v-model="continent" class="form-select h-[38px] bg-card text-body" data-testid="map-continent">
+          <option value="">{{ t('map.continents.all') }}</option>
+          <option v-for="row in continents" :key="row.continent" :value="row.continent">{{ t(CONTINENT_LABEL_KEYS[row.continent]) }} · {{ t('map.country.coins', { count: row.coins }) }}</option>
+        </select>
+      </label>
       <label class="flex min-w-0 flex-col gap-1">
         <span class="section-label mb-0">{{ t('map.controls.circulation') }}</span>
         <select :value="filters.circulation" class="form-select h-[38px] bg-card text-body" data-testid="map-circulation" @change="setFilter('circulation', ($event.target as HTMLSelectElement).value)">
@@ -62,20 +71,25 @@
         </label>
       </fieldset>
     </div>
-    <div v-if="hasMapFilters(filters)" class="mt-3 flex flex-wrap items-center gap-3 text-chip text-text-secondary" role="status">
-      <span>{{ t('map.controls.filtered', { shown: shownCount, total: totalCount }) }}</span>
-      <button type="button" class="btn btn-secondary btn-sm" @click="filters = { ...EMPTY_MAP_FILTERS }">{{ t('map.controls.clearFilters') }}</button>
+    <!-- How many coins the filters keep; and, beside, every filter and the
+         target off at once (in a phone's sheet, its own button does it). -->
+    <div v-if="hasMapFilters(filters) || (target && !bare)" class="mt-3 flex flex-wrap items-center gap-3 text-chip text-text-secondary">
+      <span v-if="hasMapFilters(filters)" role="status">{{ t('map.controls.filtered', { shown: shownCount, total: totalCount }) }}</span>
+      <ClearFiltersButton v-if="!bare" @clear="clearFilters" />
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
 // The map's options: what the colours measure, which countries a target
-// still misses, which coins count (legal tender, commemorative, period,
-// years) and the extra layers (mints, extinct countries).
+// still misses, on a phone the continent, which coins count (legal tender,
+// commemorative, period, years) and the extra layers (mints, extinct
+// countries).
+import ClearFiltersButton from '@/components/ui/ClearFiltersButton.vue'
 import { t } from '@/i18n'
 import { eraLabel } from '@/i18n/coinVocabulary'
-import { EMPTY_MAP_FILTERS, hasMapFilters, type MapFilters, type MapMetric, type MapTarget } from '@/utils/collectionMap'
+import { CONTINENT_LABEL_KEYS, EMPTY_MAP_FILTERS, hasMapFilters, type ContinentTotals, type MapFilters, type MapMetric, type MapTarget } from '@/utils/collectionMap'
+import type { Continent } from '@/utils/mapGeography'
 
 withDefaults(defineProps<{
   /** The periods of the collection's coins. */
@@ -84,16 +98,25 @@ withDefaults(defineProps<{
   totalCount: number
   /** Without a card of its own: in a phone's sheet. */
   bare?: boolean
-}>(), { bare: false })
+  /** The coins by continent, to choose one (a phone's sheet); none otherwise. */
+  continents?: ContinentTotals[]
+}>(), { bare: false, continents: undefined })
 
 const metric = defineModel<MapMetric>('metric', { required: true })
 const target = defineModel<MapTarget>('target', { required: true })
 const filters = defineModel<MapFilters>('filters', { required: true })
 const showMints = defineModel<boolean>('showMints', { required: true })
 const showExtinct = defineModel<boolean>('showExtinct', { required: true })
+/** The continent the list narrows to and the map zooms to, or ''. */
+const continent = defineModel<Continent | 'other' | ''>('continent', { default: '' })
 
 function setFilter<K extends 'era' | 'circulation' | 'commemorative'>(key: K, value: string) {
   filters.value = { ...filters.value, [key]: value }
+}
+
+function clearFilters() {
+  filters.value = { ...EMPTY_MAP_FILTERS }
+  target.value = ''
 }
 
 function setYear(key: 'yearFrom' | 'yearTo', value: string) {

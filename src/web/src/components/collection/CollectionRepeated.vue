@@ -37,6 +37,7 @@
           <option value="">{{ t('wishlist.filters.allCountries') }}</option>
           <option v-for="option in countries" :key="option" :value="option">{{ withCountryFlag(option) }}</option>
         </select>
+        <ClearFiltersButton v-if="country" @clear="country = ''" />
       </div>
     </div>
 
@@ -110,6 +111,7 @@ import { getCoins, updateCoinQuantity } from '@/api/client'
 import AuthenticatedImage from '@/components/AuthenticatedImage.vue'
 import CountryFlag from '@/components/CountryFlag.vue'
 import SearchBar from '@/components/SearchBar.vue'
+import ClearFiltersButton from '@/components/ui/ClearFiltersButton.vue'
 import { useToast } from '@/composables/useToast'
 import { intlLocale, t } from '@/i18n'
 import type { Coin } from '@/types'

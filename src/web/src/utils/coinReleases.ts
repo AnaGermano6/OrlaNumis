@@ -1,7 +1,7 @@
 // Labels of the coins the ECB lists and the mints sell (new releases and the
 // catalogue of commemorative and collector coins).
 import type { CoinRelease } from '@/api/client'
-import { intlLocale, t } from '@/i18n'
+import { intlLocale, t, type MessageKey } from '@/i18n'
 import { numberFormat } from '@/utils/numberFormat'
 
 /** The country key of the euro area's joint issues. */
@@ -17,9 +17,44 @@ export function releaseCountryName(code: string): string {
   }
 }
 
-/** A face value in euros (whatever the collection currency), or in escudos ("PTE"). */
+/** The currencies the catalogue has coins in besides the euro: Portugal's escudo, those the euro replaced, and those of countries outside it. */
+export const CATALOGUE_CURRENCIES = [
+  'PTE', 'DEM', 'FRF', 'ESP', 'ITL', 'GBP', 'CHF', 'USD', 'CAD', 'AUD', 'NZD', 'PLN', 'HUF', 'RON', 'RUB',
+  'BRL', 'MXN', 'ARS', 'JPY', 'DKK', 'NOK', 'GIP', 'IMP', 'JEP', 'GGP',
+] as const
+export type CatalogueCurrency = (typeof CATALOGUE_CURRENCIES)[number]
+
+export function isCatalogueCurrency(value: unknown): value is CatalogueCurrency {
+  return CATALOGUE_CURRENCIES.includes(value as CatalogueCurrency)
+}
+
+/** A currency's name: "Escudos", "Libras"; the code for one the catalogue does not have. */
+export function catalogueCurrencyName(currency: string): string {
+  return isCatalogueCurrency(currency) ? t(`sets.catalogue.currencies.${currency}`) : currency
+}
+
+// The currencies whose face values below one are said in hundredths ("50 pence").
+const SMALL_UNITS = new Set(['DEM', 'FRF', 'ESP', 'GBP', 'CHF', 'USD', 'CAD', 'AUD', 'NZD', 'PLN', 'RON', 'RUB', 'BRL', 'MXN', 'ARS', 'DKK', 'NOK', 'GIP', 'IMP', 'JEP', 'GGP'])
+
+/**
+ * A face value in a currency of the catalogue other than the euro and the
+ * escudo, in its words: "5 marcos", "2 libras", "50 pence", "25 cêntimos";
+ * '' for another currency. Grouped as a number reads ("1 000 liras") unless
+ * grouping is false.
+ */
+export function currencyFaceValue(value: number, currency: string, grouping = true): string {
+  if (!isCatalogueCurrency(currency) || currency === 'PTE') return ''
+  const small = value < 1 && SMALL_UNITS.has(currency)
+  const amount = small ? Math.round(value * 100) : value
+  const key = (small ? `sets.catalogue.units.${currency}small` : `sets.catalogue.units.${currency}`) as MessageKey
+  return t(key, { count: amount, value: numberFormat({ maximumFractionDigits: 2, useGrouping: grouping }).format(amount) })
+}
+
+/** A face value in euros (whatever the collection currency), in escudos ("PTE"), or in another currency of the catalogue ("50 pence"). */
 export function formatFaceValue(value: number, currency = 'EUR'): string {
   if (currency === 'PTE') return t('sets.catalogue.escudos', { value: numberFormat().format(value) })
+  const other = currencyFaceValue(value, currency)
+  if (other) return other
   return numberFormat({ style: 'currency', currency, minimumFractionDigits: Number.isInteger(value) ? 0 : 2 }).format(value)
 }
 

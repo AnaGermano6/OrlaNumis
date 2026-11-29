@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"net/http"
-	"strings"
 
 	"github.com/briandenicola/ancient-coins-api/models"
 	"github.com/briandenicola/ancient-coins-api/services"
@@ -44,7 +43,7 @@ func (h *AdminNumistaHandler) Health(c *gin.Context) {
 	configured := false
 	configurationValid := false
 	if h.settings != nil {
-		configured = strings.TrimSpace(h.settings.GetSetting(services.SettingNumistaAPIKey)) != ""
+		configured = services.NumistaKeySet(h.settings)
 		configurationValid = h.settings.GetNumistaSettings().Valid
 	}
 

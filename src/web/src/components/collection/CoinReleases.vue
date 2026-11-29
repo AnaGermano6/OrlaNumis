@@ -4,72 +4,61 @@
     <p v-if="failed" class="m-0 text-body text-text-secondary" role="alert">{{ t('collectionOverview.releases.failed') }}</p>
     <p v-else-if="!groups.length" class="m-0 text-body text-text-muted">{{ t('common.loading') }}</p>
     <template v-else>
-      <!-- The lists as tabs, their filters beside them, and a rule under both. -->
-      <div class="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b border-border-subtle pb-3">
+      <!-- The lists as tabs, and where each comes from on demand; a rule under them. -->
+      <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b border-border-subtle pb-3" :class="isMobile ? 'mb-4' : ''">
         <AppTabs :model-value="source" :tabs="tabItems" id-prefix="releases" :label="t('collectionOverview.releases.sources')" @update:model-value="choose" />
-        <div class="flex flex-wrap items-center gap-2">
-          <select
-            v-model="country"
-            class="form-select !w-auto"
-            :aria-label="t('collectionOverview.releases.country')"
-            data-testid="releases-country"
-            @change="limit = PAGE"
-          >
-            <option value="">{{ t('collectionOverview.releases.allCountries', { count: current?.releases.length ?? 0 }) }}</option>
-            <option v-for="option in countries" :key="option.key" :value="option.key">{{ withFlagOfCode(option.key, option.name) }} ({{ option.count }})</option>
-          </select>
-          <select
-            v-model="filter"
-            class="form-select !w-auto"
-            :aria-label="t('collectionOverview.releases.status')"
-            data-testid="releases-status"
-            @change="limit = PAGE"
-          >
-            <option v-for="option in FILTERS" :key="option" :value="option">
-              {{ t('collectionOverview.releases.statusOption', { status: t(`collectionOverview.releases.filters.${option}`) }) }}
-            </option>
-          </select>
-          <!-- By metal, on both lists alike; and without the special editions. -->
-          <select
-            v-if="metals.length"
-            :value="metal"
-            class="form-select !w-auto"
-            :aria-label="t('collectionOverview.releases.metal')"
-            data-testid="releases-metal"
-            @change="chooseMetal(($event.target as HTMLSelectElement).value as CoinReleaseMetal | '')"
-          >
-            <option value="">{{ metalLabel('') }}</option>
-            <option v-for="option in metals" :key="option" :value="option">{{ metalLabel(option) }}</option>
-          </select>
-          <select
-            v-if="hasSpecialEditions"
-            :value="noSpecialEditions ? 'none' : ''"
-            class="form-select !w-auto"
-            :aria-label="t('collectionOverview.releases.editions')"
-            :title="t('collectionOverview.releases.noSpecialEditionsHint')"
-            data-testid="releases-editions"
-            @change="setNoSpecialEditions(($event.target as HTMLSelectElement).value === 'none')"
-          >
-            <option value="">{{ t('collectionOverview.releases.allEditions') }}</option>
-            <option value="none">{{ t('collectionOverview.releases.noSpecialEditions') }}</option>
-          </select>
-          <!-- Where the list comes from, on demand. -->
-          <button
-            v-if="note"
-            type="button"
-            class="inline-flex h-9 w-9 items-center justify-center rounded-full text-text-muted transition-colors hover:text-gold focus-visible:outline-2 focus-visible:outline-gold focus-visible:outline-offset-2"
-            :class="showNote ? 'text-gold' : ''"
-            :aria-label="t('collectionOverview.releases.about')"
-            :title="note"
-            :aria-expanded="showNote"
-            aria-controls="releases-note"
-            data-testid="releases-info"
-            @click="showNote = !showNote"
-          >
-            <Info :size="20" aria-hidden="true" />
-          </button>
-        </div>
+        <button
+          v-if="note"
+          type="button"
+          class="inline-flex h-9 w-9 items-center justify-center rounded-full text-text-muted transition-colors hover:text-gold focus-visible:outline-2 focus-visible:outline-gold focus-visible:outline-offset-2"
+          :class="showNote ? 'text-gold' : ''"
+          :aria-label="t('collectionOverview.releases.about')"
+          :title="note"
+          :aria-expanded="showNote"
+          aria-controls="releases-note"
+          data-testid="releases-info"
+          @click="showNote = !showNote"
+        >
+          <Info :size="20" aria-hidden="true" />
+        </button>
       </div>
+
+      <!-- Their filters in a row of their own under them, as the commemorative
+           catalogue's (a phone's behind a floating button, as the coin gallery's). -->
+      <div v-if="!isMobile" class="mb-5 flex flex-wrap items-center gap-3 border-b border-border-subtle py-4" data-testid="releases-filter-row">
+        <CoinReleaseFilters
+          v-model:country="country"
+          v-model:status="filter"
+          v-model:metal="metal"
+          v-model:no-special-editions="noSpecialEditions"
+          :countries="countries"
+          :metals="metals"
+          :has-special-editions="hasSpecialEditions"
+          :total="current?.releases.length ?? 0"
+        />
+        <ClearFiltersButton v-if="activeFilters" class="sm:ml-auto" @clear="clearFilters" />
+      </div>
+
+      <MobileFilterBar
+        v-if="isMobile"
+        v-model:menu-open="filtersOpen"
+        :title="t('collectionOverview.releases.filtersTitle')"
+        :active-filters="activeFilters"
+        :done-label="t('collection.menu.showResults', { count: filtered.length })"
+        @clear="clearFilters"
+      >
+        <CoinReleaseFilters
+          v-model:country="country"
+          v-model:status="filter"
+          v-model:metal="metal"
+          v-model:no-special-editions="noSpecialEditions"
+          :countries="countries"
+          :metals="metals"
+          :has-special-editions="hasSpecialEditions"
+          :total="current?.releases.length ?? 0"
+          stacked
+        />
+      </MobileFilterBar>
 
       <div :id="`releases-panel-${source}`" role="tabpanel" :aria-labelledby="`releases-tab-${source}`">
         <p v-if="note && showNote" id="releases-note" class="mb-3 mt-0 text-chip text-text-muted" data-testid="releases-note">{{ note }}</p>
@@ -94,21 +83,23 @@
 
 <script setup lang="ts">
 // New and upcoming coins: the €2 coins (the ECB's commemoratives of this year
-// and the last, and the mints' €2 coins it does not list yet) and the
-// collector coins of the mints of Portugal, France and Austria, by country
-// and metal, marked when the collection has them. Upcoming first, then the
-// newest.
-import { computed, onMounted, ref } from 'vue'
+// and the last, and the mints' €2 coins it does not list yet), the collector
+// coins of the mints of Portugal, France and Austria, and the commemoratives
+// of the countries outside the euro (the United Kingdom, Switzerland, the
+// United States), by country and metal, marked when the collection has
+// them. Upcoming first, then the newest.
+import { computed, onMounted, ref, watch } from 'vue'
 import { Info } from 'lucide-vue-next'
 import { getCoinReleases, type CoinReleaseGroup, type CoinReleaseMetal } from '@/api/client'
 import AppTabs from '@/components/AppTabs.vue'
+import ClearFiltersButton from '@/components/ui/ClearFiltersButton.vue'
 import CoinReleaseCard from '@/components/collection/CoinReleaseCard.vue'
+import CoinReleaseFilters, { type ReleaseStatus } from '@/components/collection/CoinReleaseFilters.vue'
+import MobileFilterBar from '@/components/collection/MobileFilterBar.vue'
+import { useLayout } from '@/composables/useLayout'
 import { intlLocale, t } from '@/i18n'
 import { isSpecialEdition, JOINT_ISSUE, releaseCountryName } from '@/utils/coinReleases'
-import { withFlagOfCode } from '@/utils/countryFlags'
 
-const FILTERS = ['all', 'upcoming', 'missing'] as const
-type Filter = (typeof FILTERS)[number]
 const METALS: CoinReleaseMetal[] = ['gold', 'silver', 'base']
 /** Cards shown at first, and added by "Show more". */
 const PAGE = 8
@@ -116,7 +107,7 @@ const PAGE = 8
 const groups = ref<CoinReleaseGroup[]>([])
 const failed = ref(false)
 const source = ref<CoinReleaseGroup['source']>('ecb')
-const filter = ref<Filter>('all')
+const filter = ref<ReleaseStatus>('all')
 /** An ISO code, JOINT_ISSUE, or '' for every country. */
 const country = ref('')
 /** One metal, or '' for every one. */
@@ -139,22 +130,22 @@ const metals = computed(() => METALS.filter((option) => (current.value?.releases
 
 const hasSpecialEditions = computed(() => (current.value?.releases ?? []).some(isSpecialEdition))
 
-function metalLabel(option: CoinReleaseMetal | ''): string {
-  return t('collectionOverview.releases.metalOption', { metal: t(`collectionOverview.releases.metals.${option || 'all'}`) })
+// The filters beside the lists, or on a phone in the sheet of a floating
+// button, as the coin gallery's: how many are on, and all off at once.
+const { isMobile } = useLayout()
+const filtersOpen = ref(false)
+const activeFilters = computed(() => [country.value, filter.value !== 'all', metal.value, noSpecialEditions.value].filter(Boolean).length)
+function clearFilters() {
+  country.value = ''
+  filter.value = 'all'
+  metal.value = ''
+  noSpecialEditions.value = false
 }
 
-// Gold and "without special editions" exclude each other.
-function chooseMetal(option: CoinReleaseMetal | '') {
-  metal.value = option
-  if (option === 'gold') noSpecialEditions.value = false
+// Another filter shows its coins from the first.
+watch([country, filter, metal, noSpecialEditions], () => {
   limit.value = PAGE
-}
-
-function setNoSpecialEditions(value: boolean) {
-  noSpecialEditions.value = value
-  if (value && metal.value === 'gold') metal.value = ''
-  limit.value = PAGE
-}
+})
 
 // The countries of the list shown, by name, with their flags and how many coins each has.
 const countries = computed(() => {
@@ -172,6 +163,7 @@ const countries = computed(() => {
 const note = computed(() => {
   const group = current.value
   if (group?.source === 'mints') return group.releases.length ? t('collectionOverview.releases.mintsNote') : ''
+  if (group?.source === 'others') return t('collectionOverview.releases.othersNote')
   if (group?.source !== 'ecb' || !group.year) return ''
   const thisYear = new Date().getFullYear()
   return group.year < thisYear
@@ -189,6 +181,7 @@ function choose(next: CoinReleaseGroup['source']) {
 const tabItems = computed(() => groups.value.map((group) => ({ id: group.source, label: groupLabel(group) })))
 
 function groupLabel(group: CoinReleaseGroup): string {
+  if (group.source === 'others') return t('collectionOverview.releases.others')
   return group.source === 'ecb' ? t('collectionOverview.releases.ecb') : t('collectionOverview.releases.mints')
 }
 

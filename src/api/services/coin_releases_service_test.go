@@ -380,8 +380,12 @@ func TestCatalogueCountryNames(t *testing.T) {
 	if CatalogueCountryName("pt") != "Portugal" || CatalogueCountryName("VA") != "Vatican City" || CatalogueCountryName("GB") != "" {
 		t.Fatal("CatalogueCountryName")
 	}
-	if CatalogueCountryCode("Alemanha") != "DE" || CatalogueCountryCode("Cidade do Vaticano") != "VA" || CatalogueCountryCode("Reino Unido") != "" {
+	if CatalogueCountryCode("Alemanha") != "DE" || CatalogueCountryCode("Cidade do Vaticano") != "VA" || CatalogueCountryCode("China") != "" {
 		t.Fatal("CatalogueCountryCode")
+	}
+	// The countries outside the euro the catalogue has coins of: no euro country's name.
+	if CatalogueCountryCode("Reino Unido") != "GB" || CatalogueCountryCode("United States") != "US" || CatalogueCountryCode("Suíça") != "CH" {
+		t.Fatal("CatalogueCountryCode outside the euro")
 	}
 }
 

@@ -8,7 +8,7 @@ import type { CatalogPrefill } from '@/utils/numistaCatalogPrefill'
 import type { ChecklistSlot, Coin, CoinMutationPayload, CoinReferenceInput } from '@/types'
 import { t } from '@/i18n'
 import { rarityFromMintage } from '@/utils/coinAttributes'
-import { JOINT_ISSUE, releaseCountryName } from '@/utils/coinReleases'
+import { currencyFaceValue, isCatalogueCurrency, JOINT_ISSUE, releaseCountryName } from '@/utils/coinReleases'
 import { materialFromComposition } from '@/utils/numistaCatalogPrefill'
 import { numberFormat } from '@/utils/numberFormat'
 
@@ -44,14 +44,21 @@ export function releaseDenomination(value: number, currency?: string): string {
     ? `${whole || ''}½`
     : numberFormat({ maximumFractionDigits: 2, useGrouping: false }).format(value)
   if (currency === 'PTE') return `${number} ${value === 1 ? 'escudo' : 'escudos'}`
+  // "5 marcos", "50 pence", "25 cêntimos".
+  const other = currency ? currencyFaceValue(value, currency, false) : ''
+  if (other) return other
   return `${number} euro`
 }
 
-// Whether the coin circulated: a €2 commemorative is current, an escudo
-// commemorative demonetized; a collector coin never circulated.
+// The currencies the euro replaced: their coins are no longer legal tender.
+const REPLACED_BY_THE_EURO = new Set(['PTE', 'DEM', 'FRF', 'ESP', 'ITL'])
+
+// Whether the coin circulated: a €2 commemorative is current (a pound's, a
+// Swiss franc's, a dollar's too), one of a currency the euro replaced
+// demonetized; a collector coin never circulated.
 function circulation(release: CoinRelease): string {
   if (release.kind === 'collector') return 'non_circulating'
-  return release.currency === 'PTE' ? 'demonetized_commemorative' : 'current_commemorative'
+  return release.currency && REPLACED_BY_THE_EURO.has(release.currency) ? 'demonetized_commemorative' : 'current_commemorative'
 }
 
 function pick(options: string[], wanted: string): string {
@@ -150,6 +157,23 @@ export function buildTypeWishlistCoin(slot: ChecklistSlot, options: ReleasePrefi
   }
 }
 
+/**
+ * A coin of a country that no longer exists, any: "Uma moeda de União
+ * Soviética", of the country as the server counts it whatever the year, over
+ * the years it existed. Not legal tender.
+ */
+export function buildExtinctWishlistCoin(slot: ChecklistSlot, name: string, options: ReleasePrefillOptions): CoinMutationPayload {
+  return {
+    name: clip(t('sets.challenges.extinctCountries.wishName', { country: name }), 200),
+    category: pick(options.categories, 'Modern') as Coin['category'],
+    dateRange: slot.year && slot.toYear ? `${slot.year}–${slot.toYear}` : undefined,
+    country: slot.countryName,
+    circulation: 'demonetized',
+    quantity: 1,
+    isWishlist: true,
+  }
+}
+
 // A type's face value: "1000 réis", "50 centavos", "2½ escudos"; '' when not known.
 function typeDenomination(slot: ChecklistSlot): string {
   const value = slot.faceValue ?? 0
@@ -235,7 +259,7 @@ export function releaseFromQuery(value: unknown): CoinRelease | null {
     title: title.trim(),
     variants: Array.isArray(variants) ? variants.filter((variant): variant is string => typeof variant === 'string') : undefined,
     faceValue,
-    currency: currency === 'PTE' ? 'PTE' : undefined,
+    currency: isCatalogueCurrency(currency) ? currency : undefined,
     imageUrl: typeof imageUrl === 'string' && /^https:\/\//.test(imageUrl) ? imageUrl : '',
     pageUrl: typeof pageUrl === 'string' && /^https:\/\//.test(pageUrl) ? pageUrl : '',
     from,

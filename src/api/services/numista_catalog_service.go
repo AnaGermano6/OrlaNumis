@@ -352,38 +352,50 @@ func (s *NumistaCatalogService) searchEveryPage(ctx context.Context, key string,
 		if err != nil {
 			return nil, err
 		}
-		var response struct {
-			Count int `json:"count"`
-			Types []struct {
-				ID     int    `json:"id"`
-				Title  string `json:"title"`
-				Issuer struct {
-					Code string `json:"code"`
-					Name string `json:"name"`
-				} `json:"issuer"`
-				MinYear          *int   `json:"min_year"`
-				MaxYear          *int   `json:"max_year"`
-				ObverseThumbnail string `json:"obverse_thumbnail"`
-				ReverseThumbnail string `json:"reverse_thumbnail"`
-			} `json:"types"`
-		}
-		if err := json.Unmarshal(body, &response); err != nil {
+		found, count, err := parseNumistaSearchPage(body)
+		if err != nil {
 			return nil, err
 		}
-		for _, item := range response.Types {
-			if item.ID > 0 && strings.TrimSpace(item.Title) != "" {
-				items = append(items, models.NumistaCatalogSearchItem{
-					ID: item.ID, Title: strings.TrimSpace(item.Title),
-					Issuer:  models.NumistaCatalogIssuer{Code: item.Issuer.Code, Name: item.Issuer.Name},
-					MinYear: item.MinYear, MaxYear: item.MaxYear,
-					ObverseThumbnail: httpsOnly(item.ObverseThumbnail), ReverseThumbnail: httpsOnly(item.ReverseThumbnail),
-				})
-			}
-		}
-		if len(response.Types) < NumistaCatalogMaxPageSize || page*NumistaCatalogMaxPageSize >= response.Count {
+		items = append(items, found...)
+		if len(found) < NumistaCatalogMaxPageSize || page*NumistaCatalogMaxPageSize >= count {
 			return items, nil
 		}
 	}
+}
+
+// parseNumistaSearchPage reads a page of a catalogue search: its types, and
+// how many the whole search finds.
+func parseNumistaSearchPage(body []byte) ([]models.NumistaCatalogSearchItem, int, error) {
+	var response struct {
+		Count int `json:"count"`
+		Types []struct {
+			ID     int    `json:"id"`
+			Title  string `json:"title"`
+			Issuer struct {
+				Code string `json:"code"`
+				Name string `json:"name"`
+			} `json:"issuer"`
+			MinYear          *int   `json:"min_year"`
+			MaxYear          *int   `json:"max_year"`
+			ObverseThumbnail string `json:"obverse_thumbnail"`
+			ReverseThumbnail string `json:"reverse_thumbnail"`
+		} `json:"types"`
+	}
+	if err := json.Unmarshal(body, &response); err != nil {
+		return nil, 0, err
+	}
+	items := []models.NumistaCatalogSearchItem{}
+	for _, item := range response.Types {
+		if item.ID > 0 && strings.TrimSpace(item.Title) != "" {
+			items = append(items, models.NumistaCatalogSearchItem{
+				ID: item.ID, Title: strings.TrimSpace(item.Title),
+				Issuer:  models.NumistaCatalogIssuer{Code: item.Issuer.Code, Name: item.Issuer.Name},
+				MinYear: item.MinYear, MaxYear: item.MaxYear,
+				ObverseThumbnail: httpsOnly(item.ObverseThumbnail), ReverseThumbnail: httpsOnly(item.ReverseThumbnail),
+			})
+		}
+	}
+	return items, response.Count, nil
 }
 
 // CachedIssuerTypes lists the types of an issuer whose details the app has

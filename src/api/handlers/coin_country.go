@@ -51,6 +51,39 @@ func (h *CoinCountryHandler) Countries(c *gin.Context) {
 	c.JSON(http.StatusOK, counts)
 }
 
+// ExtinctCountries lists the countries that no longer exist, with the
+// collection's coins of each.
+//
+//	@Summary		List the countries that no longer exist
+//	@Description	Returns every country that no longer exists the app knows (the 20th century's, the empires and older states, the colonies), by group, each with the years it existed, the ISO codes of the countries it is part of today, how many of the user's collection items are of it and how many of the wishlist's; how many of them the collection has, in all and in each group. A colony with today's country's name (Angola, Macau) counts by its coins' years.
+//	@Tags			Coins
+//	@Produce		json
+//	@Param			kind	query		string	false	"Only coins or only banknotes (every item when omitted)"	Enums(coin, banknote)
+//	@Success		200		{object}	services.ExtinctCountriesReport
+//	@Failure		400		{object}	ErrorResponse
+//	@Failure		500		{object}	ErrorResponse
+//	@Security		BearerAuth
+//	@Router			/coins/extinct-countries [get]
+func (h *CoinCountryHandler) ExtinctCountries(c *gin.Context) {
+	kind, ok := coinKindQuery(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "kind must be 'coin' or 'banknote'"})
+		return
+	}
+	collection, wishlist := false, true
+	held, err := h.coins.CoinCountryYears(c.GetUint("userId"), kind, &collection)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to list countries"})
+		return
+	}
+	wanted, err := h.coins.CoinCountryYears(c.GetUint("userId"), kind, &wishlist)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to list countries"})
+		return
+	}
+	c.JSON(http.StatusOK, services.ReportExtinctCountries(held, wanted))
+}
+
 // WishlistFilters lists what the wishlist can be filtered by.
 //
 //	@Summary		List the wishlist's countries and years

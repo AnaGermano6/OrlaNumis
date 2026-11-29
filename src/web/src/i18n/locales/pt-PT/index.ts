@@ -23,6 +23,7 @@ import deepAnalysis from './deepAnalysis'
 import editCoin from './editCoin'
 import errors from './errors'
 import estimate from './estimate'
+import extinct from './extinct'
 import health from './health'
 import imageErrors from './imageErrors'
 import imageTools from './imageTools'
@@ -82,6 +83,7 @@ const messages: Messages = {
   editCoin,
   errors,
   estimate,
+  extinct,
   health,
   imageErrors,
   imageTools,

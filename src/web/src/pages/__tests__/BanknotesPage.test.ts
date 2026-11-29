@@ -188,6 +188,23 @@ describe('BanknotesPage', () => {
     expect(wrapper.find('[data-testid="banknotes-filter-circulation"]').exists()).toBe(false)
   })
 
+  it('turns every filter off at once, those the address brought too, keeping the search', async () => {
+    mocks.route.query = { repeated: 'true', ungraded: 'true', from: 'overview' }
+    const wrapper = mountPage()
+    await flushPromises()
+    expect(mocks.getCoins).toHaveBeenLastCalledWith(expect.objectContaining({ repeated: 'true', ungraded: 'true' }))
+
+    await wrapper.get('[data-testid="banknotes-search-card"] input').setValue('escudos')
+    const clear = wrapper.get('[data-testid="banknotes-search-card"] [data-testid="clear-filters"]')
+    expect(clear.text()).toBe('Limpar filtros')
+    await clear.trigger('click')
+    await flushPromises()
+    await vi.waitFor(() => expect(mocks.getCoins).toHaveBeenLastCalledWith(expect.objectContaining({ repeated: undefined, ungraded: undefined, search: 'escudos' })))
+    expect(mocks.replace).toHaveBeenLastCalledWith({ query: { from: 'overview' } })
+    expect(wrapper.find('[data-testid="banknotes-filter-repeated"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="clear-filters"]').exists()).toBe(false)
+  })
+
   it('shows the banknotes country by country, every page of them, and the list without presentation', async () => {
     const first = Array.from({ length: 100 }, (_, index) => banknote(index + 1, `Nota ${index + 1}`, index % 2 ? 'Angola' : 'Portugal'))
     mocks.getCoins
@@ -328,6 +345,13 @@ describe('BanknotesPage', () => {
     expect(sheet().get('input[type="text"]').attributes('placeholder')).toBe('Pesquisar notas por nome, país, inscrição…')
     expect(sheet().find('[data-testid="banknotes-filters"]').exists()).toBe(true)
     expect(sheet().get('[data-testid="gallery-filters-done"]').text()).toBe('Ver 2 notas')
+
+    // Every filter off from the sheet, the one the address brought too.
+    await sheet().get('[data-testid="gallery-filters-clear"]').trigger('click')
+    await flushPromises()
+    expect(mocks.replace).toHaveBeenLastCalledWith({ query: {} })
+    expect(wrapper.find('[data-testid="gallery-filters-count"]').exists()).toBe(false)
+    expect(sheet().get('[data-testid="gallery-filters-clear"]').attributes('disabled')).toBeDefined()
 
     await sheet().get('[data-testid="banknotes-select"]').trigger('click')
     expect(wrapper.findAll('[data-testid="card"]').map((card) => card.attributes('data-selectable'))).toEqual(['true', 'true'])

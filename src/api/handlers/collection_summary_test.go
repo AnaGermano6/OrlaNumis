@@ -115,6 +115,9 @@ func TestCollectionSummaryHandler_CountsExtinctCountries(t *testing.T) {
 		{Name: "Dinar 2", Country: "Jugoslávia, República Federal Socialista da", UserID: 1},
 		{Name: "Koruna", Country: "Checoslováquia", UserID: 1},
 		{Name: "Escudo", Country: "Portugal", UserID: 1},
+		// Portuguese Angola by its year; Angola of today is not extinct.
+		{Name: "Escudo angolano", Country: "Angola", Year: summaryYear(1972), UserID: 1},
+		{Name: "Kwanza", Country: "Angola", Year: summaryYear(2012), UserID: 1},
 		// Not in the collection: on the wishlist.
 		{Name: "Kurush", Country: "Império Otomano", UserID: 1, IsWishlist: true},
 	} {
@@ -132,15 +135,19 @@ func TestCollectionSummaryHandler_CountsExtinctCountries(t *testing.T) {
 	var got struct {
 		Countries        int64 `json:"countries"`
 		ExtinctCountries int64 `json:"extinctCountries"`
+		ExtinctTotal     int64 `json:"extinctTotal"`
 	}
 	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || w.Code != http.StatusOK {
 		t.Fatalf("summary: %d %s", w.Code, w.Body.String())
 	}
-	// Numista's two names for Yugoslavia are two countries, both extinct.
-	if got.Countries != 4 || got.ExtinctCountries != 3 {
+	// Numista's two names for Yugoslavia are two countries, one extinct
+	// country; Angola is one country, and Portuguese Angola an extinct one.
+	if got.Countries != 5 || got.ExtinctCountries != 3 || got.ExtinctTotal != int64(len(services.ExtinctCountries)) {
 		t.Fatalf("summary = %+v", got)
 	}
 }
+
+func summaryYear(year int) *int { return &year }
 
 func TestCoinHandler_ListsCoinsOfExtinctCountries(t *testing.T) {
 	gin.SetMode(gin.TestMode)
@@ -151,6 +158,8 @@ func TestCoinHandler_ListsCoinsOfExtinctCountries(t *testing.T) {
 		{Name: "Dinar", Country: "Jugoslávia", UserID: 1},
 		{Name: "Kurush", Country: "Império Otomano ", UserID: 1},
 		{Name: "Escudo", Country: "Portugal", UserID: 1},
+		{Name: "Escudo angolano", Country: "Angola", Year: summaryYear(1972), UserID: 1},
+		{Name: "Kwanza", Country: "Angola", Year: summaryYear(2012), UserID: 1},
 		{Name: "Rublo", Country: "União Soviética", UserID: 2},
 	} {
 		coin.Category, coin.Material = models.CategoryModern, models.MaterialSilver
@@ -173,13 +182,17 @@ func TestCoinHandler_ListsCoinsOfExtinctCountries(t *testing.T) {
 		}
 		return names
 	}
-	if names := list("/api/coins?extinct=true&sort=name&order=asc"); len(names) != 2 || names[0] != "Dinar" || names[1] != "Kurush" {
+	if names := list("/api/coins?extinct=true&sort=name&order=asc"); strings.Join(names, ", ") != "Dinar, Escudo angolano, Kurush" {
 		t.Fatalf("extinct = %v", names)
 	}
-	if names := list("/api/coins?extinct=true&search=Escudo"); len(names) != 0 {
+	// One country that no longer exists, by its key.
+	if names := list("/api/coins?extinct=portuguese-angola"); strings.Join(names, ", ") != "Escudo angolano" {
+		t.Fatalf("portuguese angola = %v", names)
+	}
+	if names := list("/api/coins?extinct=true&search=Kwanza"); len(names) != 0 {
 		t.Fatalf("filters combine: %v", names)
 	}
-	db.Where("country <> ?", "Portugal").Delete(&models.Coin{})
+	db.Where("country NOT IN ?", []string{"Portugal", "Angola"}).Or("year < ?", 1976).Delete(&models.Coin{})
 	if names := list("/api/coins?extinct=true"); len(names) != 0 {
 		t.Fatalf("no extinct country left: %v", names)
 	}

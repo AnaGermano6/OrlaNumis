@@ -41,7 +41,6 @@ const messages: Messages['wishlist'] = {
     allCountries: 'Todos os países',
     year: 'Ano',
     allYears: 'Todos os anos',
-    clear: 'Limpar filtros',
     noMatch: 'Nenhuma moeda da lista de desejos corresponde a estes filtros',
   },
   card: {

@@ -13,7 +13,7 @@
       class="flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-full bg-input max-sm:h-20 max-sm:w-20"
       :title="t('collectionOverview.releases.open')"
     >
-      <img v-if="release.imageUrl" :src="release.imageUrl" :alt="release.title" loading="lazy" class="h-full w-full object-cover" />
+      <img v-if="image" :src="image" :alt="release.title" loading="lazy" class="h-full w-full object-cover" data-testid="release-image" @error="imageFailed = true" />
       <span v-else class="flex h-full w-full items-center justify-center text-text-primary/30" data-testid="release-no-image">
         <Coins :size="36" :stroke-width="1" />
       </span>
@@ -79,10 +79,10 @@
         target="_blank"
         rel="noopener noreferrer"
         class="relative block bg-input"
-        :class="release.imageUrl ? 'aspect-square' : 'aspect-[2/1]'"
+        :class="image ? 'aspect-square' : 'aspect-[2/1]'"
         :title="t('collectionOverview.releases.open')"
       >
-        <img v-if="release.imageUrl" :src="release.imageUrl" :alt="release.title" loading="lazy" class="h-full w-full object-contain p-2" />
+        <img v-if="image" :src="image" :alt="release.title" loading="lazy" class="h-full w-full object-contain p-2" data-testid="release-image" @error="imageFailed = true" />
         <span v-else class="flex h-full w-full items-center justify-center text-text-primary/30" data-testid="release-no-image">
           <Coins :size="40" :stroke-width="1" />
         </span>
@@ -184,6 +184,12 @@ const props = withDefaults(defineProps<{
 }>(), { showCountry: true, addable: false, wishlistable: false, manageable: false, layout: 'tile' })
 
 const emit = defineEmits<{ manage: [] }>()
+
+// Its picture; one the browser cannot show (Numista's, where Numista's check
+// stops the browser) leaves the coin's icon instead.
+const imageFailed = ref(false)
+watch(() => props.release.imageUrl, () => { imageFailed.value = false })
+const image = computed(() => (imageFailed.value ? '' : props.release.imageUrl))
 
 const { saveToWishlist, removeFromWishlist } = useReleaseWishlist()
 const { showToast } = useToast()

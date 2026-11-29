@@ -78,9 +78,11 @@
         <AdminSystemSection
           v-if="activeTab === 'system'"
           :numista-api-key="settings.NumistaAPIKey ?? ''"
+          :numista-reserve-api-key="settings.NumistaReserveAPIKey ?? ''"
           :numista-search-t-t-l-hours="settings.NumistaSearchTTLHours ?? '24'"
           :numista-detail-t-t-l-hours="settings.NumistaDetailTTLHours ?? '168'"
           :numista-enrichment-limit="settings.NumistaEnrichmentLimit ?? '5'"
+          :numista-catalogue-daily-requests="settings.NumistaCatalogueDailyRequests ?? '50'"
           :numista-search-result-limit="settings.NumistaSearchResultLimit ?? '20'"
           :numista-search-timeout-seconds="settings.NumistaSearchTimeoutSeconds ?? '4'"
           :numista-detail-timeout-seconds="settings.NumistaDetailTimeoutSeconds ?? '3'"
@@ -401,9 +403,11 @@ function exportLogs() {
 
 function onSystemSave(payload: {
   numistaApiKey: string
+  numistaReserveApiKey: string
   numistaSearchTTLHours: string
   numistaDetailTTLHours: string
   numistaEnrichmentLimit: string
+  numistaCatalogueDailyRequests: string
   numistaSearchResultLimit: string
   numistaSearchTimeoutSeconds: string
   numistaDetailTimeoutSeconds: string
@@ -434,9 +438,11 @@ function onSystemSave(payload: {
   auctionSearchSources: string
 }) {
   settings.value.NumistaAPIKey = payload.numistaApiKey
+  settings.value.NumistaReserveAPIKey = payload.numistaReserveApiKey
   settings.value.NumistaSearchTTLHours = payload.numistaSearchTTLHours
   settings.value.NumistaDetailTTLHours = payload.numistaDetailTTLHours
   settings.value.NumistaEnrichmentLimit = payload.numistaEnrichmentLimit
+  settings.value.NumistaCatalogueDailyRequests = payload.numistaCatalogueDailyRequests
   settings.value.NumistaSearchResultLimit = payload.numistaSearchResultLimit
   settings.value.NumistaSearchTimeoutSeconds = payload.numistaSearchTimeoutSeconds
   settings.value.NumistaDetailTimeoutSeconds = payload.numistaDetailTimeoutSeconds

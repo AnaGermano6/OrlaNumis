@@ -7,6 +7,7 @@ import type { AlbumSlot } from '@/utils/setAlbum'
 const wishlist = vi.hoisted(() => ({
   saveToWishlist: vi.fn(),
   saveTypeToWishlist: vi.fn(),
+  saveExtinctToWishlist: vi.fn(),
   removeFromWishlist: vi.fn(),
   showToast: vi.fn(),
 }))
@@ -139,6 +140,43 @@ describe('SetAlbum', () => {
     await places[3]!.get('[data-testid="album-wish"]').trigger('click')
     await flushPromises()
     expect(wishlist.removeFromWishlist).toHaveBeenLastCalledWith(12)
+  })
+
+  it('groups the countries that no longer exist by their groups, in order, with their flags, and wishes for a coin of one', async () => {
+    vi.clearAllMocks()
+    const ussr = { key: 'extinct:ussr', extinct: 'ussr', countryName: 'União Soviética', year: 1922, toYear: 1991, owned: false }
+    const slots: AlbumSlot[] = [
+      { key: 'extinct:ussr', title: 'União Soviética', detail: '1922–1991', section: 'Século XX', flagCountry: 'União Soviética', owned: false, wish: { extinct: ussr } },
+      { key: 'extinct:czechoslovakia', title: 'Checoslováquia', section: 'Século XX', flagCountry: 'Checoslováquia', owned: true, coinId: 4 },
+      { key: 'extinct:baden', title: 'Baden', section: 'Impérios e estados antigos', owned: false },
+      { key: 'extinct:portuguese-angola', title: 'Angola (colónia)', section: 'Colónias', flagCountry: 'Portugal', owned: false },
+    ]
+    wishlist.saveExtinctToWishlist.mockResolvedValue({ result: 'saved', coinId: 40 })
+    const wrapper = mount(SetAlbum, { props: { slots, defaultGroup: 'section' }, global: { stubs } })
+
+    expect(wrapper.get('[data-testid="album-group-section"]').attributes('aria-pressed')).toBe('true')
+    // The groups as they come, not by name.
+    expect(wrapper.findAll('[data-testid="album-section"]').map((node) => node.text().split(' ·')[0])).toEqual(['Século XX', 'Impérios e estados antigos', 'Colónias'])
+    const places = wrapper.findAll('[data-testid="album-slot"]')
+    // A drawing for the USSR, the emojis of the flags flown, none for Baden.
+    expect(places[0]!.find('[data-testid="album-flag"] [data-testid="country-flag-image"]').exists()).toBe(true)
+    expect(places[1]!.get('[data-testid="album-flag"]').text()).toBe('🇨🇿')
+    expect(places[2]!.find('[data-testid="album-flag"]').exists()).toBe(false)
+    expect(places[3]!.get('[data-testid="album-flag"]').text()).toBe('🇵🇹')
+
+    await places[0]!.get('[data-testid="album-wish"]').trigger('click')
+    await flushPromises()
+    expect(wishlist.saveExtinctToWishlist).toHaveBeenCalledWith(ussr, 'União Soviética')
+    expect(wishlist.showToast).toHaveBeenLastCalledWith('Guardada na lista de desejos: União Soviética', 'success')
+  })
+
+  it("shows the coin's icon where a picture cannot be shown", async () => {
+    const wrapper = mount(SetAlbum, { props: { slots: [SLOTS[0]!, { ...SLOTS[3]!, imageUrl: 'https://en.numista.com/catalogue/photos/portugal/1-180.jpg' }] }, global: { stubs } })
+    const places = wrapper.findAll('[data-testid="album-slot"]')
+    await places[1]!.get('img').trigger('error')
+    expect(places[1]!.find('img').exists()).toBe(false)
+    expect(places[1]!.find('[data-testid="album-no-image"]').exists()).toBe(true)
+    expect(places[0]!.find('img').exists()).toBe(true)
   })
 
   it('offers no heart on the places of a set the page acts on', () => {

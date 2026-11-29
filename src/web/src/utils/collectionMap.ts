@@ -5,6 +5,7 @@
 // target (the euro, Europe, the world), totals by continent, the territory of
 // extinct countries and the coins of each mint.
 import type { Coin } from '@/types'
+import type { MessageKey } from '@/i18n'
 import {
   CONTINENTS,
   EURO_ISSUERS,
@@ -248,6 +249,18 @@ export function targetProgress(target: MapTarget, places: MapPlaces, byKey: Map<
 }
 
 // ---- Continents ------------------------------------------------------------
+
+/** Each continent's name, as the totals by continent and a phone's map options show it. */
+export const CONTINENT_LABEL_KEYS: Record<Continent | 'other', MessageKey> = {
+  europe: 'map.continents.europe',
+  asia: 'map.continents.asia',
+  africa: 'map.continents.africa',
+  northAmerica: 'map.continents.northAmerica',
+  southAmerica: 'map.continents.southAmerica',
+  oceania: 'map.continents.oceania',
+  antarctica: 'map.continents.antarctica',
+  other: 'map.continents.other',
+}
 
 export interface ContinentTotals {
   continent: Continent | 'other'

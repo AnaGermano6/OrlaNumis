@@ -82,10 +82,14 @@
         </button>
       </div>
     </div>
-    <p class="m-0 rounded-sm border border-border-subtle bg-card px-3 py-2 text-body text-text-secondary" aria-live="polite" data-testid="filter-preview">
-      <template v-if="preview === null">{{ t('sets.filters.counting') }}</template>
-      <template v-else>{{ t('sets.filters.preview', { count: preview.coinCount }) }}<template v-if="preview.coinCount"> · {{ formatCurrency(preview.totalValue) }}</template></template>
-    </p>
+    <!-- How many coins they keep; and, while one is on, every one off at once. -->
+    <div class="flex flex-wrap items-center gap-3">
+      <p class="m-0 min-w-0 flex-1 rounded-sm border border-border-subtle bg-card px-3 py-2 text-body text-text-secondary" aria-live="polite" data-testid="filter-preview">
+        <template v-if="preview === null">{{ t('sets.filters.counting') }}</template>
+        <template v-else>{{ t('sets.filters.preview', { count: preview.coinCount }) }}<template v-if="preview.coinCount"> · {{ formatCurrency(preview.totalValue) }}</template></template>
+      </p>
+      <ClearFiltersButton v-if="filtersOn" @clear="clearFilters" />
+    </div>
   </fieldset>
 </template>
 
@@ -96,11 +100,12 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { getCoinCountries, getSuggestions, previewSmartSet } from '@/api/client'
 import CountrySelect, { type CountrySelectOption } from '@/components/CountrySelect.vue'
+import ClearFiltersButton from '@/components/ui/ClearFiltersButton.vue'
 import type { SmartSetPreview } from '@/types'
 import { intlLocale, t } from '@/i18n'
 import { COIN_PRESENTATIONS, presentationLabel } from '@/utils/coinAttributes'
 import { formatCurrency } from '@/utils/format'
-import { COIN_CLASSIFICATIONS, classificationLabel, filtersToCriteria, type CoinClassification, type SimpleSetFilters } from '@/utils/setFilters'
+import { COIN_CLASSIFICATIONS, classificationLabel, emptyFilters, filtersToCriteria, type CoinClassification, type SimpleSetFilters } from '@/utils/setFilters'
 
 const CLASSIFICATIONS: Array<CoinClassification | ''> = ['', ...COIN_CLASSIFICATIONS]
 /** Wait this long after a change before counting or suggesting. */
@@ -126,6 +131,17 @@ const countryChoices = computed((): CountrySelectOption[] => {
     ...names.map((name) => ({ value: name, label: name, country: name })),
   ]
 })
+
+const filtersOn = computed(() => {
+  const { country, denomination, yearFrom, yearTo, classification, presentation } = props.modelValue
+  return Boolean(country || denomination || yearFrom || yearTo || classification || presentation)
+})
+
+// Coins or banknotes stay: the set is of one or the other.
+function clearFilters() {
+  const { kind } = props.modelValue
+  emit('update:modelValue', kind ? { ...emptyFilters(), kind } : emptyFilters())
+}
 
 function update(change: Partial<SimpleSetFilters>) {
   emit('update:modelValue', { ...props.modelValue, ...change })

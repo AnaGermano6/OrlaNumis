@@ -115,7 +115,7 @@ func Connect(dbPath string) {
 		log.Fatalf("Failed to migrate Numista cache: %v", err)
 	}
 	// Numista requests by month: a new standalone table.
-	if err := DB.AutoMigrate(&models.NumistaUsage{}); err != nil {
+	if err := DB.AutoMigrate(&models.NumistaUsage{}, &models.NumistaKeyUsage{}); err != nil {
 		log.Fatalf("Failed to migrate Numista usage: %v", err)
 	}
 	// The daily batches of coin values from Numista's prices: new standalone tables.

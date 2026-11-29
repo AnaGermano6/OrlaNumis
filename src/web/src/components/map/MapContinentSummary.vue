@@ -13,7 +13,7 @@
           :aria-pressed="row.continent === selected"
           @click="emit('select', row.continent === selected ? '' : row.continent)"
         >
-          <span class="font-medium text-text-primary">{{ t(CONTINENT_KEYS[row.continent]) }}</span>
+          <span class="font-medium text-text-primary">{{ t(CONTINENT_LABEL_KEYS[row.continent]) }}</span>
           <span class="text-chip text-text-secondary">
             {{ t('map.country.countries', { count: row.places }) }} · {{ t('map.country.coins', { count: row.coins }) }}<template v-if="row.value > 0"> · {{ formatCurrency(row.value) }}</template>
           </span>
@@ -26,8 +26,8 @@
 <script setup lang="ts">
 // Places, coins and value by continent; choosing a continent narrows the
 // list of countries to it and zooms the map there.
-import { t, type MessageKey } from '@/i18n'
-import type { ContinentTotals } from '@/utils/collectionMap'
+import { t } from '@/i18n'
+import { CONTINENT_LABEL_KEYS, type ContinentTotals } from '@/utils/collectionMap'
 import type { Continent } from '@/utils/mapGeography'
 import { formatCurrency } from '@/utils/format'
 
@@ -38,15 +38,4 @@ defineProps<{
 }>()
 
 const emit = defineEmits<{ select: [continent: Continent | 'other' | ''] }>()
-
-const CONTINENT_KEYS: Record<Continent | 'other', MessageKey> = {
-  europe: 'map.continents.europe',
-  asia: 'map.continents.asia',
-  africa: 'map.continents.africa',
-  northAmerica: 'map.continents.northAmerica',
-  southAmerica: 'map.continents.southAmerica',
-  oceania: 'map.continents.oceania',
-  antarctica: 'map.continents.antarctica',
-  other: 'map.continents.other',
-}
 </script>

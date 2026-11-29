@@ -74,12 +74,13 @@
                 <template #fallback><span class="flex h-full w-full items-center justify-center text-text-primary/30"><Coins :size="40" :stroke-width="1" /></span></template>
               </AuthenticatedImage>
               <img
-                v-else-if="slot.imageUrl"
+                v-else-if="slot.imageUrl && !failedImages.has(slot.imageUrl)"
                 :src="slot.imageUrl"
                 :alt="slot.title"
                 loading="lazy"
                 class="h-full w-full object-contain p-2"
                 :class="slot.owned ? '' : 'opacity-40 grayscale'"
+                @error="failedImages.add(slot.imageUrl ?? '')"
               />
               <span v-else class="flex h-full w-full items-center justify-center text-text-primary/30" data-testid="album-no-image">
                 <Coins :size="40" :stroke-width="1" />
@@ -94,7 +95,7 @@
             </span>
             <span class="flex min-w-0 flex-1 flex-col gap-1 p-3">
               <span v-if="slot.detail" class="truncate text-label font-semibold uppercase tracking-[0.08em] text-text-muted" :title="slot.detail">{{ slot.detail }}</span>
-              <span class="line-clamp-2 text-body font-medium leading-snug" :class="slot.owned ? 'text-text-primary' : 'text-text-secondary'" :title="slot.title" data-testid="album-title"><span v-if="slot.flag" class="mr-1" aria-hidden="true" data-testid="album-flag">{{ slot.flag }}</span>{{ slot.title }}</span>
+              <span class="line-clamp-2 text-body font-medium leading-snug" :class="slot.owned ? 'text-text-primary' : 'text-text-secondary'" :title="slot.title" data-testid="album-title"><span v-if="slot.flag" class="mr-1" aria-hidden="true" data-testid="album-flag">{{ slot.flag }}</span><span v-else-if="slot.flagCountry && hasCountryFlag(slot.flagCountry)" class="mr-1" aria-hidden="true" data-testid="album-flag"><CountryFlag :country="slot.flagCountry" /></span>{{ slot.title }}</span>
               <span v-if="slot.year || slot.mintMark" class="text-chip text-gold" :title="slot.mintMark ? mintName(slot.mintMark) : undefined" data-testid="album-year">{{ [slot.year, slot.mintMark].filter(Boolean).join(' · ') }}</span>
             </span>
           </component>
@@ -137,7 +138,7 @@ import type { AlbumSlot } from '@/utils/setAlbum'
 import { formatNumber, formatShare } from '@/utils/numberFormat'
 
 const SHOW = ['all', 'owned', 'missing'] as const
-type Grouping = 'none' | 'year' | 'country' | 'mint'
+type Grouping = 'none' | 'section' | 'year' | 'country' | 'mint'
 
 const props = withDefaults(defineProps<{
   slots: AlbumSlot[]
@@ -159,6 +160,7 @@ const percent = computed(() => props.slots.length ? Math.round((ownedCount.value
 // Grouping by year, country or mint only when the places differ in it.
 const groupOptions = computed((): Grouping[] => {
   const options: Grouping[] = ['none']
+  if (new Set(props.slots.map((slot) => slot.section ?? '')).size > 1) options.push('section')
   if (new Set(props.slots.map((slot) => slot.year || 0)).size > 1) options.push('year')
   if (new Set(props.slots.map((slot) => slot.country ?? '')).size > 1) options.push('country')
   if (new Set(props.slots.map((slot) => slot.mintMark ?? '')).size > 1) options.push('mint')
@@ -170,17 +172,19 @@ watch(groupOptions, (options) => {
 
 const shown = computed(() => props.slots.filter((slot) => show.value === 'all' || (show.value === 'owned') === slot.owned))
 
-// The places in sections: one without a title, or one per year (newest
-// first), country (by name) or mint (by letter), the places without one last.
+// The places in sections: one without a title, or one per section (in the
+// order they first come), year (newest first), country (by name) or mint
+// (by letter), the places without one last.
 const sections = computed(() => {
   if (group.value === 'none') return shown.value.length ? [{ id: 'all', title: '', country: '', slots: shown.value, owned: ownedOf(shown.value) }] : []
   const byKey = new Map<string, AlbumSlot[]>()
   for (const slot of shown.value) {
-    const key = group.value === 'year' ? String(slot.year || '') : group.value === 'mint' ? (slot.mintMark ?? '') : (slot.country ?? '')
+    const key = group.value === 'year' ? String(slot.year || '') : group.value === 'mint' ? (slot.mintMark ?? '') : group.value === 'section' ? (slot.section ?? '') : (slot.country ?? '')
     byKey.set(key, [...(byKey.get(key) ?? []), slot])
   }
   const keys = [...byKey.keys()].sort((a, b) => {
     if (!a || !b) return a ? -1 : b ? 1 : 0
+    if (group.value === 'section') return 0
     return group.value === 'year' ? Number(b) - Number(a) : a.localeCompare(b, intlLocale())
   })
   return keys.map((key) => ({
@@ -192,12 +196,16 @@ const sections = computed(() => {
   }))
 })
 
+// Pictures the browser could not show (Numista's, where Numista's check
+// stops it): their places show the coin's icon instead.
+const failedImages = reactive(new Set<string>())
+
 // The wishlist as saved or taken off here, by place, until the places are read again.
 const wishes = reactive(new Map<string, { on: boolean; coinId: number | null }>())
 const saving = reactive(new Set<string>())
 watch(() => props.slots, () => wishes.clear())
 
-const { saveToWishlist, saveTypeToWishlist, removeFromWishlist } = useReleaseWishlist()
+const { saveToWishlist, saveTypeToWishlist, saveExtinctToWishlist, removeFromWishlist } = useReleaseWishlist()
 const { showToast } = useToast()
 
 function wished(slot: AlbumSlot): boolean {
@@ -239,7 +247,9 @@ async function toggleWish(slot: AlbumSlot) {
       return
     }
     try {
-      const saved = 'release' in wish ? await saveToWishlist(wish.release, slot.mintMark) : await saveTypeToWishlist(wish.type)
+      const saved = 'release' in wish
+        ? await saveToWishlist(wish.release, slot.mintMark)
+        : 'type' in wish ? await saveTypeToWishlist(wish.type) : await saveExtinctToWishlist(wish.extinct, slot.title)
       wishes.set(slot.key, { on: true, coinId: saved.coinId ?? null })
       showToast(saved.result === 'saved'
         ? t('collectionOverview.releases.savedWishlist', { title: wishTitle(slot) })

@@ -196,6 +196,12 @@ const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: '/stats/extinct',
+      name: 'stats-extinct',
+      component: () => import('@/pages/StatsExtinctPage.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
       path: '/stats/distribution',
       name: 'stats-distribution',
       component: () => import('@/pages/CollectionDistributionPage.vue'),
@@ -239,6 +245,12 @@ const router = createRouter({
       path: '/sets/commemoratives',
       name: 'sets-commemoratives',
       component: () => import('@/pages/CommemorativeCataloguePage.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/sets/euro-grid',
+      name: 'sets-euro-grid',
+      component: () => import('@/pages/EuroGridPage.vue'),
       meta: { requiresAuth: true },
     },
     {

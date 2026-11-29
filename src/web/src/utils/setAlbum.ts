@@ -3,7 +3,8 @@
 import type { ChecklistDefinition, ChecklistSlot, Coin, CoinSetCompletion } from '@/types'
 import type { CoinRelease } from '@/api/endpoints/coins'
 import { t } from '@/i18n'
-import { formatFaceValue, releaseCountryName } from '@/utils/coinReleases'
+import type { MessageKey } from '@/i18n/types'
+import { catalogueCurrencyName, formatFaceValue, releaseCountryName } from '@/utils/coinReleases'
 import { flagOfCode, withFlagOfCode } from '@/utils/countryFlags'
 
 export interface AlbumSlot {
@@ -18,6 +19,10 @@ export interface AlbumSlot {
   mintMark?: string
   /** The flag before the title, when the title is the country. */
   flag?: string
+  /** A country's name its flag is drawn by (a drawing of a country that no longer exists, or an emoji), before the title. */
+  flagCountry?: string
+  /** The section a place is grouped in, in the order they first come: an extinct country's group. */
+  section?: string
   owned: boolean
   /** Wanted: a goal set's coin on the wishlist, or a checklist's coin not had that is on it. */
   wishlist?: boolean
@@ -35,8 +40,8 @@ export interface AlbumSlot {
   targetId?: number
 }
 
-/** What a coin not had is saved to the wishlist as: the catalogue's coin, or a Numista type of a type set. */
-export type AlbumWish = { release: CoinRelease } | { type: ChecklistSlot }
+/** What a coin not had is saved to the wishlist as: the catalogue's coin, a Numista type of a type set, or a coin of a country that no longer exists. */
+export type AlbumWish = { release: CoinRelease } | { type: ChecklistSlot } | { extinct: ChecklistSlot }
 
 /** The photo a coin is known by: its obverse, else its primary, else its first. */
 export function coinPhoto(coin: Pick<Coin, 'images'>): string | undefined {
@@ -64,6 +69,7 @@ export function checklistAlbumSlot(slot: ChecklistSlot, definition: ChecklistDef
   if (!slot.owned) {
     if (slot.release) album.wish = { release: slot.release }
     else if (slot.key.startsWith('type:')) album.wish = { type: slot }
+    else if (slot.extinct && slot.countryName) album.wish = { extinct: slot }
     album.wishlist = slot.wishlist === true
     album.wishlistCoinId = slot.wishlistCoinId
   }
@@ -75,6 +81,14 @@ export function checklistAlbumSlot(slot: ChecklistSlot, definition: ChecklistDef
     // A type: its face value and look, and the years it was struck in.
     album.year = null
     album.detail = slot.toYear && slot.year ? `${slot.year}–${slot.toYear}` : slot.year ? String(slot.year) : undefined
+  } else if (definition.challenge === 'extinct-countries') {
+    // A country that no longer exists: its name and flag, in its group; the
+    // years it existed, or the coin filling it.
+    album.title = extinctCountryName(slot.extinct)
+    album.year = null
+    album.flagCountry = slot.flag || undefined
+    album.section = slot.group ? t(`extinct.groups.${slot.group}`) : undefined
+    album.detail = slot.coinName ?? extinctYears(slot.year, slot.toYear)
   } else if (definition.challenge === 'annual-series') {
     album.title = euroCoinName(slot.faceValue ?? 0)
     album.detail = slot.coinName
@@ -85,6 +99,21 @@ export function checklistAlbumSlot(slot: ChecklistSlot, definition: ChecklistDef
     album.detail = definition.challenge === 'joint-issue' ? slot.coinName : (slot.coinName ?? t('sets.album.anyEuroCoin'))
   }
   return album
+}
+
+/** A country that no longer exists by its key ("ussr" → "União Soviética"); the key itself when the app does not name it. */
+export function extinctCountryName(key: string | null | undefined): string {
+  if (!key) return ''
+  const name = key.replace(/-([a-z0-9])/g, (_, letter: string) => letter.toUpperCase())
+  const message = `extinct.countries.${name}` as MessageKey
+  const translated = t(message)
+  return translated === message ? key : translated
+}
+
+/** "1922–1991", or the one year known. */
+export function extinctYears(from?: number | null, to?: number | null): string | undefined {
+  if (from && to) return t('extinct.years', { from, to })
+  return from ? String(from) : undefined
 }
 
 /** A coin of a standard, smart or goal set: a goal set's wishlist coins are still to find. */
@@ -125,7 +154,7 @@ export function agenticAlbumSlots(completion: CoinSetCompletion | null): AlbumSl
 export function checklistDescription(definition: ChecklistDefinition): string {
   if (definition.source === 'catalogue') {
     const parts = [t('sets.album.fromCatalogue'), withFlagOfCode(definition.country, releaseCountryName(definition.country ?? ''))]
-    if (definition.currency === 'PTE') parts.push(t('sets.catalogue.currencies.PTE'))
+    if (definition.currency) parts.push(catalogueCurrencyName(definition.currency))
     if (definition.faceValue) parts.push(formatFaceValue(definition.faceValue, definition.currency || undefined))
     if (definition.mintMarks) parts.push(t('sets.album.byMint'))
     return parts.join(' · ')
@@ -133,6 +162,7 @@ export function checklistDescription(definition: ChecklistDefinition): string {
   switch (definition.challenge) {
     case 'euro-countries': return t('sets.challenges.euroCountries.title')
     case 'escudo-types': return t('sets.challenges.escudoTypes.title')
+    case 'extinct-countries': return t('sets.challenges.extinctCountries.title')
     case 'reis-types': return t('sets.challenges.reisTypes.title')
     case 'joint-issue': return t('sets.challenges.jointIssue.description', { year: definition.year ?? '' })
     case 'annual-series': return t('sets.challenges.annualSeries.named', { country: withFlagOfCode(definition.country, releaseCountryName(definition.country ?? '')), year: definition.year ?? '' })

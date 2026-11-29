@@ -64,9 +64,19 @@
       <slot />
     </div>
 
-    <!-- Back to the list, saying how many the search and filters keep. -->
-    <div class="sticky bottom-0 mt-auto border-t border-border-subtle bg-card px-5 py-3">
-      <button type="button" class="btn btn-primary w-full justify-center" data-testid="gallery-filters-done" @click="$emit('update:menuOpen', false)">
+    <!-- Every filter off at once (while one is on), and back to the list,
+         saying how many the search and filters keep. -->
+    <div class="sticky bottom-0 mt-auto flex gap-3 border-t border-border-subtle bg-card px-5 py-3">
+      <button
+        type="button"
+        class="btn btn-secondary shrink-0 justify-center disabled:!cursor-default disabled:opacity-40"
+        :disabled="!activeFilters"
+        data-testid="gallery-filters-clear"
+        @click="$emit('clear')"
+      >
+        {{ t('common.clearFilters') }}
+      </button>
+      <button type="button" class="btn btn-primary min-w-0 flex-1 justify-center" data-testid="gallery-filters-done" @click="$emit('update:menuOpen', false)">
         {{ doneLabel }}
       </button>
     </div>
@@ -78,8 +88,8 @@
 // map's options, without a search): a floating button at the bottom right,
 // between the agent's and the app's "+" (see useFloatingButtons), opening
 // the search with the filters and view options (the default slot) in a
-// sheet, showing how many filters are on; a search going on is said above
-// the list, to clear it.
+// sheet, showing how many filters are on, with a button turning them all
+// off; a search going on is said above the list, to clear it.
 import { computed, useId } from 'vue'
 import SearchBar from '@/components/SearchBar.vue'
 import BaseModal from '@/components/ui/BaseModal.vue'
@@ -106,6 +116,8 @@ const props = withDefaults(defineProps<{
 defineEmits<{
   'update:search': [value: string]
   'update:menuOpen': [value: boolean]
+  /** Every filter off (the search stays). */
+  clear: []
 }>()
 
 // As the agent's button, which sits below them when the AI can be used.

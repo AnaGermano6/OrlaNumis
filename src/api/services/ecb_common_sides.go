@@ -44,14 +44,28 @@ func euroCoin(denomination string, year int, country string) (ecbCountry, key st
 	ecbCountry = EcbCountryName(country)
 	firstYear, isEuroCountry := euroCoinFirstYear[ecbCountry]
 	folded := foldASCII(denomination)
-	match := euroDenomination.FindStringSubmatch(folded)
-	if !isEuroCountry || year < firstYear || match == nil {
+	if !isEuroCountry || year < firstYear {
 		return "", "", false
 	}
 	// Until 2001 francs, guilders and pesetas were struck too: a cent of
 	// those years counts only when it says euro.
 	if year < 2002 && !strings.Contains(folded, "euro") && !strings.Contains(folded, "€") {
 		return "", "", false
+	}
+	key, ok = euroValueKey(denomination)
+	if !ok {
+		return "", "", false
+	}
+	return ecbCountry, key, true
+}
+
+// euroValueKey is the key of one of the eight euro face values a
+// denomination or a Numista title says ("2 Euros (2nd map)" → "2euro",
+// "10 Euro Cents" → "10cent"); ok is false for any other.
+func euroValueKey(denomination string) (key string, ok bool) {
+	match := euroDenomination.FindStringSubmatch(foldASCII(denomination))
+	if match == nil {
+		return "", false
 	}
 	unit := "cent"
 	if strings.HasPrefix(match[2], "eur") || match[2] == "€" {
@@ -64,9 +78,9 @@ func euroCoin(denomination string, year int, country string) (ecbCountry, key st
 	value, _ := strconv.Atoi(match[1])
 	key = strconv.Itoa(value) + unit
 	if _, known := ecbCommonSideImages[key]; !known {
-		return "", "", false
+		return "", false
 	}
-	return ecbCountry, key, true
+	return key, true
 }
 
 // EcbCommonSideImage returns the ECB's image of the common side of a euro

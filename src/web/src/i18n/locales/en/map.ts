@@ -10,6 +10,7 @@ export default {
     offMap: { one: '{count} off the map', other: '{count} off the map' },
     resetView: 'Whole world',
     listTitle: 'Countries',
+    everyPlace: 'Every country',
     search: 'Find a country',
     noMatch: 'No country by that name.',
     offMapMark: 'Off the map',
@@ -26,6 +27,7 @@ export default {
     withoutCountry: { one: '{count} with no country', other: '{count} with no country' },
   },
   controls: {
+    continent: 'Continent',
     title: 'Map options',
     colorBy: 'Colour by',
     metricCoins: 'Number of coins',
@@ -50,7 +52,6 @@ export default {
     layers: 'Layers',
     mints: 'Mints',
     extinct: 'Extinct countries on today\'s map',
-    clearFilters: 'Clear filters',
     filtered: '{shown} of {total} coins with these filters',
     nonCirculating: 'Non-circulating (collector)',
   },

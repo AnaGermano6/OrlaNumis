@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"regexp"
 	"slices"
 	"sort"
@@ -34,6 +35,9 @@ const (
 	// CoinReleaseGroupMints is the group of the mints' collector coins; each
 	// release names its mint (models.CoinPhotoSource…).
 	CoinReleaseGroupMints = "mints"
+	// CoinReleaseGroupOthers is the commemoratives of the countries outside
+	// the euro (the United Kingdom, Switzerland, the United States, Canada…).
+	CoinReleaseGroupOthers = "others"
 	// The lists change a few times a month; they are read again after an hour.
 	coinReleasesLifetime = time.Hour
 	// A mint's coins of the last twelve months, and those to come.
@@ -111,9 +115,11 @@ type CoinRelease struct {
 	SameAs string `json:"sameAs,omitempty"`
 }
 
-// CoinReleaseGroup is the €2 coins (source "ecb"), or the mints' collector coins.
+// CoinReleaseGroup is the €2 coins (source "ecb"), the mints' collector
+// coins, or the commemoratives of this year and the last of the countries
+// outside the euro (source "others", from Numista).
 type CoinReleaseGroup struct {
-	Source string `json:"source" enums:"ecb,mints"`
+	Source string `json:"source" enums:"ecb,mints,others"`
 	// Year is the year of the ECB's latest list. The €2 coins are those of
 	// its lists of this year and the last, and the mints' €2 coins of a
 	// country and year it does not list yet. The mints' collector coins are
@@ -163,12 +169,52 @@ type CoinReleasesService struct {
 	// The version of Numista's coins of the year the releases and the catalogue were built with.
 	groupsYearCoinsVersion    int
 	catalogueYearCoinsVersion int
+
+	// The coins of other currencies (see currencyCoins), when the catalogue
+	// has them: their searches read in the background; version counts the
+	// readings, so that the catalogue built before is built again.
+	withCurrencies   bool
+	currencyMu       sync.Mutex
+	currencyLoading  bool
+	currencyLoadedAt time.Time
+	currencyVersion  int
+	currencyLoads    sync.WaitGroup
+	// How many requests the readings may make a day (0: currencyDailyRequests);
+	// those made each day are kept with Numista's answers.
+	currencyDailyLimit int
+	// numistaKeys counts the Numista keys set: the day's share is each one's;
+	// dailyShare is that share, as the admin set it.
+	numistaKeys              func() int
+	dailyShare               func() int
+	catalogueCurrencyVersion int
+	groupsCurrencyVersion    int
 }
 
 // WithNumista adds Portugal's coins in escudos, from Numista's catalogue, to
 // the catalogue.
 func (s *CoinReleasesService) WithNumista(numista *NumistaCatalogService) *CoinReleasesService {
 	s.numista = numista
+	return s
+}
+
+// WithCurrencies adds to the catalogue the commemoratives of other
+// currencies (see currencyCatalogues), read from Numista in the background.
+func (s *CoinReleasesService) WithCurrencies() *CoinReleasesService {
+	s.withCurrencies = true
+	return s
+}
+
+// WithNumistaKeys tells how many Numista keys are set: the other
+// currencies' readings may make a day's share of requests for each.
+func (s *CoinReleasesService) WithNumistaKeys(count func() int) *CoinReleasesService {
+	s.numistaKeys = count
+	return s
+}
+
+// WithDailyShare reads how many requests a day, for each key, the other
+// currencies' readings may make.
+func (s *CoinReleasesService) WithDailyShare(share func() int) *CoinReleasesService {
+	s.dailyShare = share
 	return s
 }
 
@@ -200,13 +246,20 @@ func (s *CoinReleasesService) releases(ctx context.Context, readYearCoins bool) 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	numistaTwoEuro, numistaCollector, version := s.numistaYearCoins(readYearCoins)
-	if s.groups == nil || s.now().Sub(s.loadedAt) >= coinReleasesLifetime || version != s.groupsYearCoinsVersion {
+	currencies := s.currencyCoinsVersion()
+	if s.groups == nil || s.now().Sub(s.loadedAt) >= coinReleasesLifetime || version != s.groupsYearCoinsVersion || currencies != s.groupsCurrencyVersion {
 		twoEuro, collector := withMintTwoEuroCoins(s.ecbReleases(ctx), s.mintReleases(ctx))
 		twoEuro.Releases = withNumistaTwoEuroCoins(twoEuro.Releases, numistaTwoEuro)
 		sortReleases(twoEuro.Releases)
 		collector.Releases = s.withNumistaCollectorCoins(collector.Releases, numistaCollector)
 		sortReleases(collector.Releases)
-		s.groups, s.loadedAt, s.groupsYearCoinsVersion = []CoinReleaseGroup{twoEuro, collector}, s.now(), version
+		groups := []CoinReleaseGroup{twoEuro, collector}
+		// The countries outside the euro, once Numista has listed theirs.
+		if others := s.recentCurrencyCoins(ctx); len(others) > 0 {
+			sortReleases(others)
+			groups = append(groups, CoinReleaseGroup{Source: CoinReleaseGroupOthers, Year: s.now().Year(), Releases: others})
+		}
+		s.groups, s.loadedAt, s.groupsYearCoinsVersion, s.groupsCurrencyVersion = groups, s.now(), version, currencies
 	}
 	// Callers mark the coins they own: each gets its own copy.
 	groups := make([]CoinReleaseGroup, len(s.groups))
@@ -309,9 +362,10 @@ func (s *CoinReleasesService) OwnedKeys(ctx context.Context, coins []CoinPhotoQu
 func (s *CoinReleasesService) Catalogue(ctx context.Context) []CoinRelease {
 	// The year's €2 coins as the new releases last read them (the app opens on them).
 	numista, _, version := s.numistaYearCoins(false)
+	currencies := s.currencyCoinsVersion()
 	s.catalogueMu.Lock()
 	defer s.catalogueMu.Unlock()
-	if s.catalogue == nil || s.now().Sub(s.catalogueLoadedAt) >= coinCatalogueLifetime || version != s.catalogueYearCoinsVersion {
+	if s.catalogue == nil || s.now().Sub(s.catalogueLoadedAt) >= coinCatalogueLifetime || version != s.catalogueYearCoinsVersion || currencies != s.catalogueCurrencyVersion {
 		s.catalogue, s.catalogueLoadedAt, s.catalogueYearCoinsVersion = s.readCatalogue(ctx, numista), s.now(), version
 	}
 	return append([]CoinRelease{}, s.catalogue...)
@@ -366,7 +420,11 @@ func (s *CoinReleasesService) readCatalogue(ctx context.Context, numistaTwoEuro 
 		// Numista answers: ask it for the euro collector coins too.
 		coins, complete = s.euroCollectorCoins(ctx, coins)
 	}
-	s.numistaComplete = complete
+	// The other currencies' coins as kept; those missing are read in the background.
+	others, othersComplete, othersVersion := s.currencyCoins(ctx, complete)
+	coins = append(coins, others...)
+	s.catalogueCurrencyVersion = othersVersion
+	s.numistaComplete = complete && othersComplete
 	sortReleases(coins)
 	for i := range coins {
 		coins[i].ID = coins[i].Keys[0]
@@ -510,7 +568,7 @@ var (
 // numistaCollectorRelease describes a Numista type first struck in the year
 // of a face value not for circulation ("5 Euros (Peregrine Falcon)", "3
 // Euros (Visit of Pope Leo XIV)") as one of the year's collector coins,
-// without its picture; not a cent coin, a pattern or a coin of before.
+// with Numista's thumbnail; not a cent coin, a pattern or a coin of before.
 func numistaCollectorRelease(item models.NumistaCatalogSearchItem, country string, year int) (CoinRelease, bool) {
 	match := numistaEuroValue.FindStringSubmatch(item.Title)
 	if match == nil || euroCents.MatchString(item.Title) || escudoPattern.MatchString(item.Title) || item.MinYear == nil || *item.MinYear != year {
@@ -530,6 +588,7 @@ func numistaCollectorRelease(item models.NumistaCatalogSearchItem, country strin
 		Country:   country,
 		Title:     name,
 		FaceValue: value,
+		ImageURL:  numistaThumbnail(item),
 		PageURL:   fmt.Sprintf("https://pt.numista.com/catalogue/pieces%d.html", item.ID),
 		From:      fmt.Sprintf("%04d-01", year),
 		To:        fmt.Sprintf("%04d-12", year),
@@ -916,6 +975,7 @@ func euroCollectorRelease(item models.NumistaCatalogSearchItem, country string, 
 		Country:   country,
 		Title:     name,
 		FaceValue: float64(value),
+		ImageURL:  numistaThumbnail(item),
 		PageURL:   fmt.Sprintf("https://pt.numista.com/catalogue/pieces%d.html", item.ID),
 		From:      fmt.Sprintf("%04d-01", *item.MinYear),
 		To:        fmt.Sprintf("%04d-12", *item.MinYear),
@@ -952,6 +1012,7 @@ func (s *CoinReleasesService) escudoCoins(ctx context.Context) (coins []CoinRele
 			}
 			facts, _ := s.numista.CachedTypeFacts(item.ID)
 			if coin, ok := escudoRelease(item.ID, item.Title, item.MinYear, item.MaxYear, facts.Classification); ok {
+				coin.ImageURL = numistaThumbnail(item)
 				byID[item.ID] = coin
 			}
 		}
@@ -1031,6 +1092,25 @@ func escudoRelease(id int, title string, minYear, maxYear *int, classification s
 		To:        fmt.Sprintf("%04d-12", *minYear),
 		Keys:      []string{numistaReleaseKey(id)},
 	}, true
+}
+
+// numistaThumbnail is the picture of a Numista type the lists show, as
+// Numista's search gave it: its reverse, where a commemorative's design is,
+// else its obverse. The pictures are Numista's contributors'; Numista's check
+// stops some browsers from showing them, and a list shows its coin icon then.
+// The app never downloads them (Numista refuses them to the server).
+func numistaThumbnail(item models.NumistaCatalogSearchItem) string {
+	if item.ReverseThumbnail != "" {
+		return item.ReverseThumbnail
+	}
+	return item.ObverseThumbnail
+}
+
+// IsNumistaImage tells a picture of Numista's (a thumbnail of its search)
+// from an official one: the server cannot download it.
+func IsNumistaImage(imageURL string) bool {
+	parsed, err := url.Parse(imageURL)
+	return err == nil && (parsed.Hostname() == "numista.com" || strings.HasSuffix(parsed.Hostname(), ".numista.com"))
 }
 
 // numistaReleaseKey identifies a coin of the catalogue by its Numista type.
@@ -1206,9 +1286,13 @@ func CatalogueCountryName(code string) string {
 }
 
 // CatalogueCountryCode is the ISO code of a country written in English or
-// Portuguese, when the catalogue has it ("Alemanha" → "DE"); "" otherwise.
+// Portuguese, when the catalogue has it ("Alemanha" → "DE", "Reino Unido" →
+// "GB"); "" otherwise.
 func CatalogueCountryCode(name string) string {
-	return ecbCountryCodes[EcbCountryName(name)]
+	if code := ecbCountryCodes[EcbCountryName(name)]; code != "" {
+		return code
+	}
+	return catalogueCurrencyCountryCode(name)
 }
 
 func (s *CoinReleasesService) ecbReleases(ctx context.Context) CoinReleaseGroup {

@@ -47,9 +47,9 @@
           :data-testid="`${testId}-extinct`"
           @click="emit('show-extinct')"
         >
-          {{ t('collectionOverview.kpis.extinct', { count: summary.extinctCountries }) }}
+          {{ extinctLine }}
         </button>
-        <span v-else :class="NOTE" :data-testid="`${testId}-extinct`">{{ t('collectionOverview.kpis.extinct', { count: summary.extinctCountries }) }}</span>
+        <span v-else :class="NOTE" :data-testid="`${testId}-extinct`">{{ extinctLine }}</span>
       </template>
     </div>
 
@@ -80,14 +80,14 @@
 import { computed } from 'vue'
 import type { CollectionSummary } from '@/api/client'
 import { t } from '@/i18n'
-import { numberFormat } from '@/utils/numberFormat'
+import { formatNumber, numberFormat } from '@/utils/numberFormat'
 import { collectionCurrency, currencyName } from '@/utils/collectionCurrency'
 import { formatCurrency } from '@/utils/format'
 
 const props = withDefaults(defineProps<{
   summary: CollectionSummary | null
   kind?: 'all' | 'coin' | 'banknote'
-  /** The extinct countries open their coins. */
+  /** The extinct countries open their page. */
   extinctLink?: boolean
   /** How many are on the wishlist: a fourth card, when given. */
   wishlist?: number | null
@@ -146,6 +146,13 @@ const faceHint = computed(() => lines(
   props.summary?.valueOverFace == null ? '' : t('collectionOverview.kpis.overFaceHint'),
   props.summary?.withoutFaceValue ? t('collectionOverview.kpis.withoutFaceValue', { count: props.summary.withoutFaceValue }) : '',
 ))
+
+// "Extintos: 5 de 98", of the countries the app knows; "5 extintos" when it does not say how many.
+const extinctLine = computed(() => {
+  const extinct = props.summary?.extinctCountries ?? 0
+  const total = props.summary?.extinctTotal
+  return total ? t('collectionOverview.kpis.extinctOf', { count: formatNumber(extinct), total: formatNumber(total) }) : t('collectionOverview.kpis.extinct', { count: extinct })
+})
 
 const investedHint = computed(() => t('collectionOverview.kpis.investedHint', { currency: currencyName(collectionCurrency.value) }))
 

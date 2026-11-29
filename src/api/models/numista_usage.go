@@ -27,8 +27,34 @@ type NumistaUsage struct {
 	UpdatedAt  time.Time `json:"updatedAt"`
 }
 
+// NumistaKeyUsage counts a month's requests made with one of the API keys,
+// known by a fingerprint of it (never the key): a key keeps its count when
+// the keys are reordered or one is taken away. The first key's requests
+// made before the keys were counted apart are the month's others.
+type NumistaKeyUsage struct {
+	Month     string `gorm:"primaryKey;size:7"`
+	KeyID     string `gorm:"primaryKey;size:16"`
+	Requests  int    `gorm:"not null;default:0"`
+	UpdatedAt time.Time
+}
+
+// TableName keeps the counts by key apart from those by month.
+func (NumistaKeyUsage) TableName() string { return "numista_key_requests" }
+
+// NumistaKeyCount is a key's count this month against its quota, by its
+// place: slot 1 the first key, 2 the first reserve, 3 the next…
+type NumistaKeyCount struct {
+	Slot     int `json:"slot" example:"1"`
+	Requests int `json:"requests" example:"1234"`
+	Limit    int `json:"limit" example:"2000"`
+	// PausedUntil is set while Numista refuses this key's requests for its quota.
+	PausedUntil *time.Time `json:"pausedUntil,omitempty"`
+}
+
 // NumistaUsageSummary is the month's count against the quota: above PauseAt,
 // the requests nobody waits for (the catalogue, market values) are not made.
+// With a reserve key, the quota is both keys', and the requests go on with
+// the reserve once the first key's quota is used up.
 type NumistaUsageSummary struct {
 	Month            string `json:"month" example:"2026-10"`
 	Requests         int    `json:"requests" example:"1234"`
@@ -47,4 +73,6 @@ type NumistaUsageSummary struct {
 	// PausedUntil is set while Numista refuses requests for its quota: until
 	// then none is sent.
 	PausedUntil *time.Time `json:"pausedUntil,omitempty"`
+	// Keys are each key's count: the first's, then each reserve's.
+	Keys []NumistaKeyCount `json:"keys,omitempty"`
 }

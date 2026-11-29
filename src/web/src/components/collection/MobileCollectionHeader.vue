@@ -6,6 +6,7 @@
     :done-label="t('collection.menu.showResults', { count: total })"
     @update:search="$emit('update:search', $event)"
     @update:menu-open="$emit('update:menuOpen', $event)"
+    @clear="$emit('clear')"
   >
     <div class="flex flex-col gap-[0.4rem]">
       <span class="section-label mb-0">{{ t('collection.menu.selection') }}</span>
@@ -109,6 +110,7 @@ const emit = defineEmits<{
   'update:layout': [value: CollectionLayout]
   'update:gridSide': [value: ImageType | null]
   'toggle-select-mode': []
+  clear: []
 }>()
 
 type View = 'grid' | 'list' | 'swipe'

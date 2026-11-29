@@ -20,6 +20,7 @@ import type {
   CoinReference,
   CoinReferenceInput,
   CoinValueHistory,
+  ExtinctGroup,
   IntakeCommitRequest,
   IntakeCommitResponse,
   IntakeDraft,
@@ -517,6 +518,29 @@ export const getCoinPeriods = (country: string, kind: CoinKind = 'coin') => api.
 
 export const getCoinCountries = (kind?: CoinKind) => api.get<CoinCountryCount[]>('/coins/countries', kind ? { params: { kind } } : undefined)
 
+/** A country that no longer exists with how many of the collection's items, and of the wishlist's, are of it. Years are those it existed; today the ISO codes of the countries it is part of. */
+export interface ExtinctCountryCount {
+  key: string
+  name: string
+  group: ExtinctGroup
+  from: number
+  to: number
+  today: string[]
+  flag?: string
+  coins: number
+  wishlist: number
+}
+
+/** Every country that no longer exists the app knows, by group, with how many of them the collection has. */
+export interface ExtinctCountriesReport {
+  owned: number
+  total: number
+  groups: { group: ExtinctGroup; owned: number; total: number }[]
+  countries: ExtinctCountryCount[]
+}
+
+export const getExtinctCountries = (kind?: CoinKind) => api.get<ExtinctCountriesReport>('/coins/extinct-countries', kind ? { params: { kind } } : undefined)
+
 /** What the wishlist can be filtered by: its countries and years, each with its items, and how many items it has. */
 export interface WishlistFilters {
   total: number
@@ -638,6 +662,8 @@ export interface CollectionSummary {
   countries: number
   /** Countries of the collection that no longer exist (among countries). */
   extinctCountries?: number
+  /** How many countries that no longer exist the app knows (GET /coins/extinct-countries lists them). */
+  extinctTotal?: number
   /** Coins still legal tender, as Numista says of their types. */
   currentCoins?: number
   /** Coins Numista says nothing of (not linked to it), left out of currentCoins. */
@@ -766,8 +792,8 @@ export interface CoinRelease {
 export type CoinReleaseMetal = 'gold' | 'silver' | 'base'
 
 export interface CoinReleaseGroup {
-  /** The €2 coins (the ECB's commemoratives, and the mints' €2 coins it does not list yet), or the mints' collector coins. */
-  source: 'ecb' | 'mints'
+  /** The €2 coins (the ECB's commemoratives, and the mints' €2 coins it does not list yet), the mints' collector coins, or the commemoratives of this year and the last of the countries outside the euro (from Numista). */
+  source: 'ecb' | 'mints' | 'others'
   /** The year of the ECB's list (0 when it could not be read); for the mints, the current year. */
   year: number
   releases: CoinRelease[]
@@ -821,6 +847,54 @@ export const getCoinCatalogueCountries = () =>
 /** A country's coins in euros, or in another currency ("PTE": Portugal's escudos), newest first; complete is false while coins from Numista are partly listed. Hidden are the coins the user hid, or joined to another (sameAs). */
 export const getCoinCatalogue = (country: string, currency?: string) =>
   api.get<{ country: string; coins: CoinRelease[]; hidden?: CoinRelease[]; complete: boolean }>('/coin-catalogue', { params: currency ? { country, currency } : { country } })
+
+/** One of the eight euro face values, as the grid names them, from the highest. */
+export type EuroGridValue = '2euro' | '1euro' | '50cent' | '20cent' | '10cent' | '5cent' | '2cent' | '1cent'
+
+/** A euro circulation coin of a series in the grid. */
+export interface EuroGridCoin {
+  value: EuroGridValue
+  /** The ECB's image of its side; absent when the ECB shows none. */
+  imageUrl?: string
+  /** The years of the series the collection has it of. */
+  ownedYears: number[]
+}
+
+/** A series of a country's circulation coins (a new monarch, pope or design), or of the common side. */
+export interface EuroGridSeries {
+  from: number
+  /** Its last year; absent while it is still struck. */
+  to?: number
+  coins: EuroGridCoin[]
+}
+
+/** A euro country's circulation coins series by series, and its €2 commemoratives, oldest first. */
+export interface EuroGridCountry {
+  /** ISO code, e.g. BE. */
+  country: string
+  series: EuroGridSeries[]
+  commemoratives: CoinRelease[]
+}
+
+/** Every euro coin by country, for a grid: the eight face values, the common side's two series, and each country's coins. */
+export interface EuroGrid {
+  values: EuroGridValue[]
+  commonSides: EuroGridSeries[]
+  countries: EuroGridCountry[]
+}
+
+/** Every euro coin by country, marking those the collection has. */
+export const getEuroGrid = () => api.get<EuroGrid>('/coin-catalogue/euro-grid')
+
+/** How many of a euro circulation coin were struck, year by year: each of its Numista types of the series' years, with their issues. */
+export interface EuroGridMintages {
+  status: NumistaDataStatus
+  types: { typeId: number; title: string; issues: NumistaIssueSummary[] }[]
+}
+
+/** A country's coin of a face value struck from one year to another (to absent: still struck), as Numista lists its mintages. */
+export const getEuroGridMintages = (country: string, value: EuroGridValue, from: number, to?: number) =>
+  api.get<EuroGridMintages>('/coin-catalogue/euro-grid/mintages', { params: to ? { country, value, from, to } : { country, value, from } })
 
 /** Hides a coin from the user's catalogue and the sets made from it. */
 export const hideCatalogueCoin = (id: string) => api.put<void>('/coin-catalogue/overrides', { id })

@@ -75,6 +75,37 @@
           <span id="numista-api-key-help" class="mt-1 block text-sm text-text-muted"><I18nT keypath="admin.system.numistaKeyHint"><template #link><a href="https://en.numista.com/api/" target="_blank" rel="noopener">numista.com/api</a></template></I18nT></span>
         </div>
 
+        <!-- Reserve keys, as many as wanted, used in their order once the one before reaches its month's quota. -->
+        <div class="form-group min-w-0" role="group" aria-labelledby="numista-reserve-keys-label" aria-describedby="numista-reserve-api-key-help" data-testid="numista-reserve-keys">
+          <span id="numista-reserve-keys-label" class="form-label">{{ t('admin.system.numistaReserveKeys') }}</span>
+          <div v-for="(_, index) in localNumistaReserveKeys" :key="index" class="mb-2 flex items-center gap-2">
+            <label class="sr-only" :for="`numista-reserve-api-key-${index}`">{{ t('admin.system.numistaReserveKey', { number: index + 1 }) }}</label>
+            <input
+              :id="`numista-reserve-api-key-${index}`"
+              v-model="localNumistaReserveKeys[index]"
+              class="form-input min-w-0 flex-1"
+              type="password"
+              autocomplete="off"
+              :placeholder="t('admin.system.numistaReserveKey', { number: index + 1 })"
+              data-testid="numista-reserve-api-key"
+            />
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm shrink-0"
+              :aria-label="t('admin.system.numistaReserveKeyRemove', { number: index + 1 })"
+              :title="t('admin.system.numistaReserveKeyRemove', { number: index + 1 })"
+              data-testid="numista-reserve-api-key-remove"
+              @click="localNumistaReserveKeys.splice(index, 1)"
+            >
+              <X :size="14" aria-hidden="true" />
+            </button>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" data-testid="numista-reserve-api-key-add" @click="localNumistaReserveKeys.push('')">
+            <Plus :size="14" aria-hidden="true" /> {{ t('admin.system.numistaReserveKeyAdd') }}
+          </button>
+          <span id="numista-reserve-api-key-help" class="mt-1 block text-sm text-text-muted">{{ t('admin.system.numistaReserveKeyHint') }}</span>
+        </div>
+
         <fieldset class="mb-6 min-w-0">
           <legend class="section-label mb-3">{{ t('admin.system.numistaLimits') }}</legend>
           <div class="grid min-w-0 gap-4 md:grid-cols-2">
@@ -116,6 +147,12 @@
             <p class="mb-0 mt-2 text-sm" :class="health.usage.backgroundPaused ? 'text-loss' : 'text-text-secondary'">
               {{ health.usage.backgroundPaused ? t('admin.system.numistaUsagePaused', { pauseAt: formatCount(health.usage.pauseAt) }) : t('admin.system.numistaUsageNote', { pauseAt: formatCount(health.usage.pauseAt) }) }}
             </p>
+            <!-- Each key's count, with a reserve key. -->
+            <ul v-if="(health.usage.keys?.length ?? 0) > 1" class="m-0 mt-2 list-none p-0 text-sm text-text-secondary" data-testid="numista-usage-keys">
+              <li v-for="key in health.usage.keys" :key="key.slot" :class="key.pausedUntil ? 'text-loss' : ''">
+                {{ t('admin.system.numistaKeyUsage', { key: key.slot === 1 ? t('admin.system.numistaKeyFirst') : t('admin.system.numistaKeyReserve', { number: key.slot - 1 }), requests: formatCount(key.requests), limit: formatCount(key.limit) }) }}<template v-if="key.pausedUntil"> · {{ t('admin.system.numistaKeyRefused', { time: formatTimestamp(key.pausedUntil) }) }}</template>
+              </li>
+            </ul>
             <p v-if="health.usage.pausedUntil" class="mb-0 mt-2 text-sm text-loss" role="status" data-testid="numista-usage-refused">
               {{ t('admin.system.numistaUsageRefused', { time: formatTimestamp(health.usage.pausedUntil) }) }}
             </p>
@@ -406,7 +443,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { Plus, X } from 'lucide-vue-next'
 import { getAdminDeepIdentificationObservability, getAdminNumistaHealth } from '@/api/client'
 import type { DeepIdentificationObservabilitySummary, NumistaHealthSummary, NumistaLookupStatus } from '@/types'
 import I18nT from '@/components/I18nT.vue'
@@ -416,9 +454,13 @@ import { numberFormat } from '@/utils/numberFormat'
 
 const props = withDefaults(defineProps<{
   numistaApiKey: string
+  /** The reserve key, used once the first's month's quota is used up. */
+  numistaReserveApiKey?: string
   numistaSearchTTLHours: string
   numistaDetailTTLHours: string
   numistaEnrichmentLimit: string
+  /** Requests a day, for each key, the catalogue's readings in the background may make. */
+  numistaCatalogueDailyRequests?: string
   numistaSearchResultLimit: string
   numistaSearchTimeoutSeconds: string
   numistaDetailTimeoutSeconds: string
@@ -454,6 +496,8 @@ const props = withDefaults(defineProps<{
   appVersion: string
   buildDate: string
 }>(), {
+  numistaReserveApiKey: '',
+  numistaCatalogueDailyRequests: '50',
   deepIdentificationEnabled: 'false',
   deepIdentificationWorkerCount: '2',
   deepIdentificationMaxActivePerUser: '1',
@@ -482,9 +526,11 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
   save: [settings: {
     numistaApiKey: string
+    numistaReserveApiKey: string
     numistaSearchTTLHours: string
     numistaDetailTTLHours: string
     numistaEnrichmentLimit: string
+    numistaCatalogueDailyRequests: string
     numistaSearchResultLimit: string
     numistaSearchTimeoutSeconds: string
     numistaDetailTimeoutSeconds: string
@@ -517,9 +563,15 @@ const emit = defineEmits<{
 }>()
 
 const localNumistaApiKey = ref(props.numistaApiKey)
+// The reserve keys, one a line in the setting; a field each here.
+function reserveKeys(value: string | undefined): string[] {
+  return (value ?? '').split(/[\n,]/).map((key) => key.trim()).filter(Boolean)
+}
+const localNumistaReserveKeys = ref<string[]>(reserveKeys(props.numistaReserveApiKey))
 const localNumistaSearchTTLHours = ref(props.numistaSearchTTLHours || '24')
 const localNumistaDetailTTLHours = ref(props.numistaDetailTTLHours || '168')
 const localNumistaEnrichmentLimit = ref(props.numistaEnrichmentLimit || '5')
+const localNumistaCatalogueDailyRequests = ref(props.numistaCatalogueDailyRequests || '50')
 const localNumistaSearchResultLimit = ref(props.numistaSearchResultLimit || '20')
 const localNumistaSearchTimeoutSeconds = ref(props.numistaSearchTimeoutSeconds || '4')
 const localNumistaDetailTimeoutSeconds = ref(props.numistaDetailTimeoutSeconds || '3')
@@ -584,6 +636,7 @@ const numistaSettingFields = [
   { name: 'NumistaSearchResultLimit', labelKey: 'admin.system.fields.searchResultLimit', min: 1, max: 50, fallback: 20, model: localNumistaSearchResultLimit, hintKey: 'admin.system.hints.broadCandidates' },
   { name: 'NumistaSearchTimeoutSeconds', labelKey: 'admin.system.fields.searchTimeout', min: 1, max: 10, fallback: 4, model: localNumistaSearchTimeoutSeconds, hintKey: 'admin.system.hints.seconds' },
   { name: 'NumistaDetailTimeoutSeconds', labelKey: 'admin.system.fields.detailTimeout', min: 1, max: 10, fallback: 3, model: localNumistaDetailTimeoutSeconds, hintKey: 'admin.system.hints.seconds' },
+  { name: 'NumistaCatalogueDailyRequests', labelKey: 'admin.system.fields.catalogueDailyRequests', min: 10, max: 1000, fallback: 50, model: localNumistaCatalogueDailyRequests, hintKey: 'admin.system.hints.catalogueDailyRequests' },
 ] as const
 
 const deepIdentificationSettingFields = [
@@ -639,9 +692,11 @@ function save() {
   }
   emit('save', {
     numistaApiKey: localNumistaApiKey.value,
+    numistaReserveApiKey: localNumistaReserveKeys.value.map((key) => key.trim()).filter(Boolean).join('\n'),
     numistaSearchTTLHours: localNumistaSearchTTLHours.value,
     numistaDetailTTLHours: localNumistaDetailTTLHours.value,
     numistaEnrichmentLimit: localNumistaEnrichmentLimit.value,
+    numistaCatalogueDailyRequests: localNumistaCatalogueDailyRequests.value,
     numistaSearchResultLimit: localNumistaSearchResultLimit.value,
     numistaSearchTimeoutSeconds: localNumistaSearchTimeoutSeconds.value,
     numistaDetailTimeoutSeconds: localNumistaDetailTimeoutSeconds.value,
@@ -684,6 +739,21 @@ async function loadHealth() {
     healthError.value = true
   } finally {
     healthLoading.value = false
+  }
+}
+
+// The month's requests follow by themselves: read again every half minute
+// while the page is in sight, without the loading state (a failure keeps
+// what was shown).
+const HEALTH_REFRESH_MS = 30_000
+let healthTimer: ReturnType<typeof setInterval> | undefined
+async function refreshHealth() {
+  if (healthLoading.value || document.visibilityState === 'hidden') return
+  try {
+    health.value = (await getAdminNumistaHealth()).data
+    healthError.value = false
+  } catch {
+    // Shown again at the next reading.
   }
 }
 
@@ -759,9 +829,11 @@ function formatRetryAfter(value?: number | null) {
 }
 
 watch(() => props.numistaApiKey, (value) => { localNumistaApiKey.value = value })
+watch(() => props.numistaReserveApiKey, (value) => { localNumistaReserveKeys.value = reserveKeys(value) })
 watch(() => props.numistaSearchTTLHours, (value) => { localNumistaSearchTTLHours.value = value || '24' })
 watch(() => props.numistaDetailTTLHours, (value) => { localNumistaDetailTTLHours.value = value || '168' })
 watch(() => props.numistaEnrichmentLimit, (value) => { localNumistaEnrichmentLimit.value = value || '5' })
+watch(() => props.numistaCatalogueDailyRequests, (value) => { localNumistaCatalogueDailyRequests.value = value || '50' })
 watch(() => props.numistaSearchResultLimit, (value) => { localNumistaSearchResultLimit.value = value || '20' })
 watch(() => props.numistaSearchTimeoutSeconds, (value) => { localNumistaSearchTimeoutSeconds.value = value || '4' })
 watch(() => props.numistaDetailTimeoutSeconds, (value) => { localNumistaDetailTimeoutSeconds.value = value || '3' })
@@ -794,5 +866,8 @@ watch(() => props.logLevel, (value) => { localLogLevel.value = value })
 onMounted(() => {
   loadHealth()
   loadDeepMetrics()
+  healthTimer = setInterval(() => void refreshHealth(), HEALTH_REFRESH_MS)
 })
+
+onBeforeUnmount(() => clearInterval(healthTimer))
 </script>

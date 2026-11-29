@@ -140,7 +140,14 @@ func ChecklistCovers(slots []ChecklistSlot, oneCoin bool) (imageURLs, coinImages
 		}
 		return picked
 	}
-	if imageURLs = pick(func(slot ChecklistSlot) string { return slot.ImageURL }, true); len(imageURLs) > 0 {
+	// Numista's thumbnails are not always shown: the collection's photos instead.
+	official := func(slot ChecklistSlot) string {
+		if IsNumistaImage(slot.ImageURL) {
+			return ""
+		}
+		return slot.ImageURL
+	}
+	if imageURLs = pick(official, true); len(imageURLs) > 0 {
 		return imageURLs, nil
 	}
 	return nil, pick(func(slot ChecklistSlot) string { return slot.CoinImage }, false)
