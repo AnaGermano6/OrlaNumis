@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { defineComponent, h } from 'vue'
 import { mount } from '@vue/test-utils'
 import { getCoinDenominations, getCoinOptions, getCoinPeriods, getCoins, getSets } from '@/api/client'
-import { EXTINCT_COUNTRIES } from '@/utils/countryFilter'
+import { EXTINCT_COUNTRIES, extinctCountryFilter } from '@/utils/countryFilter'
 import { resetCoinVocabulary } from '@/i18n/coinVocabulary'
 import { useCollectionFilters } from '../useCollectionFilters'
 
@@ -91,6 +91,10 @@ describe('useCollectionFilters', () => {
     await vi.waitFor(() => expect(getCoins).toHaveBeenCalled())
     expect(vi.mocked(getCoins).mock.lastCall?.[0]).toMatchObject({ extinct: 'true', country: undefined })
 
+    // One of them, from the extinct countries' page.
+    filters.selectedCountry.value = extinctCountryFilter('ussr')
+    await vi.waitFor(() => expect(vi.mocked(getCoins).mock.lastCall?.[0]).toMatchObject({ extinct: 'ussr', country: undefined }))
+
     filters.selectedCountry.value = 'Portugal'
     await vi.waitFor(() => expect(vi.mocked(getCoins).mock.lastCall?.[0]).toMatchObject({ country: 'Portugal', extinct: undefined }))
 
@@ -138,6 +142,44 @@ describe('useCollectionFilters', () => {
     expect(filters.denominationOptions.value.map((option) => option.denomination)).toEqual(['2 euro', '5 euro'])
     filters.selectedDenomination.value = '2 euro'
     await vi.waitFor(() => expect(vi.mocked(getCoins).mock.lastCall?.[0]).toMatchObject({ denomination: '2 euro', kind: 'coin' }))
+    wrapper.unmount()
+  })
+
+  it('turns every filter off at once with one reload, keeping the search and the order', async () => {
+    vi.mocked(getCoins).mockResolvedValue({ data: { coins: [], total: 0 } } as unknown as Awaited<ReturnType<typeof getCoins>>)
+    vi.mocked(getCoinPeriods).mockResolvedValue({ data: [] } as unknown as Awaited<ReturnType<typeof getCoinPeriods>>)
+    let filters!: ReturnType<typeof useCollectionFilters>
+    const wrapper = mount(defineComponent({
+      setup() {
+        filters = useCollectionFilters()
+        return () => h('div')
+      },
+    }))
+    filters.search.value = 'euro'
+    filters.sortKey.value = 'year_asc'
+    filters.selectedDenomination.value = '2 euro'
+    filters.selectedSet.value = '2'
+    filters.selectedCountry.value = 'Portugal'
+    filters.selectedPresentation.value = 'proof'
+    filters.selectedRarity.value = 'rare'
+    filters.selectedCirculation.value = 'current'
+    filters.selectedCommemorative.value = 'true'
+    filters.selectedClassification.value = 'circulating'
+    filters.selectedRepeated.value = true
+    filters.selectedUngraded.value = true
+    await vi.waitFor(() => expect(vi.mocked(getCoins).mock.lastCall?.[0]).toMatchObject({ search: 'euro', country: 'Portugal', set: '2', ungraded: 'true' }))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    vi.mocked(getCoins).mockClear()
+
+    filters.clearFilters()
+    await vi.waitFor(() => expect(getCoins).toHaveBeenCalled())
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(getCoins).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(getCoins).mock.lastCall?.[0]).toMatchObject({
+      search: 'euro', sort: 'year', order: 'asc',
+      denomination: undefined, set: undefined, country: undefined, period: undefined, presentation: undefined, rarity: undefined,
+      circulation: undefined, commemorative: undefined, classification: undefined, repeated: undefined, ungraded: undefined,
+    })
     wrapper.unmount()
   })
 })

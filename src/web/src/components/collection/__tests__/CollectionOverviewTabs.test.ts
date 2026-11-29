@@ -40,7 +40,7 @@ describe('CollectionOverviewTabs', () => {
     vi.clearAllMocks()
     mocks.getCollectionSummary.mockImplementation((kind?: string) => Promise.resolve(
       kind === 'coin' ? summary(452, 84, 3838.11, {
-        currentCoins: 192, commemorativeCoins: 200, uniqueCoins: 440, extinctCountries: 5,
+        currentCoins: 192, commemorativeCoins: 200, uniqueCoins: 440, extinctCountries: 5, extinctTotal: 98,
         classifications: [
           { key: 'standard', label: 'Standard circulation coin', count: 200 },
           { key: 'circulating-commemorative', label: 'Circulating commemorative coin', count: 190 },
@@ -49,7 +49,7 @@ describe('CollectionOverviewTabs', () => {
         ],
       })
         : kind === 'banknote' ? summary(6, 4, 25, { uniqueCoins: 5, invested: 0, investedPieces: 0, circulation: { current: 2, demonetized: 2, nonCirculating: 0, unknown: 1 }, faceValue: 14.96, withoutFaceValue: 0, valueOverFace: 67.1, highlights: { rarest: null, oldest: { id: 1820, name: '2000 Escudos 1991', country: 'Portugal', year: 1991, dateRange: '1991', rarity: '', grade: '', currentValue: 25 }, mostValuable: null } })
-          : summary(455, 84, 3863.11, { uniqueCoins: 441, faceValue: 912.4, withoutFaceValue: 31, valueOverFace: -2.5, extinctCountries: 5, invested: 515.98, investedPieces: 98 }),
+          : summary(455, 84, 3863.11, { uniqueCoins: 441, faceValue: 912.4, withoutFaceValue: 31, valueOverFace: -2.5, extinctCountries: 5, extinctTotal: 98, invested: 515.98, investedPieces: 98 }),
     ))
   })
 
@@ -69,7 +69,7 @@ describe('CollectionOverviewTabs', () => {
     expect(wrapper.get('[data-testid="overview-all-value"]').text()).toContain('3\u00a0863,11')
     expect(wrapper.get('[data-testid="overview-all-face"]').text().replace(/\s/g, ' ')).toMatch(/^Facial: 912,40 \S+ \(-2,5%\)$/)
     expect(wrapper.get('[data-testid="overview-all-face"]').attributes('title')).toContain('31 sem valor facial')
-    expect(wrapper.get('[data-testid="overview-all-countries"]').text()).toBe('84Países5 extintos')
+    expect(wrapper.get('[data-testid="overview-all-countries"]').text()).toBe('84PaísesExtintos: 5 de 98')
     // What the pieces with a purchase price cost.
     const invested = wrapper.get('[data-testid="overview-all-invested"]')
     expect(invested.text().replace(/\s/g, ' ')).toMatch(/^515,98 \S+Valor investidoEm 98 peças com preço de compra$/)
@@ -162,10 +162,11 @@ describe('CollectionOverviewTabs', () => {
     expect(store.selectedClassification).toBe('circulating-commemorative')
     expect(store.selectedCirculation).toBe('')
 
-    // The coins of countries that no longer exist.
-    await wrapper.get('[data-testid="overview-coin-extinct"]').trigger('click')
-    expect(store.selectedCountry).not.toBe('')
-    expect(store.selectedClassification).toBe('')
+    // The countries that no longer exist: how many of them, on their page.
+    const extinct = wrapper.get('[data-testid="overview-coin-extinct"]')
+    expect(extinct.text()).toBe('Extintos: 5 de 98')
+    await extinct.trigger('click')
+    expect(mocks.push).toHaveBeenLastCalledWith('/stats/extinct')
   })
 
   it("opens the whole gallery from the coins' and the banknotes' count", async () => {

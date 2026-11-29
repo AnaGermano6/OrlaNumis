@@ -7,20 +7,21 @@
             <AppIconButton :active="entryMode === 'manual'" :disabled="formDisabled" :title="t('addCoin.manualMode')" @click="entryMode = 'manual'">
               <PencilLine :size="20" />
             </AppIconButton>
-            <AppIconButton :active="entryMode === 'agentic'" :disabled="formDisabled" :title="t('addCoin.aiMode')" @click="entryMode = 'agentic'">
+            <AppIconButton v-if="aiAvailable" :active="entryMode === 'agentic'" :disabled="formDisabled" :title="t('addCoin.aiMode')" @click="entryMode = 'agentic'">
               <Sparkles :size="20" />
             </AppIconButton>
             <AppIconButton :active="entryMode === 'catalog'" :disabled="formDisabled" :title="t('addCoin.catalogMode')" @click="entryMode = 'catalog'">
               <Library :size="20" />
             </AppIconButton>
           </template>
-          <header class="page-header">
+          <!-- On a phone: the modes beside the title, or below it when they do not fit. -->
+          <header class="page-header !flex-wrap !gap-y-3">
             <h1>{{ t('nav.addCoin') }}</h1>
-            <div v-if="!isMobile" class="ml-auto flex shrink-0 gap-[0.35rem]">
+            <div class="ml-auto flex shrink-0 flex-wrap justify-end gap-[0.35rem]">
               <button type="button" class="chip border border-border-subtle" :class="{ 'border-gold': entryMode === 'manual' }" @click="entryMode = 'manual'">
                 {{ t('addCoin.manualMode') }}
               </button>
-              <button type="button" class="chip border border-border-subtle" :class="{ 'border-gold': entryMode === 'agentic' }" @click="entryMode = 'agentic'">
+              <button v-if="aiAvailable" type="button" class="chip border border-border-subtle" :class="{ 'border-gold': entryMode === 'agentic' }" @click="entryMode = 'agentic'">
                 {{ t('addCoin.aiMode') }}
               </button>
               <button type="button" class="chip border border-border-subtle" :class="{ 'border-gold': entryMode === 'catalog' }" @click="entryMode = 'catalog'">
@@ -283,6 +284,7 @@ import type { CoinPhotoCandidate } from '@/api/client'
 import { useDialog } from '@/composables/useDialog'
 import { useOverlayLayer } from '@/composables/useOverlayLayer'
 import { useLayout } from '@/composables/useLayout'
+import { useAiAvailability } from '@/composables/useAiAvailability'
 import { useCoinOptions } from '@/composables/useCoinOptions'
 import { useWishlistLeave } from '@/composables/useWishlistLeave'
 import CoinLookupCaptureWizard from '@/components/coin-lookup/CoinLookupCaptureWizard.vue'
@@ -305,7 +307,10 @@ const { categoryOptions, materialOptions, eraOptions, loadOptions } = useCoinOpt
 const { offerToLeaveWishlist } = useWishlistLeave()
 
 const wishlistDefault = route.query.wishlist === 'true'
-const entryMode = ref<EntryMode>(isMobile.value ? 'agentic' : 'manual')
+// Typed in first, on a phone too, as a banknote: from photos only with the
+// AI set up (Admin › IA), which reads them.
+const { aiAvailable } = useAiAvailability()
+const entryMode = ref<EntryMode>('manual')
 
 const saving = ref(false)
 const intakeLoading = ref(false)
@@ -893,6 +898,10 @@ async function retrySavedCoin() {
     saving.value = false
   }
 }
+
+watch(aiAvailable, (available) => {
+  if (!available && entryMode.value === 'agentic') switchToManualMode()
+})
 
 watch(entryMode, (mode) => {
   if (mode !== 'agentic') captureWizard.value?.stopCamera()

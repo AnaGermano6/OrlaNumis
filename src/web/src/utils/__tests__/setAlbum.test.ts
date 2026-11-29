@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { setLocale } from '@/i18n'
 import { buildRomanDenariusCore } from '@/test/fixtures/coins'
-import { agenticAlbumSlots, checklistAlbumSlot, checklistDescription, coinAlbumSlot, euroCoinName } from '@/utils/setAlbum'
+import { agenticAlbumSlots, checklistAlbumSlot, checklistDescription, coinAlbumSlot, euroCoinName, extinctCountryName } from '@/utils/setAlbum'
 
 // Intl writes a no-break space before the euro sign.
 const nbsp = (text: string) => text.replace(/\u00a0/g, ' ')
@@ -67,6 +67,22 @@ describe('set album', () => {
     // One had, or any coin of a country: nothing to wish for.
     expect(checklistAlbumSlot({ key: 'ecb:gago', title: 'Gago Coutinho', owned: true, coinId: 3 }, catalogue).wish).toBeUndefined()
     expect(checklistAlbumSlot({ key: 'country:FR', country: 'FR', owned: false }, { source: 'challenge', challenge: 'euro-countries' }).wish).toBeUndefined()
+  })
+
+  it('shows a country that no longer exists by its name and flag, in its group, with its years or the coin filling it', () => {
+    const extinct = { source: 'challenge', challenge: 'extinct-countries' } as const
+    const ussr = { key: 'extinct:ussr', extinct: 'ussr', countryName: 'União Soviética', group: 'twentieth', year: 1922, toYear: 1991, today: ['RU', 'UA'], flag: 'União Soviética', owned: false } as const
+    expect(checklistAlbumSlot(ussr, extinct)).toEqual(expect.objectContaining({
+      title: 'União Soviética', detail: '1922–1991', year: null, section: 'Século XX', flagCountry: 'União Soviética', owned: false, wish: { extinct: ussr }, wishlist: false,
+    }))
+    const angola = checklistAlbumSlot({ key: 'extinct:portuguese-angola', extinct: 'portuguese-angola', countryName: 'Angola Portuguesa', group: 'colonies', year: 1575, toYear: 1975, flag: 'Portugal', owned: true, coinId: 7, coinName: '1 escudo 1972' }, extinct)
+    expect(angola).toEqual(expect.objectContaining({ title: 'Angola (colónia)', detail: '1 escudo 1972', section: 'Colónias', flagCountry: 'Portugal', owned: true }))
+    expect(angola.wish).toBeUndefined()
+    // A country the app does not name keeps its key.
+    expect(extinctCountryName('atlantis')).toBe('atlantis')
+    expect(checklistDescription(extinct)).toBe('Uma moeda de cada país extinto')
+    setLocale('en')
+    expect(extinctCountryName('portuguese-angola')).toBe('Portuguese Angola')
   })
 
   it("shows the mint of Germany's coins listed once for each", () => {

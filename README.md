@@ -24,10 +24,10 @@ Orla Numis is based on [Aurearia](https://github.com/briandenicola/Aurearia) by 
 ## ✨ Feature Highlights
 
 ### 🏛️ Collection
-- **Coin gallery** with search and filters by face value, country (extinct countries included), period, coin type, presentation, rarity and set; grouping by country, period, year, rarity or presentation; grid or list.
-- **Banknotes** with their own form and gallery, and a **collection overview** with the totals, the new releases and the duplicates to trade.
+- **Coin gallery** with search and filters by face value, country (the countries that no longer exist, all or one), period, coin type, presentation, rarity and set; grouping by country, period, year, rarity or presentation; grid or list; every filter cleared at once.
+- **Banknotes** with their own form and gallery, and a **collection overview** with the totals, the new releases (the euro's €2 coins, the mints' collector coins and the commemoratives outside the euro) and the duplicates to trade.
 - **Coin details**: numismatic fields, quantity, images, structured catalog references, Numista market value, sets, activity journal and timeline.
-- **Official photos** from the ECB, INCM, Monnaie de Paris and Münze Österreich, for a coin added or from its page.
+- **Official photos** from the ECB, INCM, Monnaie de Paris and Münze Österreich, for a coin added or from its page. The catalogue's coins from Numista show its thumbnails, where the browser can.
 
 ### ➕ Adding coins
 - From the **Numista catalog**, manually, or with **AI Assist Mode** from photos.
@@ -36,10 +36,11 @@ Orla Numis is based on [Aurearia](https://github.com/briandenicola/Aurearia) by 
 - **Import** from CSV, JSON or a uCoin.net export.
 
 ### 🗂️ Sets
-- Lists from the **commemorative catalogue** (each euro country's €2 commemoratives and collector coins), ready-made **challenges**, sets **by filters**, free sets and goals with a wish list, with the completion by country.
+- Lists from the **commemorative catalogue**: each euro country's €2 commemoratives and collector coins, and the commemoratives of other currencies (Germany, France, Spain and Italy before the euro; the United Kingdom, Switzerland, the United States, Canada, Australia and 16 more countries outside it). Ready-made **challenges** (a coin of each euro country, a joint issue, an annual series, Portugal's escudo and réis types, **a coin of each country that no longer exists**), sets **by filters**, free sets and goals with a wish list, with the completion by country and the wishlist's heart on the coins not had.
+- A **euro grid**: every euro country's circulation coins value by value and its €2 commemoratives year by year, the collection's ticked, with Numista's mintages.
 
 ### 📊 Stats
-- Summary cards, distributions, top coins, a heat map, timeline, mint map and **collection health** with quick fixes.
+- Summary cards, distributions, top coins, a heat map, timeline, mint map with continents, **extinct countries** (98, in three groups: how many the collection has) and **collection health** with quick fixes.
 
 ### 🎯 Wish list
 - Dealer pages turned into wishlist coins, availability checks, saved search alerts with a review queue, and **Mark as purchased**.
@@ -85,7 +86,7 @@ docker compose up -d
 
 On **Unraid**, install **OrlaNumis** from Community Applications.
 
-Open `http://<this computer>:8080` and register: the first user becomes the admin, who can configure Numista and the AI providers in **Admin**. **Admin → Updates** tells when a new version is out, and can update the app through Watchtower. A walkthrough is in **[`docs/getting-started.md`](docs/getting-started.md)**; `docker run`, Unraid, updating and running on a server are in **[`docs/deployment.md`](docs/deployment.md)**. What each version brings is in [`CHANGELOG.md`](CHANGELOG.md).
+Open `http://<this computer>:8080` and register: the first user becomes the admin, who can configure Numista (one key, or reserve keys taking over when one's month is used up) and the AI providers in **Admin**. **Admin → Updates** tells when a new version is out, and can update the app through Watchtower. A walkthrough is in **[`docs/getting-started.md`](docs/getting-started.md)**; `docker run`, Unraid, updating and running on a server are in **[`docs/deployment.md`](docs/deployment.md)**. What each version brings is in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Development
 

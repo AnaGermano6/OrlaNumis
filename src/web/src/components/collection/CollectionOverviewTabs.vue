@@ -11,7 +11,7 @@
     </div>
 
     <div v-show="tab === 'coins'" id="overview-panel-coins" class="flex flex-col gap-4" role="tabpanel" aria-labelledby="overview-tab-coins">
-      <OverviewKpis :summary="coins" kind="coin" extinct-link openable :wishlist="coinWishlist" @show-extinct="openGallery({ country: EXTINCT_COUNTRIES })" @open-items="openGallery()" />
+      <OverviewKpis :summary="coins" kind="coin" extinct-link openable :wishlist="coinWishlist" @show-extinct="router.push('/stats/extinct')" @open-items="openGallery()" />
       <CollectionDistribution :summary="coins" @open="openGallery" />
       <StatsConservation id="overview-coins" :by-grade="coins?.byGrade" :total="coins?.coins ?? 0" @grade-now="gradeNow('coins')" />
       <CollectionHighlights :summary="coins" :title="t('collectionOverview.coins.highlights')" />
@@ -52,7 +52,6 @@ import OverviewKpis from '@/components/collection/OverviewKpis.vue'
 import StatsConservation from '@/components/stats/StatsConservation.vue'
 import { useOpenGallery } from '@/composables/useOpenGallery'
 import { t } from '@/i18n'
-import { EXTINCT_COUNTRIES } from '@/utils/countryFilter'
 
 const router = useRouter()
 

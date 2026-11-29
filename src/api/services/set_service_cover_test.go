@@ -23,6 +23,8 @@ func TestChecklistCovers(t *testing.T) {
 		"a joint issue's one, Portugal's":            {slots: slots, oneCoin: true, urls: "[pt.jpg]", coinPhoto: "[]"},
 		"else the collection's photos":               {slots: []ChecklistSlot{{Country: "AT"}, {Country: "BE", CoinImage: "coins/be.jpg"}}, urls: "[]", coinPhoto: "[coins/be.jpg]"},
 		"else none":                                  {slots: []ChecklistSlot{{Country: "AT"}}, urls: "[]", coinPhoto: "[]"},
+		// Numista's thumbnails are not always shown: the collection's photos instead.
+		"not Numista's": {slots: []ChecklistSlot{{Country: "GB", ImageURL: "https://en.numista.com/catalogue/photos/royaume-uni/1-180.jpg", CoinImage: "coins/gb.jpg"}}, urls: "[]", coinPhoto: "[coins/gb.jpg]"},
 	} {
 		urls, coinImages := ChecklistCovers(test.slots, test.oneCoin)
 		if fmt.Sprint(urls) != test.urls || fmt.Sprint(coinImages) != test.coinPhoto {

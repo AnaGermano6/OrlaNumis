@@ -46,4 +46,15 @@ describe('DesktopCollectionHeader layout', () => {
     await open.get('[data-testid="collection-more-toggle"]').trigger('click')
     expect(open.get('[data-testid="collection-more-toggle"]').text()).toBe('Mais filtros (2)')
   })
+
+  it('turns every filter off at once, the button shown while one is on', async () => {
+    const wrapper = mountHeader()
+    expect(wrapper.find('[data-testid="clear-filters"]').exists()).toBe(false)
+
+    await wrapper.setProps({ activeFilters: 2 })
+    const clear = wrapper.get('[data-testid="clear-filters"]')
+    expect(clear.text()).toBe('Limpar filtros')
+    await clear.trigger('click')
+    expect(wrapper.emitted('clear')).toHaveLength(1)
+  })
 })

@@ -49,6 +49,28 @@ func (r *NumistaUsageRepository) Add(month, kind string, background bool, at tim
 	}).Create(&usage).Error
 }
 
+// AddKey counts one more request in month made with a key, by its fingerprint.
+func (r *NumistaUsageRepository) AddKey(month, keyID string, at time.Time) error {
+	usage := models.NumistaKeyUsage{Month: month, KeyID: keyID, Requests: 1, UpdatedAt: at}
+	return r.db.Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "month"}, {Name: "key_id"}},
+		DoUpdates: clause.Assignments(map[string]any{"requests": gorm.Expr("requests + 1"), "updated_at": at}),
+	}).Create(&usage).Error
+}
+
+// KeyMonth is the month's count of each key counted apart, by fingerprint.
+func (r *NumistaUsageRepository) KeyMonth(month string) (map[string]int, error) {
+	rows := []models.NumistaKeyUsage{}
+	if err := r.db.Where("month = ?", month).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	counts := map[string]int{}
+	for _, row := range rows {
+		counts[row.KeyID] = row.Requests
+	}
+	return counts, nil
+}
+
 // Month is the month's count, all zero when no request was made.
 func (r *NumistaUsageRepository) Month(month string) (models.NumistaUsage, error) {
 	usage := models.NumistaUsage{Month: month}

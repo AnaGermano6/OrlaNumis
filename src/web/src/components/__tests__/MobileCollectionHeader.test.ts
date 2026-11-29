@@ -80,4 +80,17 @@ describe('MobileCollectionHeader', () => {
     await wrapper.get('[data-testid="gallery-view-swipe"]').trigger('click')
     expect(wrapper.emitted('update:viewMode')?.at(-1)).toEqual(['swipe'])
   })
+
+  it('turns every filter off from the sheet, while one is on', async () => {
+    const wrapper = mountHeader({ menuOpen: true })
+    const clear = () => wrapper.get('[data-testid="gallery-filters-clear"]')
+    expect(clear().text()).toBe('Clear filters')
+    expect(clear().attributes('disabled')).toBeDefined()
+
+    await wrapper.setProps({ activeFilters: 3 })
+    expect(clear().attributes('disabled')).toBeUndefined()
+    await clear().trigger('click')
+    expect(wrapper.emitted('clear')).toHaveLength(1)
+    wrapper.unmount()
+  })
 })

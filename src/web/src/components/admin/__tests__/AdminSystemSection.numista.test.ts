@@ -79,7 +79,7 @@ describe('AdminSystemSection Numista configuration and health', () => {
     expect(group.attributes('aria-labelledby')).toBe('numista-section-heading')
     expect(group.get('#numista-section-heading').text()).toBe('Numista')
     expect(group.get('input#numista-api-key').exists()).toBe(true)
-    expect(group.findAll('input[type="number"]')).toHaveLength(6)
+    expect(group.findAll('input[type="number"]')).toHaveLength(7)
 
     const limits = group.get('fieldset')
     const healthSection = group.get('section[aria-labelledby="numista-health-heading"]')
@@ -137,6 +137,7 @@ describe('AdminSystemSection Numista configuration and health', () => {
       ['NumistaSearchResultLimit', '1', '50', '20'],
       ['NumistaSearchTimeoutSeconds', '1', '10', '4'],
       ['NumistaDetailTimeoutSeconds', '1', '10', '3'],
+      ['NumistaCatalogueDailyRequests', '10', '1000', '50'],
     ] as const
 
     for (const [name, min, max, value] of bounds) {
@@ -152,6 +153,7 @@ describe('AdminSystemSection Numista configuration and health', () => {
     await wrapper.find<HTMLInputElement>('#numista-api-key').setValue('updated-key')
     await wrapper.find<HTMLInputElement>('input[name="NumistaSearchTTLHours"]').setValue('48')
     await wrapper.find<HTMLInputElement>('input[name="NumistaDetailTTLHours"]').setValue('336')
+    await wrapper.find<HTMLInputElement>('input[name="NumistaCatalogueDailyRequests"]').setValue('200')
     await wrapper.find('form').trigger('submit')
 
     const payload = wrapper.emitted('save')?.at(-1)?.[0]
@@ -163,6 +165,7 @@ describe('AdminSystemSection Numista configuration and health', () => {
       numistaSearchResultLimit: '20',
       numistaSearchTimeoutSeconds: '4',
       numistaDetailTimeoutSeconds: '3',
+      numistaCatalogueDailyRequests: '200',
     })
   })
 
@@ -319,6 +322,69 @@ describe('AdminSystemSection Numista configuration and health', () => {
     expect(paused.get('[data-testid="numista-usage"]').text()).toContain('Past 1,800: the catalogue, market values and country filling wait for next month')
     // Before the kinds are counted, none is shown.
     expect(paused.find('[data-testid="numista-usage-kinds"]').exists()).toBe(false)
+  })
+
+  it('saves reserve keys, as many as wanted, and shows each key\'s count', async () => {
+    const health = (await mocks.getAdminNumistaHealth()).data
+    mocks.getAdminNumistaHealth.mockReset().mockResolvedValue({
+      data: { ...health, usage: { month: '2026-11', requests: 4300, limit: 6000, pauseAt: 5800, backgroundPaused: false, keys: [
+        { slot: 1, requests: 2000, limit: 2000, pausedUntil: '2026-11-29T13:00:00Z' },
+        { slot: 2, requests: 2000, limit: 2000 },
+        { slot: 3, requests: 300, limit: 2000 },
+      ] } },
+    })
+    const wrapper = mount(AdminSystemSection, { props: { ...baseProps(), numistaReserveApiKey: 'reserve-a\nreserve-b' } })
+    await flushPromises()
+
+    const fields = () => wrapper.findAll<HTMLInputElement>('[data-testid="numista-reserve-api-key"]')
+    expect(fields().map((field) => [field.attributes('type'), field.element.value])).toEqual([['password', 'reserve-a'], ['password', 'reserve-b']])
+    expect(wrapper.text()).toContain("Used in their order once the key before reaches its month's quota")
+    const keys = wrapper.get('[data-testid="numista-usage-keys"]').findAll('li').map((key) => key.text())
+    expect(keys[0]).toContain('First key: 2,000 of 2,000 · refused until')
+    expect(keys.slice(1)).toEqual(['Reserve key 1: 2,000 of 2,000', 'Reserve key 2: 300 of 2,000'])
+    expect(wrapper.get('[data-testid="numista-usage"]').text()).toContain('4,300 of 6,000')
+
+    // One more, the first taken away, one left blank: saved one a line, in their order.
+    await wrapper.get('[data-testid="numista-reserve-api-key-add"]').trigger('click')
+    await fields()[2]!.setValue('reserve-c')
+    await wrapper.get('[data-testid="numista-reserve-api-key-add"]').trigger('click')
+    await wrapper.findAll('[data-testid="numista-reserve-api-key-remove"]')[0]!.trigger('click')
+    expect(fields().map((field) => field.element.value)).toEqual(['reserve-b', 'reserve-c', ''])
+    await wrapper.find('form').trigger('submit')
+    expect(wrapper.emitted('save')?.at(-1)?.[0]).toMatchObject({ numistaApiKey: 'password-field-only', numistaReserveApiKey: 'reserve-b\nreserve-c' })
+
+    // One key alone: no count by key.
+    mocks.getAdminNumistaHealth.mockReset().mockResolvedValue({
+      data: { ...health, usage: { month: '2026-11', requests: 10, limit: 2000, pauseAt: 1800, backgroundPaused: false, keys: [{ slot: 1, requests: 10, limit: 2000 }] } },
+    })
+    const single = mount(AdminSystemSection, { props: baseProps() })
+    await flushPromises()
+    expect(single.find('[data-testid="numista-usage-keys"]').exists()).toBe(false)
+    expect(single.findAll('[data-testid="numista-reserve-api-key"]')).toHaveLength(0)
+  })
+
+  it("updates the month's count by itself every half minute, while the page is in sight", async () => {
+    vi.useFakeTimers()
+    try {
+      const health = (await mocks.getAdminNumistaHealth()).data
+      mocks.getAdminNumistaHealth.mockReset().mockResolvedValue({ data: { ...health, usage: { month: '2026-11', requests: 100, limit: 2000, pauseAt: 1800, backgroundPaused: false } } })
+      const wrapper = mount(AdminSystemSection, { props: baseProps() })
+      await flushPromises()
+      expect(wrapper.get('[data-testid="numista-usage"]').text()).toContain('100 of 2,000')
+
+      mocks.getAdminNumistaHealth.mockResolvedValue({ data: { ...health, usage: { month: '2026-11', requests: 150, limit: 2000, pauseAt: 1800, backgroundPaused: false } } })
+      await vi.advanceTimersByTimeAsync(30_000)
+      await flushPromises()
+      expect(wrapper.get('[data-testid="numista-usage"]').text()).toContain('150 of 2,000')
+      const calls = mocks.getAdminNumistaHealth.mock.calls.length
+
+      // Gone from the page: no more readings.
+      wrapper.unmount()
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(mocks.getAdminNumistaHealth.mock.calls.length).toBe(calls)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('shows what the requests asked for, and that none is sent after a refusal for the quota', async () => {

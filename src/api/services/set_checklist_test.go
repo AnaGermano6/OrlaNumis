@@ -34,6 +34,7 @@ func TestParseChecklistDefinition(t *testing.T) {
 		{map[string]interface{}{"source": "challenge", "challenge": "annual-series", "country": "PT", "year": 1990}, "error"},
 		{map[string]interface{}{"source": "challenge", "challenge": "annual-series", "year": 2002}, "error"},
 		{map[string]interface{}{"source": "challenge", "challenge": "every-coin"}, "error"},
+		{map[string]interface{}{"source": "challenge", "challenge": "extinct-countries", "country": "PT", "year": 1950}, "challenge   0 extinct-countries 0"},
 		{map[string]interface{}{"source": "wishlist"}, "error"},
 		{map[string]interface{}{"source": "catalogue", "country": 7}, "error"},
 	} {

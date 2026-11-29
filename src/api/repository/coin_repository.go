@@ -1059,6 +1059,7 @@ func (r *CoinRepository) DenominationCounts(userID uint, kind string) ([]Denomin
 type CoinNumistaType struct {
 	CoinID        uint
 	Country       string
+	Year          *int
 	NumistaTypeID string
 	// Circulation is the coin's circulation set by hand, if any.
 	Circulation string
@@ -1069,7 +1070,7 @@ type CoinNumistaType struct {
 func (r *CoinRepository) CollectionNumistaTypes(userID uint) ([]CoinNumistaType, error) {
 	var refs []CoinNumistaType
 	err := r.db.Model(&models.Coin{}).Scopes(ActiveCollection(userID)).
-		Select(`coins.id AS coin_id, COALESCE(coins.country, '') AS country, COALESCE(coins.circulation, '') AS circulation,
+		Select(`coins.id AS coin_id, COALESCE(coins.country, '') AS country, coins.year AS year, COALESCE(coins.circulation, '') AS circulation,
 			COALESCE((SELECT TRIM(r.number) FROM coin_references r
 				WHERE r.coin_id = coins.id AND LOWER(r.catalog) = 'numista' ORDER BY r.id LIMIT 1), '') AS numista_type_id`).
 		Order("coins.id").Scan(&refs).Error
@@ -1101,14 +1102,25 @@ func (r *CoinRepository) CollectionFaceValueRows(userID uint, kind string) ([]Co
 	return rows, err
 }
 
-// DistinctCountries lists the countries of the user's coins (any, wishlist
-// included), as written on the coins.
-func (r *CoinRepository) DistinctCountries(userID uint) ([]string, error) {
-	var countries []string
-	err := r.db.Model(&models.Coin{}).Scopes(OwnedBy(userID)).
-		Where("TRIM(COALESCE(country, '')) <> ''").
-		Distinct().Pluck("TRIM(country)", &countries).Error
-	return countries, err
+// CoinCountryYear is a coin's country and year.
+type CoinCountryYear struct {
+	CoinID  uint
+	Country string
+	Year    *int
+}
+
+// CoinCountryYears lists the country and year of each of the user's items
+// with a country (the wishlist's too), of a kind ("" for any).
+func (r *CoinRepository) CoinCountryYears(userID uint, kind string, wishlist *bool) ([]CoinCountryYear, error) {
+	var rows []CoinCountryYear
+	query := r.db.Model(&models.Coin{}).Scopes(OwnedBy(userID), OfKind(kind)).
+		Select("coins.id AS coin_id, TRIM(coins.country) AS country, coins.year AS year").
+		Where("TRIM(COALESCE(coins.country, '')) <> ''")
+	if wishlist != nil {
+		query = query.Where("coins.is_wishlist = ?", *wishlist)
+	}
+	err := query.Order("coins.id").Scan(&rows).Error
+	return rows, err
 }
 
 // CollectionSummary holds the headline numbers of the user's collection

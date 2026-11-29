@@ -211,6 +211,7 @@ func registerProtectedRoutes(api *gin.RouterGroup, d *appDeps) {
 		protected.POST("/coins/:id/official-photos", officialPhotosRateLimit, officialPhotos.Add)
 		coinCountryHandler := handlers.NewCoinCountryHandler(d.coinRepo, services.NewCoinCountryService(d.coinRepo, numistaCatalogSvc))
 		protected.GET("/coins/countries", coinCountryHandler.Countries)
+		protected.GET("/coins/extinct-countries", coinCountryHandler.ExtinctCountries)
 		protected.GET("/coins/denominations", coinCountryHandler.Denominations)
 		protected.GET("/coins/periods", coinCountryHandler.Periods)
 		protected.GET("/coins/wishlist-filters", coinCountryHandler.WishlistFilters)
@@ -223,7 +224,7 @@ func registerProtectedRoutes(api *gin.RouterGroup, d *appDeps) {
 		faceValues := services.NewCollectionFaceValueService(d.coinRepo, numistaCatalogSvc)
 		protected.GET("/coins/summary", handlers.NewCollectionSummaryHandler(d.coinRepo).WithExchangeRates(d.exchangeRates).WithSettings(d.settingsSvc).WithCirculation(coinCirculation).WithFaceValues(faceValues).Summary)
 		// New and upcoming coins: the ECB's €2 commemoratives and the mints' collector coins.
-		coinReleases := services.NewCoinReleasesService(ecbCoinPhotos, incmCoinPhotos, mdpCoinPhotos, moeCoinPhotos).WithNumista(numistaCatalogSvc).WithLogger(d.logger)
+		coinReleases := services.NewCoinReleasesService(ecbCoinPhotos, incmCoinPhotos, mdpCoinPhotos, moeCoinPhotos).WithNumista(numistaCatalogSvc).WithCurrencies().WithNumistaKeys(d.numistaUsage.KeyCount).WithDailyShare(d.settingsSvc.NumistaCatalogueDailyRequests).WithLogger(d.logger)
 		coinReleasesHandler := handlers.NewCoinReleasesHandler(coinReleases, d.coinRepo, coinPhotoSearch)
 		protected.GET("/coin-releases", coinReleasesHandler.Releases)
 		// The Numista type of a release, to fill in the coin added from it.
@@ -261,8 +262,11 @@ func registerProtectedRoutes(api *gin.RouterGroup, d *appDeps) {
 			return nil, nil
 		})
 		// Every €2 commemorative and the mints' collector coins, by country.
-		coinCatalogue := handlers.NewCoinCatalogueHandler(coinReleases, d.coinRepo, coinPhotoSearch).WithOverrides(catalogueOverrides)
+		coinCatalogue := handlers.NewCoinCatalogueHandler(coinReleases, d.coinRepo, coinPhotoSearch).WithOverrides(catalogueOverrides).WithNumista(numistaCatalogSvc)
 		protected.GET("/coin-catalogue/countries", coinCatalogue.Countries)
+		// Every euro coin by country, for a grid; a circulation coin's mintages from Numista.
+		protected.GET("/coin-catalogue/euro-grid", coinCatalogue.EuroGrid)
+		protected.GET("/coin-catalogue/euro-grid/mintages", coinCatalogue.EuroGridMintages)
 		protected.GET("/coin-catalogue/joint-issues", coinCatalogue.JointIssues)
 		protected.GET("/coin-catalogue", coinCatalogue.Country)
 		// Each user's coins hidden from the catalogue, or joined to another.

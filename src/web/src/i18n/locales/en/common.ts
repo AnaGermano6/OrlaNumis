@@ -58,6 +58,7 @@ export default {
   searching: 'Searching...',
   reset: 'Reset',
   clear: 'Clear',
+  clearFilters: 'Clear filters',
   image: 'Image',
   download: 'Download',
   adding: 'Adding...',

@@ -85,14 +85,15 @@ func numistaBackground(ctx context.Context) bool {
 	return background
 }
 
-// NumistaUsageRecorder counts the requests made and tells when the
-// background ones should wait, and when none should be sent because Numista
-// refused one for its quota.
+// NumistaUsageRecorder counts the requests made with each key (slot 1 the
+// first, 2 the reserve) and tells which key a request may use: none while
+// Numista refuses it for its quota, a key with another after it until its
+// quota is used up, and the last in the background until its share.
 type NumistaUsageRecorder interface {
-	Record(kind string, background bool)
-	BackgroundPaused() bool
-	Refused(retryAfter time.Duration)
-	RefusingUntil() time.Time
+	Record(slot int, kind string, background bool)
+	Refused(slot int, retryAfter time.Duration)
+	RefusingUntil(slot int) time.Time
+	Usable(slot, last int, background bool) bool
 }
 
 // numistaRequestKind tells what a request path asks for, as the monthly
@@ -131,8 +132,11 @@ func (r *numistaOperationRecorder) Result() NumistaClientOperation {
 }
 
 type NumistaClientConfig struct {
-	BaseURL       string
-	HTTPClient    *http.Client
+	BaseURL    string
+	HTTPClient *http.Client
+	// APIKeys are the keys in the order they are used (the first, then the
+	// reserve), "" where one is not set; APIKey is a single key's.
+	APIKeys       func() []string
 	APIKey        func() string
 	SearchTimeout func() time.Duration
 	DetailTimeout func() time.Duration
@@ -143,7 +147,7 @@ type NumistaClientConfig struct {
 type HTTPNumistaClient struct {
 	baseURL       string
 	client        *http.Client
-	apiKey        func() string
+	apiKeys       func() []string
 	searchTimeout func() time.Duration
 	detailTimeout func() time.Duration
 	retryJitter   func(minimum, maximum time.Duration) time.Duration
@@ -169,8 +173,12 @@ func NewHTTPNumistaClient(config NumistaClientConfig) (*HTTPNumistaClient, error
 	if config.HTTPClient == nil {
 		config.HTTPClient = &http.Client{}
 	}
-	if config.APIKey == nil {
-		config.APIKey = func() string { return "" }
+	if config.APIKeys == nil {
+		single := config.APIKey
+		if single == nil {
+			single = func() string { return "" }
+		}
+		config.APIKeys = func() []string { return []string{single()} }
 	}
 	if config.SearchTimeout == nil {
 		config.SearchTimeout = func() time.Duration { return 4 * time.Second }
@@ -187,7 +195,7 @@ func NewHTTPNumistaClient(config NumistaClientConfig) (*HTTPNumistaClient, error
 		config.RetrySleeper = sleepForNumistaRetry
 	}
 	return &HTTPNumistaClient{
-		baseURL: baseURL, client: config.HTTPClient, apiKey: config.APIKey,
+		baseURL: baseURL, client: config.HTTPClient, apiKeys: config.APIKeys,
 		searchTimeout: config.SearchTimeout, detailTimeout: config.DetailTimeout,
 		retryJitter: config.RetryJitter, retrySleeper: config.RetrySleeper,
 	}, nil
@@ -316,22 +324,54 @@ func (c *HTTPNumistaClient) get(ctx context.Context, path string, timeout time.D
 	return c.getLimited(ctx, path, timeout, numistaResponseLimit)
 }
 
+// getLimited asks Numista with the first key a request may use: the next
+// one when Numista refuses a key's request for its quota, or its month's
+// quota is used up; when none may, the request fails as Numista's quota
+// would.
 func (c *HTTPNumistaClient) getLimited(ctx context.Context, path string, timeout time.Duration, limit int) ([]byte, error) {
-	apiKey := strings.TrimSpace(c.apiKey())
-	if apiKey == "" {
+	keys := c.apiKeys()
+	last := 0
+	for i, key := range keys {
+		if strings.TrimSpace(key) != "" {
+			last = i + 1
+		}
+	}
+	if last == 0 {
 		return nil, &NumistaError{Kind: NumistaErrorUnconfigured}
 	}
-	if c.usage != nil {
-		// Numista refused a request for its quota a moment ago: asking again
-		// now would only be refused, and counted.
-		if until := c.usage.RefusingUntil(); !until.IsZero() {
-			seconds := max(1, int(time.Until(until).Seconds()))
-			return nil, &NumistaError{Kind: NumistaErrorQuotaLimited, RetryAfterSeconds: &seconds}
+	var refusal error = &NumistaError{Kind: NumistaErrorQuotaLimited}
+	for i, key := range keys {
+		slot, key := i+1, strings.TrimSpace(key)
+		if key == "" {
+			continue
 		}
-		if numistaBackground(ctx) && c.usage.BackgroundPaused() {
-			return nil, &NumistaError{Kind: NumistaErrorQuotaLimited}
+		if c.usage != nil {
+			// Numista refused this key's request for its quota a moment ago:
+			// asking again now would only be refused, and counted.
+			if until := c.usage.RefusingUntil(slot); !until.IsZero() {
+				seconds := max(1, int(time.Until(until).Seconds()))
+				refusal = &NumistaError{Kind: NumistaErrorQuotaLimited, RetryAfterSeconds: &seconds}
+				continue
+			}
+			if !c.usage.Usable(slot, last, numistaBackground(ctx)) {
+				continue
+			}
 		}
+		body, err := c.send(ctx, path, timeout, limit, key, slot)
+		var numistaErr *NumistaError
+		if errors.As(err, &numistaErr) && numistaErr.Kind == NumistaErrorQuotaLimited && slot < last {
+			// The next key may still be answered.
+			refusal = err
+			continue
+		}
+		return body, err
 	}
+	return nil, refusal
+}
+
+// send asks Numista with one key (slot its place), once more after a
+// failure worth trying again.
+func (c *HTTPNumistaClient) send(ctx context.Context, path string, timeout time.Duration, limit int, apiKey string, slot int) ([]byte, error) {
 	requestCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
@@ -344,7 +384,7 @@ func (c *HTTPNumistaClient) getLimited(ctx context.Context, path string, timeout
 		req.Header.Set("Numista-API-Key", apiKey)
 		recordNumistaAttempt(ctx)
 		if c.usage != nil {
-			c.usage.Record(numistaRequestKind(path), numistaBackground(ctx))
+			c.usage.Record(slot, numistaRequestKind(path), numistaBackground(ctx))
 		}
 		resp, err := c.client.Do(req)
 		if err != nil {
@@ -381,7 +421,7 @@ func (c *HTTPNumistaClient) getLimited(ctx context.Context, path string, timeout
 			if numistaErr.RetryAfterSeconds != nil {
 				retryAfter = time.Duration(*numistaErr.RetryAfterSeconds) * time.Second
 			}
-			c.usage.Refused(retryAfter)
+			c.usage.Refused(slot, retryAfter)
 		}
 		return nil, err
 	}

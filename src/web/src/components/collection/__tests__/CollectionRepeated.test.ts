@@ -70,6 +70,21 @@ describe('CollectionRepeated (the trade list)', () => {
     expect(wrapper.get('[data-testid="trade-no-match"]').text()).toBe('Nenhuma repetida corresponde à pesquisa.')
   })
 
+  it('turns the country off, offered while one is chosen, keeping the search', async () => {
+    const wrapper = render()
+    await flushPromises()
+    expect(wrapper.find('[data-testid="clear-filters"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="trade-search"] input').setValue('euro')
+    await wrapper.get('[data-testid="trade-country"]').setValue('Portugal')
+    expect(titles(wrapper)).toEqual(['2 euro 2022 – Erasmus'])
+    await wrapper.get('[data-testid="clear-filters"]').trigger('click')
+    expect((wrapper.get('[data-testid="trade-country"]').element as HTMLSelectElement).value).toBe('')
+    expect((wrapper.get('[data-testid="trade-search"] input').element as HTMLInputElement).value).toBe('euro')
+    expect(titles(wrapper)).toHaveLength(2)
+    expect(wrapper.find('[data-testid="clear-filters"]').exists()).toBe(false)
+  })
+
   it('changes how many to trade by its quantity alone, down to none (it stays until opened again)', async () => {
     mocks.updateCoinQuantity.mockResolvedValue({ data: {} })
     const wrapper = render()

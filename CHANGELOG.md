@@ -4,6 +4,49 @@ Each version's section is its release notes: the release workflow publishes
 it on GitHub, and **Admin → Updates** shows it to the apps that can update.
 Versions follow [Semantic Versioning](https://semver.org).
 
+## [1.7.0] - 2026-11-29
+
+### Added
+- A euro grid in Conjuntos › Grelha do euro: each euro country's
+  circulation coins, value by value with the ECB's pictures (the common
+  sides first), and its €2 commemoratives year by year. The collection's
+  coins are ticked, those not had have the wishlist's heart, and a coin
+  opens what is known of it: Numista's mintages year by year, or the ECB's
+  volume. Filters by country, year and state; on a phone they are behind
+  the floating magnifier, with a slider to make the grid larger or smaller.
+- Countries that no longer exist: 98 of them, in three groups (the 20th
+  century's, empires and old states, colonies). A set "Uma moeda de cada
+  país extinto" has a place for each, with its flag and years, and the
+  wishlist's heart. Estatísticas › Países extintos says how many the
+  collection has, in all and in each group, with each country's years and
+  the countries it is part of today, and opens a country's coins in the
+  gallery. A colony with today's country's name (Angola, Macau) counts by
+  its coin's year.
+- The commemorative catalogue and Novos lançamentos have the coins of
+  other currencies (the tab "Fora do euro"): Germany's, France's, Spain's
+  and Italy's commemoratives before the euro, and those of 21 countries
+  outside it (the United Kingdom, Switzerland, the United States, Canada,
+  Australia…), read from Numista a little every day. Their pictures are
+  Numista's, where the browser can show them; otherwise the coin's icon.
+- Any number of Numista keys: reserve keys in Admin › Sistema take over one
+  after another when a key's month is used up; each key's requests this
+  month are counted, and refresh by themselves; how many requests a day
+  each key spends on the catalogue can be set.
+- "Limpar filtros" in every filter section, on a phone too.
+
+### Changed
+- The statistics' count of extinct countries reads "Extintos: 5 de 98" and
+  opens their page; each country counts once, however its coins write it.
+- A colony's coins from before its independence count as of a country that
+  no longer exists, and as no longer legal tender.
+- Novos lançamentos' filters are in a row under its lists, as the
+  catalogue's; on a phone, behind the floating magnifier.
+- On a phone, the map's continents are in its options, each continent's
+  coins and value are shown as figures, and its countries as a list to
+  choose from.
+- On a phone, adding a coin opens the form, as for a banknote; the photo
+  mode is offered only with the AI set up.
+
 ## [1.6.0] - 2026-11-28
 
 ### Changed

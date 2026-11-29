@@ -79,6 +79,19 @@ describe('SetSimpleFilters', () => {
     expect(wrapper.get('[data-testid="filter-classification-commemorative"]').attributes('aria-pressed')).toBe('true')
   })
 
+  it('turns every filter off at once, offered while one is on, keeping coins or banknotes', async () => {
+    const wrapper = mountFilters({ ...emptyFilters(), kind: 'banknote' })
+    await flushPromises()
+    expect(wrapper.find('[data-testid="clear-filters"]').exists()).toBe(false)
+
+    await wrapper.get('#filterYearFrom').setValue('2002')
+    await wrapper.get('#filterPresentation').setValue('coincard')
+    await wrapper.get('[data-testid="clear-filters"]').trigger('click')
+    expect(wrapper.props('modelValue')).toEqual({ ...emptyFilters(), kind: 'banknote' })
+    expect((wrapper.get('#filterYearFrom').element as HTMLInputElement).value).toBe('')
+    expect(wrapper.find('[data-testid="clear-filters"]').exists()).toBe(false)
+  })
+
   it('suggests face values as one types', async () => {
     const wrapper = mountFilters()
     await flushPromises()

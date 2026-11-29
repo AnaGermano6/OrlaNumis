@@ -12,6 +12,7 @@ const messages: Messages['map'] = {
     offMap: { one: '{count} fora do mapa', other: '{count} fora do mapa' },
     resetView: 'Ver o mundo todo',
     listTitle: 'Países',
+    everyPlace: 'Todos os países',
     search: 'Procurar país',
     noMatch: 'Nenhum país com esse nome.',
     offMapMark: 'Fora do mapa',
@@ -28,6 +29,7 @@ const messages: Messages['map'] = {
     withoutCountry: { one: '{count} sem país', other: '{count} sem país' },
   },
   controls: {
+    continent: 'Continente',
     title: 'Opções do mapa',
     colorBy: 'Cor por',
     metricCoins: 'Número de moedas',
@@ -52,7 +54,6 @@ const messages: Messages['map'] = {
     layers: 'Camadas',
     mints: 'Casas da moeda',
     extinct: 'Países extintos no território atual',
-    clearFilters: 'Limpar filtros',
     filtered: '{shown} de {total} moedas com estes filtros',
     nonCirculating: 'Não circulantes (coleção)',
   },

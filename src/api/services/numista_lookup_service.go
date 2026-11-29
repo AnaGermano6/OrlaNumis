@@ -106,7 +106,7 @@ func (s *NumistaLookupService) lookupAttempt(
 		Candidates: []models.NumistaCandidate{}, Stage: "broad", QuerySource: request.QuerySource,
 		SearchAttempt: attempt, SearchAttemptCount: 1,
 	}
-	if strings.TrimSpace(s.settings.GetSetting(SettingNumistaAPIKey)) == "" {
+	if !NumistaKeySet(s.settings) {
 		outcome.Status = models.NumistaStatusUnconfigured
 		outcome.GuidanceCode = "numista_configuration_required"
 		s.recordLookup(request, outcome, start, nil)
@@ -177,7 +177,7 @@ func (s *NumistaLookupService) LookupDetail(
 	}
 	start := s.clock.Now()
 	correlation := "detail:" + strconv.Itoa(id)
-	if strings.TrimSpace(s.settings.GetSetting(SettingNumistaAPIKey)) == "" {
+	if !NumistaKeySet(s.settings) {
 		err := &NumistaError{Kind: NumistaErrorUnconfigured}
 		s.recordDetailReuse(path, correlation, start, nil, models.NumistaStatusUnconfigured, err)
 		return models.NumistaCandidate{}, nil, err

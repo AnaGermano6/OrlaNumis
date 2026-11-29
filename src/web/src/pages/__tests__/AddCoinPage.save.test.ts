@@ -8,7 +8,7 @@ import CoinLookupCaptureWizard from '@/components/coin-lookup/CoinLookupCaptureW
 const mocks = vi.hoisted(() => ({
   draft: vi.fn(), commit: vi.fn(), upload: vi.fn(), add: vi.fn(), alert: vi.fn(),
   push: vi.fn(), replace: vi.fn(), update: vi.fn(), extract: vi.fn(), normalize: vi.fn(), stopCamera: vi.fn(), isMobile: true,
-  confirm: vi.fn(), official: vi.fn(),
+  confirm: vi.fn(), official: vi.fn(), ai: true,
 }))
 vi.mock('vue-router', async (importOriginal) => {
   const actual = await importOriginal<typeof import('vue-router')>()
@@ -22,6 +22,10 @@ vi.mock('@/stores/coins', () => ({ useCoinsStore: () => ({ addCoin: mocks.add })
 vi.mock('@/composables/useLayout', async () => {
   const { ref } = await import('vue')
   return { useLayout: () => ({ isMobile: ref(mocks.isMobile) }) }
+})
+vi.mock('@/composables/useAiAvailability', async () => {
+  const { ref } = await import('vue')
+  return { useAiAvailability: () => ({ aiAvailable: ref(mocks.ai) }) }
 })
 vi.mock('@/utils/galleryImage', () => ({ normalizeGalleryImage: mocks.normalize }))
 vi.mock('@/composables/useDialog', () => ({ useDialog: () => ({ showAlert: mocks.alert, showConfirm: mocks.confirm }) }))
@@ -67,9 +71,11 @@ async function draft(wrapper: ReturnType<typeof render>) {
   await click(wrapper, 'Generate Intake Draft')
 }
 
-async function useManualMode(wrapper: ReturnType<typeof render>) {
-  await wrapper.get('[aria-label="Use manual entry"]').trigger('click')
-  await flushPromises()
+// The page opens typed in, on a phone too: from photos is chosen.
+async function renderAssisted() {
+  const wrapper = render()
+  await click(wrapper, 'AI Assist Mode')
+  return wrapper
 }
 
 async function selectImage(wrapper: ReturnType<typeof render>, file: File) {
@@ -84,6 +90,7 @@ describe('Add Coin save workflow', () => {
     vi.clearAllMocks()
     mocks.official.mockResolvedValue({ data: { images: [] } })
     mocks.isMobile = true
+    mocks.ai = true
     mocks.normalize.mockImplementation(async (file: File) => file)
     mocks.draft.mockResolvedValue({ data: {
       draftId: 7, coin: { name: 'Denarius', category: 'Roman', material: 'Silver', era: 'Roman Imperial' },
@@ -98,7 +105,7 @@ describe('Add Coin save workflow', () => {
   })
 
   it('does not submit an unsupported invisible AI era', async () => {
-    const wrapper = render()
+    const wrapper = await renderAssisted()
     await draft(wrapper)
     expect(wrapper.text()).toContain('Roman Imperial')
     await wrapper.find('form').trigger('submit')
@@ -148,7 +155,6 @@ describe('Add Coin save workflow', () => {
 
   it('surfaces the server reason for a manual save failure', async () => {
     const wrapper = render()
-    await useManualMode(wrapper)
     mocks.add.mockRejectedValueOnce({ response: { data: { error: 'era is not supported' } } })
     await click(wrapper, 'Save manual')
     expect(mocks.alert).toHaveBeenCalledWith('era is not supported', { title: 'Error' })
@@ -156,7 +162,7 @@ describe('Add Coin save workflow', () => {
   })
 
   it('retries a failed intake image upload without committing the draft again', async () => {
-    const wrapper = render()
+    const wrapper = await renderAssisted()
     await draft(wrapper)
     mocks.upload.mockRejectedValueOnce(new Error('Upload interrupted'))
     await wrapper.find('form').trigger('submit')
@@ -171,7 +177,6 @@ describe('Add Coin save workflow', () => {
 
   it('saves a new coin as one', async () => {
     const wrapper = render()
-    await useManualMode(wrapper)
     await click(wrapper, 'Save manual')
     expect(mocks.add).toHaveBeenCalledWith(expect.objectContaining({ quantity: 1 }))
     wrapper.unmount()
@@ -179,7 +184,6 @@ describe('Add Coin save workflow', () => {
 
   it('retries a manual image upload without creating a duplicate coin', async () => {
     const wrapper = render()
-    await useManualMode(wrapper)
     mocks.upload.mockRejectedValueOnce(new Error('Upload interrupted'))
     await click(wrapper, 'Save manual')
     expect(wrapper.text()).toContain('Coin saved')
@@ -190,7 +194,7 @@ describe('Add Coin save workflow', () => {
   })
 
   it('does not repeat a successful obverse upload when the reverse fails', async () => {
-    const wrapper = render()
+    const wrapper = await renderAssisted()
     const reverse = new File(['reverse'], 'reverse.jpg', { type: 'image/jpeg' })
     wrapper.findComponent({ name: 'InlineCameraCapturePanel' }).vm.$emit('captured', photo, 'obverse')
     await flushPromises()
@@ -207,8 +211,8 @@ describe('Add Coin save workflow', () => {
     wrapper.unmount()
   })
 
-  it('opens the shared wizard in PWA mode and requires only the obverse', () => {
-    const wrapper = render()
+  it('opens the shared wizard in PWA mode and requires only the obverse', async () => {
+    const wrapper = await renderAssisted()
     const wizard = wrapper.getComponent(CoinLookupCaptureWizard)
 
     expect(wizard.props('purpose')).toBe('intake')
@@ -220,6 +224,28 @@ describe('Add Coin save workflow', () => {
     expect(wrapper.get('[aria-label="Add reverse image"]').attributes('disabled')).toBeDefined()
     expect(mocks.draft).not.toHaveBeenCalled()
     wrapper.unmount()
+  })
+
+  it('opens typed in on a phone, as a banknote, with the modes in its header', () => {
+    const wrapper = render()
+    expect(wrapper.findComponent(CoinLookupCaptureWizard).exists()).toBe(false)
+    expect(wrapper.text()).toContain('Save manual')
+    expect(wrapper.get('.desktop-page-context-local header.page-header').findAll('button').map(button => button.text()))
+      .toEqual(['Manual Mode', 'AI Assist Mode', 'Catalog'])
+    wrapper.unmount()
+  })
+
+  it('offers no photo mode without the AI set up, on a phone or a wider screen', () => {
+    mocks.ai = false
+    for (const isMobile of [true, false]) {
+      mocks.isMobile = isMobile
+      const wrapper = render()
+      expect(wrapper.text()).toContain('Save manual')
+      expect(wrapper.get('.desktop-page-context-local header.page-header').findAll('button').map(button => button.text()))
+        .toEqual(['Manual Mode', 'Catalog'])
+      expect(wrapper.find('[aria-label="AI Assist Mode"]').exists()).toBe(false)
+      wrapper.unmount()
+    }
   })
 
   it('preserves the desktop manual default and provides the same assisted wizard', async () => {
@@ -245,7 +271,7 @@ describe('Add Coin save workflow', () => {
   })
 
   it('keeps an optional card separate when the reverse step is skipped', async () => {
-    const wrapper = render()
+    const wrapper = await renderAssisted()
     const card = new File(['card'], 'card.jpg', { type: 'image/jpeg' })
     wrapper.findComponent({ name: 'InlineCameraCapturePanel' }).vm.$emit('captured', photo, 'obverse')
     await flushPromises()
@@ -265,7 +291,7 @@ describe('Add Coin save workflow', () => {
   })
 
   it('normalizes gallery photos and preserves camera origin for each face', async () => {
-    const wrapper = render()
+    const wrapper = await renderAssisted()
     const heic = new File(['gallery'], 'obverse.heic', { type: 'image/heic' })
     mocks.normalize.mockResolvedValueOnce(photo)
     await selectImage(wrapper, heic)
@@ -287,7 +313,7 @@ describe('Add Coin save workflow', () => {
   })
 
   it('reports image preparation failure without creating a draft', async () => {
-    const wrapper = render()
+    const wrapper = await renderAssisted()
     mocks.normalize.mockRejectedValueOnce(new Error('The selected image could not be opened.'))
     await selectImage(wrapper, photo)
 
@@ -298,7 +324,7 @@ describe('Add Coin save workflow', () => {
   })
 
   it('blocks draft generation during preparation and ignores images finishing after unmount', async () => {
-    const wrapper = render()
+    const wrapper = await renderAssisted()
     let resolveImage!: (file: File) => void
     mocks.normalize.mockReturnValueOnce(new Promise<File>(resolve => { resolveImage = resolve }))
     const wizard = wrapper.getComponent(CoinLookupCaptureWizard)
@@ -315,7 +341,7 @@ describe('Add Coin save workflow', () => {
   })
 
   it('releases image previews on replacement, removal, and unmount', async () => {
-    const wrapper = render()
+    const wrapper = await renderAssisted()
     const wizard = wrapper.getComponent(CoinLookupCaptureWizard)
     wizard.vm.$emit('captured', 'obverse', photo)
     await flushPromises()
@@ -333,7 +359,7 @@ describe('Add Coin save workflow', () => {
   })
 
   it('stops the optional-face camera before generating a draft', async () => {
-    const wrapper = render()
+    const wrapper = await renderAssisted()
     await selectImage(wrapper, photo)
     await wrapper.get('[aria-label="Add reverse image"]').trigger('click')
     await click(wrapper, 'Generate Intake Draft')

@@ -218,11 +218,37 @@ definitions:
         example: PT
         type: string
       currency:
-        description: Currency is "PTE" for Portugal's coins in escudos; empty for
-          the euro.
+        description: |-
+          Currency is the coins' currency when not the euro: "PTE" for
+          Portugal's escudos, "DEM", "FRF", "ESP", "ITL" for the currencies the
+          euro replaced, the currency of a country outside it ("GBP", "USD"…).
         enum:
         - ""
         - PTE
+        - DEM
+        - FRF
+        - ESP
+        - ITL
+        - GBP
+        - CHF
+        - USD
+        - CAD
+        - AUD
+        - NZD
+        - PLN
+        - HUF
+        - RON
+        - RUB
+        - BRL
+        - MXN
+        - ARS
+        - JPY
+        - DKK
+        - NOK
+        - GIP
+        - IMP
+        - JEP
+        - GGP
         type: string
       ownedCollector:
         type: integer
@@ -959,7 +985,13 @@ definitions:
       extinctCountries:
         description: |-
           ExtinctCountries counts the collection's countries that no longer exist
-          (USSR, Yugoslavia, Ottoman Empire…); they are among Countries.
+          (USSR, Yugoslavia, Ottoman Empire, Portuguese Angola…), each once
+          however its coins write it, a colony with today's country's name by its
+          coins' years; they are among Countries. ExtinctTotal is how many the
+          app knows (GET /coins/extinct-countries lists them).
+        type: integer
+      extinctTotal:
+        example: 98
         type: integer
       faceValue:
         description: |-
@@ -1073,6 +1105,44 @@ definitions:
       message:
         example: Choose another name and try again.
         type: string
+    type: object
+  handlers.EuroGridCountry:
+    properties:
+      commemoratives:
+        items:
+          $ref: '#/definitions/services.CoinRelease'
+        type: array
+      country:
+        example: BE
+        type: string
+      series:
+        items:
+          $ref: '#/definitions/services.EuroGridSeries'
+        type: array
+    type: object
+  handlers.EuroGridResponse:
+    properties:
+      commonSides:
+        items:
+          $ref: '#/definitions/services.EuroGridSeries'
+        type: array
+      countries:
+        items:
+          $ref: '#/definitions/handlers.EuroGridCountry'
+        type: array
+      values:
+        example:
+        - 2euro
+        - 1euro
+        - 50cent
+        - 20cent
+        - 10cent
+        - 5cent
+        - 2cent
+        - 1cent
+        items:
+          type: string
+        type: array
     type: object
   handlers.ExchangeRatesResponse:
     properties:
@@ -3802,6 +3872,22 @@ definitions:
         description: Year is the Gregorian year for dated issues (negative for BC).
         type: integer
     type: object
+  models.NumistaKeyCount:
+    properties:
+      limit:
+        example: 2000
+        type: integer
+      pausedUntil:
+        description: PausedUntil is set while Numista refuses this key's requests
+          for its quota.
+        type: string
+      requests:
+        example: 1234
+        type: integer
+      slot:
+        example: 1
+        type: integer
+    type: object
   models.NumistaLookupOutcome:
     properties:
       cache:
@@ -3921,6 +4007,11 @@ definitions:
       issues:
         example: 60
         type: integer
+      keys:
+        description: 'Keys are each key''s count: the first''s, then each reserve''s.'
+        items:
+          $ref: '#/definitions/models.NumistaKeyCount'
+        type: array
       limit:
         example: 2000
         type: integer
@@ -4604,7 +4695,20 @@ definitions:
         type: number
       country:
         type: string
+      countryName:
+        description: CountryName is how a coin of it is written (ExtinctCountry's
+          Name).
+        example: União Soviética
+        type: string
       currency:
+        type: string
+      extinct:
+        description: |-
+          Extinct is the country that no longer exists of a slot of the extinct
+          countries' challenge (ExtinctCountry's key), Group its group, Today
+          the ISO codes of the countries it is part of today and Flag the name
+          its flag is drawn by; Year and ToYear are the years it existed.
+        example: ussr
         type: string
       faceValue:
         type: number
@@ -4612,6 +4716,14 @@ definitions:
         items:
           type: number
         type: array
+      flag:
+        type: string
+      group:
+        enum:
+        - twentieth
+        - empires
+        - colonies
+        type: string
       imageUrl:
         description: ImageURL and PageURL show the coin as its source does.
         type: string
@@ -4640,6 +4752,10 @@ definitions:
       toYear:
         description: ToYear is a type's last year, when it was struck over several.
         type: integer
+      today:
+        items:
+          type: string
+        type: array
       wishlist:
         description: |-
           Wishlist is true when a coin of the wishlist is the coin of a slot
@@ -4837,6 +4953,7 @@ definitions:
         enum:
         - ecb
         - mints
+        - others
         type: string
       year:
         description: |-
@@ -4939,6 +5056,73 @@ definitions:
         example: 2024
         type: integer
     type: object
+  services.EuroGridCoin:
+    properties:
+      imageUrl:
+        description: |-
+          ImageURL is the ECB's image; absent when the ECB shows none for the
+          country or the series.
+        type: string
+      ownedYears:
+        items:
+          type: integer
+        type: array
+      value:
+        enum:
+        - 2euro
+        - 1euro
+        - 50cent
+        - 20cent
+        - 10cent
+        - 5cent
+        - 2cent
+        - 1cent
+        example: 2euro
+        type: string
+    type: object
+  services.EuroGridMintageType:
+    properties:
+      issues:
+        items:
+          $ref: '#/definitions/models.NumistaIssueSummary'
+        type: array
+      title:
+        example: 1 Euro (Philippe)
+        type: string
+      typeId:
+        example: 64
+        type: integer
+    type: object
+  services.EuroGridMintages:
+    properties:
+      status:
+        enum:
+        - ok
+        - no_issues
+        - unconfigured
+        - unauthorized
+        - quota_limited
+        - unavailable
+        type: string
+      types:
+        items:
+          $ref: '#/definitions/services.EuroGridMintageType'
+        type: array
+    type: object
+  services.EuroGridSeries:
+    properties:
+      coins:
+        items:
+          $ref: '#/definitions/services.EuroGridCoin'
+        type: array
+      from:
+        example: 2014
+        type: integer
+      to:
+        description: To is its last year; absent while it is still struck.
+        example: 2023
+        type: integer
+    type: object
   services.ExchangeRate:
     properties:
       date:
@@ -4947,6 +5131,86 @@ definitions:
       usdPerEur:
         description: USDPerEUR is how many US dollars one euro buys (e.g. 1.1206).
         type: number
+    type: object
+  services.ExtinctCountriesReport:
+    properties:
+      countries:
+        items:
+          $ref: '#/definitions/services.ExtinctCountryCount'
+        type: array
+      groups:
+        items:
+          $ref: '#/definitions/services.ExtinctGroupCount'
+        type: array
+      owned:
+        example: 12
+        type: integer
+      total:
+        example: 98
+        type: integer
+    type: object
+  services.ExtinctCountryCount:
+    properties:
+      coins:
+        example: 3
+        type: integer
+      flag:
+        description: |-
+          Flag is a name its flag is shown by: its own (a drawing of a country
+          that no longer exists), or the one it flew (a colony its mother
+          country's, Czechoslovakia the Czech Republic's); "" when the app has none.
+        example: União Soviética
+        type: string
+      from:
+        description: From and To are the years it existed (as a coin issuer), roughly.
+        example: 1922
+        type: integer
+      group:
+        enum:
+        - twentieth
+        - empires
+        - colonies
+        type: string
+      key:
+        description: Key names it in the app (its name is the app's, in each language).
+        example: ussr
+        type: string
+      name:
+        description: |-
+          Name is how a coin of it is written so that it counts whatever its
+          year ("Angola Portuguesa", not "Angola").
+        example: União Soviética
+        type: string
+      to:
+        example: 1991
+        type: integer
+      today:
+        description: Today are the ISO codes of the countries it is part of today.
+        example:
+        - RU
+        - UA
+        - BY
+        items:
+          type: string
+        type: array
+      wishlist:
+        example: 1
+        type: integer
+    type: object
+  services.ExtinctGroupCount:
+    properties:
+      group:
+        enum:
+        - twentieth
+        - empires
+        - colonies
+        type: string
+      owned:
+        example: 4
+        type: integer
+      total:
+        example: 23
+        type: integer
     type: object
   services.GeocodeCandidate:
     properties:
@@ -5289,7 +5553,7 @@ info:
   description: REST API for managing a personal coin collection. Supports coin CRUD,
     image uploads, AI-powered analysis, user management, and admin features.
   title: Orla Numis API
-  version: 1.6.0
+  version: 1.7.0
 paths:
   /admin/availability-cycles:
     get:
@@ -7607,17 +7871,46 @@ paths:
         €2 commemoratives (every one the ECB has published since 2004), its €5, €10
         and €20 coins and the collector coins its mint sells (Portugal, France, Austria);
         in escudos (currency PTE), Portugal''s commemorative and collector coins of
-        1911–2001. Each says whether a coin of the collection is it. The coins the
-        user hid, or joined to another, are listed apart.'
+        1911–2001; in another currency (DEM, FRF, ESP, ITL for the currencies the
+        euro replaced; GBP, CHF, USD, CAD, AUD and the others of countries outside
+        it), the country''s commemoratives struck for circulation, from Numista. Each
+        says whether a coin of the collection is it. The coins the user hid, or joined
+        to another, are listed apart.'
       parameters:
       - description: The country's ISO code, e.g. PT
         in: query
         name: country
         required: true
         type: string
-      - description: PTE for Portugal's coins in escudos; the euro coins when omitted
+      - description: 'The coins'' currency (PTE for Portugal''s escudos, DEM, FRF,
+          ESP, ITL, or a country''s outside the euro: GBP, USD…); the euro coins when
+          omitted'
         enum:
         - PTE
+        - DEM
+        - FRF
+        - ESP
+        - ITL
+        - GBP
+        - CHF
+        - USD
+        - CAD
+        - AUD
+        - NZD
+        - PLN
+        - HUF
+        - RON
+        - RUB
+        - BRL
+        - MXN
+        - ARS
+        - JPY
+        - DKK
+        - NOK
+        - GIP
+        - IMP
+        - JEP
+        - GGP
         in: query
         name: currency
         type: string
@@ -7650,13 +7943,19 @@ paths:
       description: 'The countries of the catalogue, each in its currency: the euro
         (every €2 commemorative the ECB has published since 2004, the €5, €10 and
         €20 coins, and the collector coins the mints of Portugal, France and Austria
-        sell) and Portugal''s escudo (its commemorative and collector coins, 1911–2001).
-        Each says how many commemorative and collector coins it lists, and how many
-        of them the user has; a euro country, its €2 commemoratives year by year too.
-        Then, year by year, the euro area''s €2 commemoratives, with how many of each
-        year the collection has; and each euro country''s circulation coins, the eight
-        of each year since its first euro coins, with how many of them the collection
-        has.'
+        sell) Portugal''s escudo (its commemorative and collector coins, 1911–2001),
+        and the commemoratives struck for circulation, from Numista, of the currencies
+        the euro replaced (Germany''s mark, France''s franc, Spain''s peseta, Italy''s
+        lira) and of countries outside it (the United Kingdom, Switzerland, the United
+        States, Canada, Australia, New Zealand, Poland, Hungary, Romania, Russia,
+        Brazil, Mexico, Argentina, Japan, Denmark, Norway, Gibraltar, the Isle of
+        Man, Jersey, Guernsey), read in the background (a share of requests a day)
+        and listed as Numista answers. Each says how many commemorative and collector
+        coins it lists, and how many of them the user has; a euro country, its €2
+        commemoratives year by year too. Then, year by year, the euro area''s €2 commemoratives,
+        with how many of each year the collection has; and each euro country''s circulation
+        coins, the eight of each year since its first euro coins, with how many of
+        them the collection has.'
       produces:
       - application/json
       responses:
@@ -7675,6 +7974,93 @@ paths:
       security:
       - BearerAuth: []
       summary: Countries of the coin catalogue
+      tags:
+      - Coins
+  /coin-catalogue/euro-grid:
+    get:
+      description: 'Each euro country''s coins, for a grid: its circulation coins
+        series by series (a new monarch, pope or design; the ECB''s image of each
+        of the eight coins, and the years of the series the collection has it of),
+        and its €2 commemoratives (every one the ECB has published since 2004, the
+        joint issues included, oldest first, marked when the collection has it, and
+        when the wishlist has it with that wishlist coin). With the eight face values
+        and the common side''s two series (the first map of Europe, and the new one
+        from 2007). The coins the user hid from the catalogue are left out.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handlers.EuroGridResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Every euro coin, by country
+      tags:
+      - Coins
+  /coin-catalogue/euro-grid/mintages:
+    get:
+      description: 'A euro country''s circulation coin of a face value, struck from
+        one year to another (a series of the grid): its Numista types of those years,
+        each with its issues of those years (the year, the mint mark, how many were
+        struck, Numista''s comment). Numista''s answers are kept: its search of a
+        country and value for three months, a type''s issues as the shared cache keeps
+        them.'
+      parameters:
+      - description: The country's ISO code, e.g. BE
+        in: query
+        name: country
+        required: true
+        type: string
+      - description: The face value
+        enum:
+        - 2euro
+        - 1euro
+        - 50cent
+        - 20cent
+        - 10cent
+        - 5cent
+        - 2cent
+        - 1cent
+        in: query
+        name: value
+        required: true
+        type: string
+      - description: The series' first year
+        in: query
+        name: from
+        required: true
+        type: integer
+      - description: The series' last year; still struck when omitted
+        in: query
+        name: to
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/services.EuroGridMintages'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: How many of a euro circulation coin were struck
       tags:
       - Coins
   /coin-catalogue/joint-issues:
@@ -7848,8 +8234,11 @@ paths:
   /coin-releases:
     get:
       description: 'The ECB''s €2 commemorative coins of the latest year it lists,
-        and the collector coins the mints of Portugal (INCM), France (Monnaie de Paris)
-        and Austria (Münze Österreich) sell, of the last twelve months and to come:
+        the collector coins the mints of Portugal (INCM), France (Monnaie de Paris)
+        and Austria (Münze Österreich) sell, of the last twelve months and to come,
+        and (once Numista has listed them) the commemoratives struck for circulation
+        this year and last by the countries outside the euro (the United Kingdom,
+        Switzerland, the United States, Canada, Australia and the others of the catalogue):
         upcoming first, then newest first. Each names its country and says whether
         a coin of the collection is it.'
       produces:
@@ -7997,11 +8386,11 @@ paths:
         in: query
         name: year
         type: integer
-      - description: Only coins of countries that no longer exist (USSR, Yugoslavia,
-          Ottoman Empire…)
+      - description: 'Only coins of countries that no longer exist (USSR, Yugoslavia,
+          Ottoman Empire…): true for all of them, or one''s key (see /coins/extinct-countries)'
         in: query
         name: extinct
-        type: boolean
+        type: string
       - description: Only collection coins issued for circulation and still legal
           tender (current), or no longer legal tender (demonetized), as Numista says
           of their types; collector (non-circulating) coins are not current
@@ -9698,6 +10087,42 @@ paths:
       security:
       - BearerAuth: []
       summary: Export coins as a spreadsheet
+      tags:
+      - Coins
+  /coins/extinct-countries:
+    get:
+      description: Returns every country that no longer exists the app knows (the
+        20th century's, the empires and older states, the colonies), by group, each
+        with the years it existed, the ISO codes of the countries it is part of today,
+        how many of the user's collection items are of it and how many of the wishlist's;
+        how many of them the collection has, in all and in each group. A colony with
+        today's country's name (Angola, Macau) counts by its coins' years.
+      parameters:
+      - description: Only coins or only banknotes (every item when omitted)
+        enum:
+        - coin
+        - banknote
+        in: query
+        name: kind
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/services.ExtinctCountriesReport'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List the countries that no longer exist
       tags:
       - Coins
   /coins/health:

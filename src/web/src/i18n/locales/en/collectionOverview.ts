@@ -29,9 +29,10 @@ export default {
     countriesHint: 'Distinct countries of the pieces in the collection.',
     withoutCountry: { one: '{count} without a country', other: '{count} without a country' },
     extinct: { one: '{count} extinct', other: '{count} extinct' },
+    extinctOf: 'Extinct: {count} of {total}',
     wishlist: 'On the wishlist',
     wishlistHint: 'Coins on the wishlist. Open the list.',
-    extinctHint: 'Countries that no longer exist (USSR, Yugoslavia, Ottoman Empire…). Show their coins.',
+    extinctHint: 'Countries that no longer exist (USSR, Yugoslavia, Ottoman Empire…), of those the app knows. See the extinct countries.',
   },
   distribution: {
     title: 'Coin distribution ({count})',
@@ -97,6 +98,7 @@ export default {
   releases: {
     title: 'New releases',
     sources: 'Source',
+    filtersTitle: 'Filters',
     ecb: '€2 coins',
     filters: {
       all: 'All',
@@ -115,6 +117,8 @@ export default {
     empty: 'Nothing to show with this filter.',
     failed: 'The new releases could not be loaded.',
     mints: 'Collector coins',
+    others: 'Outside the euro',
+    othersNote: 'The commemoratives struck for circulation this year and last by the countries outside the euro (the United Kingdom, Switzerland, the United States, Canada, Australia and others), from Numista, without a picture.',
     country: 'Country',
     metal: 'Metal',
     metals: {
@@ -124,10 +128,8 @@ export default {
       base: 'Base metal',
     },
     status: 'Status',
-    statusOption: 'Status: {status}',
     metalOption: 'Metal: {metal}',
     editions: 'Editions',
-    allEditions: 'Editions: all',
     about: 'Where this list comes from',
     noSpecialEditions: 'No special editions',
     noSpecialEditionsHint: 'Hides the gold coins and those in proof or FDC finish.',

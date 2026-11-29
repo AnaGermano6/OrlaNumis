@@ -118,9 +118,7 @@
         <option value="">{{ t('wishlist.filters.allYears') }}</option>
         <option v-for="option in filterOptions.years" :key="option.year" :value="String(option.year)">{{ formatNumistaYear(option.year) }} ({{ formatNumber(option.count) }})</option>
       </select>
-      <button v-if="filtered" type="button" class="btn btn-ghost btn-sm" data-testid="wishlist-filters-clear" @click="clearFilters">
-        <X :size="14" aria-hidden="true" /> {{ t('wishlist.filters.clear') }}
-      </button>
+      <ClearFiltersButton v-if="filtered" data-testid="wishlist-filters-clear" @clear="clearFilters" />
     </div>
 
     <div v-if="store.loading" class="loading-overlay">
@@ -141,7 +139,7 @@
 
     <div v-else-if="filtered" class="empty-state" data-testid="wishlist-no-match">
       <h3>{{ t('wishlist.filters.noMatch') }}</h3>
-      <button type="button" class="btn btn-secondary mt-3" @click="clearFilters">{{ t('wishlist.filters.clear') }}</button>
+      <button type="button" class="btn btn-secondary mt-3" @click="clearFilters">{{ t('common.clearFilters') }}</button>
     </div>
 
     <div v-else class="empty-state">
@@ -230,6 +228,7 @@ import WishlistURLIntake from '@/components/wishlist/WishlistURLIntake.vue'
 import ShareListDialog from '@/components/collection/ShareListDialog.vue'
 import DesktopPageContext from '@/components/DesktopPageContext.vue'
 import AppIconButton from '@/components/ui/AppIconButton.vue'
+import ClearFiltersButton from '@/components/ui/ClearFiltersButton.vue'
 import { purchaseCoin, checkWishlistAvailability, getWishlistFilters, updateListingStatus, type WishlistFilters } from '@/api/client'
 import type { Coin, AvailabilityRunSummary } from '@/types'
 import { Bot, ShieldCheck, CalendarClock, History, ChevronLeft, Link, ScanLine, Share2, X } from 'lucide-vue-next'

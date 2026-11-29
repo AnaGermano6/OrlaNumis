@@ -1,5 +1,5 @@
 import { ref, onBeforeUnmount, onMounted, watch } from 'vue'
-import { EXTINCT_COUNTRIES } from '@/utils/countryFilter'
+import { extinctQuery, isExtinctFilter } from '@/utils/countryFilter'
 import { useCoinsStore } from '@/stores/coins'
 import { fillCountriesFromNumista, getCoinCountries, getCoinDenominations, getCoinPeriods, getSets, type CoinCountryCount, type CoinDenominationCount, type CoinPeriodCount } from '@/api/client'
 import { COIN_GROUPINGS, type CoinGroupBy } from '@/utils/coinAttributes'
@@ -82,7 +82,7 @@ export function useCollectionFilters() {
   // A country's periods are offered once it is chosen.
   async function loadPeriodOptions() {
     const country = selectedCountry.value
-    if (!country || country === EXTINCT_COUNTRIES) {
+    if (!country || isExtinctFilter(country)) {
       periodOptions.value = []
       return
     }
@@ -162,8 +162,8 @@ export function useCollectionFilters() {
       // Banknotes have their own gallery.
       kind: 'coin' as const,
       denomination: selectedDenomination.value || undefined,
-      country: selectedCountry.value && selectedCountry.value !== EXTINCT_COUNTRIES ? selectedCountry.value : undefined,
-      extinct: selectedCountry.value === EXTINCT_COUNTRIES ? 'true' : undefined,
+      country: selectedCountry.value && !isExtinctFilter(selectedCountry.value) ? selectedCountry.value : undefined,
+      extinct: extinctQuery(selectedCountry.value),
       period: selectedCountry.value && selectedPeriod.value ? selectedPeriod.value : undefined,
       presentation: selectedPresentation.value || undefined,
       rarity: selectedRarity.value || undefined,
@@ -206,10 +206,26 @@ export function useCollectionFilters() {
     void loadPeriodOptions()
   })
 
-  watch([selectedCountry, selectedPeriod, selectedPresentation, selectedRarity, selectedCirculation, selectedCommemorative, selectedClassification, selectedRepeated, selectedUngraded], () => {
+  // One reload however many change at once (every filter cleared).
+  watch([selectedDenomination, selectedSet, selectedCountry, selectedPeriod, selectedPresentation, selectedRarity, selectedCirculation, selectedCommemorative, selectedClassification, selectedRepeated, selectedUngraded], () => {
     page.value = 1
     loadCoins()
   })
+
+  /** Every filter off; the search, the order and the grouping stay. */
+  function clearFilters() {
+    selectedDenomination.value = ''
+    selectedSet.value = ''
+    selectedCountry.value = ''
+    selectedPeriod.value = ''
+    selectedPresentation.value = ''
+    selectedRarity.value = ''
+    selectedCirculation.value = ''
+    selectedCommemorative.value = ''
+    selectedClassification.value = ''
+    selectedRepeated.value = false
+    selectedUngraded.value = false
+  }
 
   watch(groupBy, (value) => {
     try {
@@ -220,16 +236,6 @@ export function useCollectionFilters() {
     page.value = 1
     loadCoins()
     if (value === 'country') void fillCountriesOnce()
-  })
-
-  watch(selectedSet, () => {
-    page.value = 1
-    loadCoins()
-  })
-
-  watch(selectedDenomination, () => {
-    page.value = 1
-    loadCoins()
   })
 
   watch(search, () => {
@@ -310,5 +316,6 @@ export function useCollectionFilters() {
     loadCountryOptions,
     listParams,
     fillCountriesOnce,
+    clearFilters,
   }
 }

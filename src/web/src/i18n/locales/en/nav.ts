@@ -12,6 +12,7 @@ export default {
   timeline: 'Timeline',
   map: 'Map',
   health: 'Health',
+  extinctCountries: 'Extinct countries',
   sets: 'Sets',
   mySets: 'My Sets',
   settings: 'Settings',
@@ -20,4 +21,5 @@ export default {
   banknotes: 'Banknote gallery',
   collectionOverview: 'New releases',
   commemorativeCatalogue: 'Commemorative catalogue',
+  euroGrid: 'Euro grid',
 }

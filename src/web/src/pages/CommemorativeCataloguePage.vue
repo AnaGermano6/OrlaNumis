@@ -59,6 +59,7 @@
             class="min-w-0 flex-1 truncate rounded-full px-2 py-1.5 text-chip transition-colors"
             :class="group.id === listGroup ? 'bg-text-primary font-semibold text-surface' : 'text-text-secondary hover:text-text-primary'"
             :aria-pressed="group.id === listGroup"
+            :title="group.hint"
             :data-testid="`catalogue-group-${group.id}`"
             @click="listGroup = group.id"
           >
@@ -148,6 +149,7 @@
           >
             {{ t('collectionOverview.releases.noSpecialEditions') }}
           </button>
+          <ClearFiltersButton v-if="filtersOn" class="sm:ml-auto" @clear="clearFilters" />
         </div>
 
         <p v-if="!loadingCountry && !complete" class="mb-4 mt-0 rounded-md border border-border-subtle bg-card p-3 text-body text-text-secondary" role="status" data-testid="catalogue-partial">
@@ -232,8 +234,9 @@ import {
 import CatalogueCoinOptions from '@/components/collection/CatalogueCoinOptions.vue'
 import CoinReleaseCard from '@/components/collection/CoinReleaseCard.vue'
 import SearchBar from '@/components/SearchBar.vue'
+import ClearFiltersButton from '@/components/ui/ClearFiltersButton.vue'
 import { intlLocale, t } from '@/i18n'
-import { formatFaceValue, isSpecialEdition, releaseCountryName, releaseFaceValues } from '@/utils/coinReleases'
+import { catalogueCurrencyName, formatFaceValue, isSpecialEdition, releaseCountryName, releaseFaceValues } from '@/utils/coinReleases'
 import { flagOfCode, withFlagOfCode } from '@/utils/countryFlags'
 import { formatShare } from '@/utils/numberFormat'
 import { randomSetColor } from '@/utils/setColors'
@@ -287,6 +290,15 @@ const ownedFilter = ref<(typeof OWNED)[number]>('all')
 /** Leaves out the special editions, on every country. */
 const noSpecialEditions = ref(false)
 const limit = ref(PAGE)
+// The year, the face value, the state and the special editions: on, and all off at once.
+const filtersOn = computed(() => Boolean(year.value || faceValue.value !== null || ownedFilter.value !== 'all' || noSpecialEditions.value))
+function clearFilters() {
+  year.value = ''
+  faceValue.value = null
+  ownedFilter.value = 'all'
+  noSpecialEditions.value = false
+  limit.value = PAGE
+}
 const creatingSet = ref(false)
 const createSetFailed = ref(false)
 /** The coins hidden, or joined to another (sameAs). */
@@ -317,9 +329,9 @@ function entryKey(entry: CatalogueCountry): string {
   return entry.currency ? `${entry.country}-${entry.currency}` : entry.country
 }
 
-// The currency of a country's coins other than the euro: "Escudos".
+// The currency of a country's coins other than the euro: "Escudos", "Libras".
 function currencyName(currency: string): string {
-  return currency === 'PTE' ? t('sets.catalogue.currencies.PTE') : currency
+  return catalogueCurrencyName(currency)
 }
 
 // "Portugal", or "Portugal · Escudos" for its coins in another currency.
@@ -328,7 +340,8 @@ function entryName(entry: CatalogueCountry): string {
   return entry.currency ? `${name} · ${currencyName(entry.currency)}` : name
 }
 
-// The other currencies' coins, named by their currency when they have one ("Escudos").
+// The other currencies' coins, named by their currency when they have one
+// ("Escudos"), else "Other coins" (those before the euro and outside it).
 function otherTitle(entries: CatalogueCountry[]): string {
   const currencies = [...new Set(entries.map((entry) => entry.currency ?? ''))]
   return currencies.length === 1 && currencies[0] ? currencyName(currencies[0]) : t('sets.catalogue.otherCoins')
@@ -344,8 +357,9 @@ const groups = computed(() => {
   const euro = countries.value.filter((entry) => !entry.currency).sort(byName)
   const other = countries.value.filter((entry) => entry.currency).sort(byName)
   return [
-    { id: 'euro' as const, title: t('sets.catalogue.euroCoins'), entries: euro },
-    { id: 'other' as const, title: otherTitle(other), entries: other },
+    { id: 'euro' as const, title: t('sets.catalogue.euroCoins'), hint: undefined, entries: euro },
+    // Before the euro and outside it: said in full where the tab's name is short.
+    { id: 'other' as const, title: otherTitle(other), hint: t('sets.catalogue.otherCoinsHint'), entries: other },
   ].filter((group) => group.entries.length)
 })
 const selectedSummary = computed(() => countries.value.find((entry) => entryKey(entry) === selected.value))

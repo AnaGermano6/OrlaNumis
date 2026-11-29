@@ -93,7 +93,7 @@ func buildDeps(cfg *config.Config) (*appDeps, context.CancelFunc) {
 		services.NewNumistaResponseCache(repository.NewNumistaCacheRepository(database.DB), services.NewSystemNumistaClock(), logger))
 	numistaQueryBuilder := services.NewNumistaQueryBuilder()
 	numistaClient, err := services.NewHTTPNumistaClient(services.NumistaClientConfig{
-		APIKey:        func() string { return settingsSvc.GetSetting(services.SettingNumistaAPIKey) },
+		APIKeys:       settingsSvc.NumistaAPIKeys,
 		SearchTimeout: func() time.Duration { return settingsSvc.GetNumistaSettings().SearchTimeout },
 		DetailTimeout: func() time.Duration { return settingsSvc.GetNumistaSettings().DetailTimeout },
 	})

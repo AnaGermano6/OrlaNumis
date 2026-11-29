@@ -133,6 +133,68 @@ describe('CollectionMapPage', () => {
       await sheet.get('[data-testid="gallery-filters-done"]').trigger('click')
       expect(wrapper.find('[data-testid="gallery-filters"]').exists()).toBe(false)
       expect(wrapper.get('[data-testid="gallery-filters-count"]').text()).toBe('2')
+
+      // The sheet's own button turns them off, the target too (none beside the filters there).
+      await wrapper.get('[data-testid="gallery-filters-button"]').trigger('click')
+      const again = wrapper.get('[data-testid="gallery-filters"]')
+      expect(again.find('[data-testid="clear-filters"]').exists()).toBe(false)
+      await again.get('[data-testid="gallery-filters-clear"]').trigger('click')
+      expect(wrapper.find('[data-testid="gallery-filters-count"]').exists()).toBe(false)
+      expect((again.get('[data-testid="map-target"]').element as HTMLSelectElement).value).toBe('')
+      expect((again.get('[data-testid="map-circulation"]').element as HTMLSelectElement).value).toBe('')
+
+      // The continents are chosen there too; under the map, their coins and value as numbers.
+      expect(wrapper.find('[data-testid="map-continents"]').exists()).toBe(false)
+      const kpi = wrapper.get('[data-testid="map-continent-kpi-europe"]')
+      // Its coins, its name and what they are worth.
+      expect(kpi.findAll('span').map((part) => part.text().replace(/\s/g, ' '))).toEqual(['5', 'Europa', '15,50 US$'])
+      expect(kpi.attributes('aria-pressed')).toBe('false')
+      const continent = again.get('[data-testid="map-continent"]')
+      expect(continent.findAll('option').map((option) => option.text())).toEqual(['Todos os continentes', 'Europa · 5 moedas'])
+      await continent.setValue('europe')
+      expect(lastMap().focus).not.toBeNull()
+      expect(wrapper.get('[data-testid="map-continent-kpi-europe"]').attributes('aria-pressed')).toBe('true')
+      // It counts as one on: the sheet's button turns it off with the others.
+      expect(again.get('[data-testid="gallery-filters-clear"]').attributes('disabled')).toBeUndefined()
+      await again.get('[data-testid="gallery-filters-clear"]').trigger('click')
+      expect(lastMap().focus).toBeNull()
+      expect((again.get('[data-testid="map-continent"]').element as HTMLSelectElement).value).toBe('')
+
+      // A tap on a continent's numbers zooms there too, and a second back out.
+      await wrapper.get('[data-testid="map-continent-kpi-europe"]').trigger('click')
+      expect((again.get('[data-testid="map-continent"]').element as HTMLSelectElement).value).toBe('europe')
+      await wrapper.get('[data-testid="map-continent-kpi-europe"]').trigger('click')
+      expect(lastMap().focus).toBeNull()
+      wrapper.unmount()
+    } finally {
+      mocks.mobile = false
+    }
+  })
+
+  it('on a phone lists the places in a menu, each with its coins, and chooses one from there', async () => {
+    mocks.mobile = true
+    try {
+      const wrapper = await mountPage()
+      expect(wrapper.find('[data-testid="map-country-list"]').exists()).toBe(false)
+      const menu = wrapper.get('[data-testid="map-country-menu"]')
+      expect(menu.get('h2').text()).toBe('Países')
+      await menu.get('[role="combobox"]').trigger('click')
+      // The sheets and menus render in place here.
+      const options = () => wrapper.findAll('[data-testid="country-select-option"]')
+      const labels = options().map((option) => option.text().replace(/\s+/g, ' ').trim())
+      expect(labels[0]).toBe('Todos os países')
+      expect(labels).toContain('🇵🇹Portugal · 2')
+      expect(labels.some((label) => label?.startsWith('Jugoslávia *'))).toBe(true)
+      await options().find((option) => option.text().includes('Portugal'))!.trigger('click')
+      await flushPromises()
+      expect(wrapper.get('[data-testid="map-country-panel"]').text()).toContain('Portugal')
+      expect(lastMap().selectedKey).toBe('PT')
+
+      // Every country again: none chosen.
+      await wrapper.get('[data-testid="map-country-menu"] [role="combobox"]').trigger('click')
+      await options()[0]!.trigger('click')
+      await flushPromises()
+      expect(lastMap().selectedKey).toBeNull()
       wrapper.unmount()
     } finally {
       mocks.mobile = false
@@ -185,6 +247,19 @@ describe('CollectionMapPage', () => {
     await wrapper.get('[data-testid="map-year-to"]').setValue('1999')
     await wrapper.get('[data-testid="map-year-to"]').trigger('change')
     expect(wrapper.text()).toContain('2 de 5 moedas com estes filtros')
+  })
+
+  it('turns the filters and the target off at once, offered while one is on', async () => {
+    const wrapper = await mountPage()
+    expect(wrapper.find('[data-testid="clear-filters"]').exists()).toBe(false)
+    await wrapper.get('[data-testid="map-target"]').setValue('euro')
+    await wrapper.get('[data-testid="map-commemorative"]').setValue('true')
+
+    await wrapper.get('[data-testid="clear-filters"]').trigger('click')
+    expect((wrapper.get('[data-testid="map-target"]').element as HTMLSelectElement).value).toBe('')
+    expect((wrapper.get('[data-testid="map-commemorative"]').element as HTMLSelectElement).value).toBe('')
+    expect(wrapper.find('[data-testid="map-target-progress"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="clear-filters"]').exists()).toBe(false)
   })
 
   it('shows the euro countries still missing and lets one be chosen', async () => {

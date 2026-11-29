@@ -63,6 +63,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { id: 'stats-overview', labelKey: 'nav.stats', to: '/stats' },
       { id: 'stats-timeline', labelKey: 'nav.timeline', to: '/stats/timeline' },
       { id: 'stats-map', labelKey: 'nav.map', to: '/stats/mint-map' },
+      { id: 'stats-extinct', labelKey: 'nav.extinctCountries', to: '/stats/extinct' },
       { id: 'stats-health', labelKey: 'nav.health', to: '/stats/health' },
     ],
   },
@@ -74,6 +75,7 @@ export const NAV_SECTIONS: NavSection[] = [
     children: [
       { id: 'sets-list', labelKey: 'nav.mySets', to: '/sets' },
       { id: 'sets-commemoratives', labelKey: 'nav.commemorativeCatalogue', to: '/sets/commemoratives' },
+      { id: 'sets-euro-grid', labelKey: 'nav.euroGrid', to: '/sets/euro-grid' },
     ],
   },
 ]

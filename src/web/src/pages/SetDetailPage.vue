@@ -338,8 +338,12 @@ const kindPill = computed(() => {
   if (definition.challenge === 'annual-series') return `${definition.year} · ${t('sets.challenges.annualSeries.title')}`
   return ''
 })
-// A country's catalogue goes by year; a challenge's places are its countries or coins.
-const albumGroup = computed(() => checklistDefinition.value?.source === 'catalogue' ? 'year' : 'none')
+// A country's catalogue goes by year, the extinct countries by their groups;
+// another challenge's places are its countries or coins.
+const albumGroup = computed(() => {
+  if (checklistDefinition.value?.source === 'catalogue') return 'year'
+  return checklistDefinition.value?.challenge === 'extinct-countries' ? 'section' : 'none'
+})
 const emptySetMessage = computed(() => {
   if (normalizedSetType.value === 'agentic' && set.value?.agenticStatus === 'generating') {
     return t('sets.detail.empty.generating')

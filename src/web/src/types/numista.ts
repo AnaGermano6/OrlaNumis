@@ -179,6 +179,18 @@ export interface NumistaUsageSummary {
   background?: number
   /** Set while Numista refuses requests for its quota: until then none is sent. */
   pausedUntil?: string
+  /** Each key's count: the first (slot 1) and the reserve (slot 2). */
+  keys?: NumistaKeyCount[]
+}
+
+/** A Numista key's count this month against its quota. */
+export interface NumistaKeyCount {
+  /** 1 the first key, 2 the reserve. */
+  slot: number
+  requests: number
+  limit: number
+  /** Set while Numista refuses this key's requests for its quota. */
+  pausedUntil?: string
 }
 
 /** One batch of coin values updated from Numista's prices. */

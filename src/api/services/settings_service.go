@@ -49,6 +49,12 @@ const (
 	SettingLogLevel             = "LogLevel"
 	SettingPublicAppURL         = "PublicAppURL"
 	SettingNumistaAPIKey        = "NumistaAPIKey"
+	// SettingNumistaReserveAPIKey holds the reserve keys, one a line, used
+	// in their order once the first reaches its monthly quota.
+	SettingNumistaReserveAPIKey = "NumistaReserveAPIKey"
+	// SettingNumistaCatalogueDailyRequests is how many requests a day, for
+	// each key, the catalogue's readings in the background may make.
+	SettingNumistaCatalogueDailyRequests = "NumistaCatalogueDailyRequests"
 	// SettingNumistaMonthlyLimit is the plan's monthly request quota.
 	SettingNumistaMonthlyLimit         = "NumistaMonthlyLimit"
 	SettingNumistaSearchTTLHours       = "NumistaSearchTTLHours"
@@ -161,6 +167,8 @@ var settingDefaults = map[string]string{
 	SettingLogLevel:                           "info",
 	SettingPublicAppURL:                       "",
 	SettingNumistaAPIKey:                      "",
+	SettingNumistaReserveAPIKey:               "",
+	SettingNumistaCatalogueDailyRequests:      "50",
 	SettingNumistaMonthlyLimit:                "2000",
 	SettingNumistaSearchTTLHours:              "24",
 	SettingNumistaDetailTTLHours:              "168",
@@ -392,12 +400,49 @@ func (s *SettingsService) DeepProviderSettingSnapshot() map[string]string {
 		SettingDeepIdentificationNumistaCallBudget,
 		SettingDeepIdentificationRPCEnabled,
 		SettingNumistaAPIKey,
+		SettingNumistaReserveAPIKey,
 	}
 	snapshot := make(map[string]string, len(keys))
 	for _, key := range keys {
 		snapshot[key] = s.GetSetting(key)
 	}
 	return snapshot
+}
+
+// NumistaAPIKeys are the Numista keys in the order they are used: the
+// first ("" when not set: its place stays the first), then the reserves.
+func (s *SettingsService) NumistaAPIKeys() []string {
+	return append([]string{strings.TrimSpace(s.GetSetting(SettingNumistaAPIKey))}, NumistaReserveKeys(s.GetSetting(SettingNumistaReserveAPIKey))...)
+}
+
+// NumistaCatalogueDailyRequests is how many requests a day, for each key,
+// the catalogue's readings in the background may make: 10 to 1000, 50 when
+// not set or unreadable.
+func (s *SettingsService) NumistaCatalogueDailyRequests() int {
+	value, err := strconv.Atoi(strings.TrimSpace(s.GetSetting(SettingNumistaCatalogueDailyRequests)))
+	if err != nil || value < 10 || value > 1000 {
+		return 50
+	}
+	return value
+}
+
+// NumistaReserveKeys reads the reserve keys, one a line (a comma also
+// parts them), without blanks or repeats.
+func NumistaReserveKeys(value string) []string {
+	keys := []string{}
+	seen := map[string]bool{}
+	for _, key := range strings.FieldsFunc(value, func(r rune) bool { return r == '\n' || r == '\r' || r == ',' }) {
+		if key = strings.TrimSpace(key); key != "" && !seen[key] {
+			seen[key] = true
+			keys = append(keys, key)
+		}
+	}
+	return keys
+}
+
+// NumistaKeySet tells whether settings have a Numista key, the first or a reserve.
+func NumistaKeySet(settings interface{ GetSetting(string) string }) bool {
+	return strings.TrimSpace(settings.GetSetting(SettingNumistaAPIKey)) != "" || len(NumistaReserveKeys(settings.GetSetting(SettingNumistaReserveAPIKey))) > 0
 }
 
 // GetDeepIdentificationSettings reads and validates the live deep

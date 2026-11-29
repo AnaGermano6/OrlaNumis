@@ -52,7 +52,7 @@ On the first sign-in a prompt offers the **Getting Started** guide; it is always
 In **Admin**:
 
 - **AI** — choose **Anthropic** (recommended) or **Ollama**, set the API key or URL and the model, and optionally customize the prompts. The AI features stay off until a provider is configured.
-- **System** — the public app URL, the log level, the search sources, and the **Numista API key** for catalog lookups (free at [numista.com/api](https://en.numista.com/api/), 2,000 requests a month), plus the collection currency.
+- **System** — the public app URL, the log level, the search sources, and the **Numista API key** for catalog lookups (free at [numista.com/api](https://en.numista.com/api/), 2,000 requests a month) and any **reserve keys**, which take over one after another when a key's month is used up, with each key's requests this month and how many a day each spends on the catalogue, plus the collection currency.
 - **Coin Properties** — the categories (`Modern` and `Other` by default) and eras offered in the coin forms.
 - **Schedules** — the automatic full backup (on by default, every day at 03:00 server time) and the wish list checks.
 

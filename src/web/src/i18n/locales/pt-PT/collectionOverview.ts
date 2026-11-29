@@ -31,9 +31,10 @@ const messages: Messages['collectionOverview'] = {
     countriesHint: 'Países diferentes das peças da coleção.',
     withoutCountry: { one: '{count} sem país', other: '{count} sem país' },
     extinct: { one: '{count} extinto', other: '{count} extintos' },
+    extinctOf: 'Extintos: {count} de {total}',
     wishlist: 'Na lista de desejos',
     wishlistHint: 'Moedas na lista de desejos. Abrir a lista.',
-    extinctHint: 'Países que já não existem (URSS, Jugoslávia, Império Otomano…). Mostrar as suas moedas.',
+    extinctHint: 'Países que já não existem (URSS, Jugoslávia, Império Otomano…), dos que a app conhece. Ver os países extintos.',
   },
   distribution: {
     title: 'Distribuição das moedas ({count})',
@@ -99,6 +100,7 @@ const messages: Messages['collectionOverview'] = {
   releases: {
     title: 'Novos lançamentos',
     sources: 'Origem',
+    filtersTitle: 'Filtros',
     ecb: 'Moedas de 2 €',
     filters: {
       all: 'Todas',
@@ -117,6 +119,8 @@ const messages: Messages['collectionOverview'] = {
     empty: 'Nada a mostrar com este filtro.',
     failed: 'Não foi possível carregar os lançamentos.',
     mints: 'Moedas de coleção',
+    others: 'Fora do euro',
+    othersNote: 'As comemorativas feitas para circular deste ano e do anterior dos países fora do euro (Reino Unido, Suíça, Estados Unidos, Canadá, Austrália e outros), do Numista, sem foto.',
     country: 'País',
     metal: 'Metal',
     metals: {
@@ -126,10 +130,8 @@ const messages: Messages['collectionOverview'] = {
       base: 'Metal comum',
     },
     status: 'Estado',
-    statusOption: 'Estado: {status}',
     metalOption: 'Metal: {metal}',
     editions: 'Edições',
-    allEditions: 'Edições: todas',
     about: 'De onde vem esta lista',
     noSpecialEditions: 'Sem edições especiais',
     noSpecialEditionsHint: 'Esconde as moedas de ouro e as de acabamento proof ou FDC.',

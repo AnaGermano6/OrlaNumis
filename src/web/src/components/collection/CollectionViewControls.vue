@@ -74,7 +74,8 @@
 // rarity filters of the collection, shared by the desktop and PWA headers.
 import { LayoutGrid, List } from 'lucide-vue-next'
 import { computed } from 'vue'
-import { EXTINCT_COUNTRIES } from '@/utils/countryFilter'
+import { EXTINCT_COUNTRIES, extinctQuery } from '@/utils/countryFilter'
+import { extinctCountryName } from '@/utils/setAlbum'
 import CountrySelect, { type CountrySelectOption } from '@/components/CountrySelect.vue'
 import type { CoinCountryCount, CoinPeriodCount, CollectionClassification } from '@/api/client'
 import { periodYears } from '@/utils/coinPeriods'
@@ -154,10 +155,12 @@ function periodLabel(option: CoinPeriodCount): string {
   return `${option.period} ${years}`
 }
 
-// "All countries", "Extinct countries" when there are any, then each country with its count.
+// "All countries", "Extinct countries" when there are any (and the one of
+// them chosen elsewhere, the statistics' page), then each country with its count.
 const countryChoices = computed((): CountrySelectOption[] => [
   { value: '', label: t('collection.view.allCountries') },
   ...(props.extinctCountries ? [{ value: EXTINCT_COUNTRIES, label: t('collection.view.extinctCountries', { count: props.extinctCountries }) }] : []),
+  ...(props.country !== EXTINCT_COUNTRIES && extinctQuery(props.country) ? [{ value: props.country, label: extinctCountryName(extinctQuery(props.country)) }] : []),
   ...props.countryOptions.map((option) => ({ value: option.country, label: `${option.country} (${option.count})`, country: option.country })),
 ])
 

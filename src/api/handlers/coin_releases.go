@@ -33,7 +33,7 @@ func NewCoinReleasesHandler(releases *services.CoinReleasesService, coins *repos
 // Releases godoc
 //
 //	@Summary		List new and upcoming coins
-//	@Description	The ECB's €2 commemorative coins of the latest year it lists, and the collector coins the mints of Portugal (INCM), France (Monnaie de Paris) and Austria (Münze Österreich) sell, of the last twelve months and to come: upcoming first, then newest first. Each names its country and says whether a coin of the collection is it.
+//	@Description	The ECB's €2 commemorative coins of the latest year it lists, the collector coins the mints of Portugal (INCM), France (Monnaie de Paris) and Austria (Münze Österreich) sell, of the last twelve months and to come, and (once Numista has listed them) the commemoratives struck for circulation this year and last by the countries outside the euro (the United Kingdom, Switzerland, the United States, Canada, Australia and the others of the catalogue): upcoming first, then newest first. Each names its country and says whether a coin of the collection is it.
 //	@Tags			Coins
 //	@Produce		json
 //	@Success		200	{object}	CoinReleasesResponse

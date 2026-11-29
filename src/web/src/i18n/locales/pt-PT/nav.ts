@@ -14,6 +14,7 @@ const messages: Messages['nav'] = {
   timeline: 'Cronologia',
   map: 'Mapa',
   health: 'Saúde',
+  extinctCountries: 'Países extintos',
   sets: 'Conjuntos',
   mySets: 'Os meus conjuntos',
   settings: 'Definições',
@@ -22,6 +23,7 @@ const messages: Messages['nav'] = {
   banknotes: 'Galeria de notas',
   collectionOverview: 'Novos lançamentos',
   commemorativeCatalogue: 'Catálogo de comemorativas',
+  euroGrid: 'Grelha do euro',
 }
 
 export default messages

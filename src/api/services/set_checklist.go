@@ -34,11 +34,12 @@ type ChecklistDefinition struct {
 	Source string `json:"source" enums:"catalogue,challenge"`
 	// Country is an ISO code: the catalogue's country, or the annual series'.
 	Country string `json:"country,omitempty"`
-	// Currency is "PTE" for Portugal's escudos; the euro otherwise.
+	// Currency is the coins' currency when not the euro: "PTE" for
+	// Portugal's escudos, or another of the catalogue's (see CatalogueCurrency).
 	Currency string `json:"currency,omitempty"`
 	// FaceValue keeps the catalogue's coins of that face value; all when 0.
 	FaceValue float64 `json:"faceValue,omitempty"`
-	Challenge string  `json:"challenge,omitempty" enums:"euro-countries,joint-issue,annual-series,escudo-types,reis-types"`
+	Challenge string  `json:"challenge,omitempty" enums:"euro-countries,joint-issue,annual-series,escudo-types,reis-types,extinct-countries"`
 	// Year is the annual series' or the joint issue's.
 	Year int `json:"year,omitempty"`
 	// MintMarks lists Germany's €2 coins once for each of its five mints
@@ -61,11 +62,11 @@ func ParseChecklistDefinition(raw map[string]interface{}) (ChecklistDefinition, 
 	definition.Currency = strings.ToUpper(strings.TrimSpace(definition.Currency))
 	switch definition.Source {
 	case ChecklistSourceCatalogue:
-		if CatalogueCountryName(definition.Country) == "" {
+		if definition.Currency == "" && CatalogueCountryName(definition.Country) == "" {
 			return ChecklistDefinition{}, fmt.Errorf("checklist country must be a country of the catalogue")
 		}
-		if definition.Currency != "" && (definition.Currency != "PTE" || definition.Country != "PT") {
-			return ChecklistDefinition{}, fmt.Errorf("checklist currency must be PTE for Portugal, or the euro")
+		if definition.Currency != "" && !CatalogueCurrency(definition.Country, definition.Currency) {
+			return ChecklistDefinition{}, fmt.Errorf("checklist currency must be one the catalogue has the country's coins in, or the euro")
 		}
 		if definition.FaceValue < 0 {
 			return ChecklistDefinition{}, fmt.Errorf("checklist face value must not be negative")
@@ -76,7 +77,7 @@ func ParseChecklistDefinition(raw map[string]interface{}) (ChecklistDefinition, 
 		definition.Challenge, definition.Year = "", 0
 	case ChecklistSourceChallenge:
 		switch definition.Challenge {
-		case ChallengeEuroCountries, ChallengeEscudoTypes, ChallengeReisTypes:
+		case ChallengeEuroCountries, ChallengeEscudoTypes, ChallengeReisTypes, ChallengeExtinctCountries:
 			definition.Country, definition.Year = "", 0
 		case ChallengeJointIssue:
 			if definition.Year < ecbFirstCommemorativeYear || definition.Year > time.Now().Year() {
@@ -141,6 +142,16 @@ type ChecklistSlot struct {
 	// not filled; WishlistCoinID is that coin, to take it off the wishlist.
 	Wishlist       bool `json:"wishlist,omitempty"`
 	WishlistCoinID uint `json:"wishlistCoinId,omitempty"`
+	// Extinct is the country that no longer exists of a slot of the extinct
+	// countries' challenge (ExtinctCountry's key), Group its group, Today
+	// the ISO codes of the countries it is part of today and Flag the name
+	// its flag is drawn by; Year and ToYear are the years it existed.
+	Extinct string `json:"extinct,omitempty" example:"ussr"`
+	// CountryName is how a coin of it is written (ExtinctCountry's Name).
+	CountryName string   `json:"countryName,omitempty" example:"União Soviética"`
+	Group       string   `json:"group,omitempty" enums:"twentieth,empires,colonies"`
+	Today       []string `json:"today,omitempty"`
+	Flag        string   `json:"flag,omitempty"`
 }
 
 // ChecklistSummary counts a checklist's slots.
@@ -310,6 +321,9 @@ func (s *SetChecklistService) SlotsAndCompleteness(ctx context.Context, userID u
 		slots, complete := s.typeSeriesSlots(ctx, definition.Challenge, coins)
 		return slots, complete, nil
 	}
+	if definition.Challenge == ChallengeExtinctCountries {
+		return extinctCountrySlots(coins), true, nil
+	}
 	slots, err := s.slots(ctx, userID, definition, coins)
 	return slots, s.Complete(), err
 }
@@ -436,11 +450,11 @@ func byMintMark(coins []models.Coin) map[string][]models.Coin {
 // MarkWishlist tells the slots not filled which coin of the wishlist is
 // theirs: a catalogue's or a joint issue's when the wishlist coin is that
 // coin of the catalogue (as the catalogue finds it), a type set's when it is
-// of that Numista type. The filled slots are left without their catalogue
+// of that Numista type, an extinct country's when it is of that country. The filled slots are left without their catalogue
 // coin, which is only there to save one to the wishlist.
 func (s *SetChecklistService) MarkWishlist(ctx context.Context, userID uint, slots []ChecklistSlot) error {
 	countries := map[string]bool{}
-	types := false
+	types, extinct := false, false
 	for i := range slots {
 		switch {
 		case slots[i].Owned:
@@ -449,9 +463,11 @@ func (s *SetChecklistService) MarkWishlist(ctx context.Context, userID uint, slo
 			countries[slots[i].Release.Country] = true
 		case typeSlotID(slots[i].Key) != 0:
 			types = true
+		case slots[i].Extinct != "":
+			extinct = true
 		}
 	}
-	if len(countries) == 0 && !types {
+	if len(countries) == 0 && !types && !extinct {
 		return nil
 	}
 	wishlist, err := s.coins.WishlistCoinsWithReferences(userID, models.CoinKindCoin)
@@ -475,6 +491,10 @@ func (s *SetChecklistService) MarkWishlist(ctx context.Context, userID uint, slo
 			}
 		}
 	}
+	byExtinct := map[string]uint{}
+	if extinct {
+		byExtinct = extinctWishlist(wishlist)
+	}
 	keys := map[string]map[string]uint{}
 	for mark, ofMark := range queries {
 		keys[mark] = s.releases.OwnedKeys(ctx, ofMark, s.photos)
@@ -489,6 +509,8 @@ func (s *SetChecklistService) MarkWishlist(ctx context.Context, userID uint, slo
 			coinID, _ = identifiedBy(*slot.Release, keys[slot.MintMark])
 		} else if id := typeSlotID(slot.Key); id != 0 {
 			coinID = byType[id]
+		} else if slot.Extinct != "" {
+			coinID = byExtinct[slot.Extinct]
 		}
 		if coinID != 0 {
 			slot.Wishlist, slot.WishlistCoinID = true, coinID

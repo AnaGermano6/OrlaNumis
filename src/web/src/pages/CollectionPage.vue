@@ -55,6 +55,7 @@
       :active-filters="activeFilterCount"
       :total="store.total"
       @toggle-select-mode="toggleSelectMode"
+      @clear="clearFilters"
     >
       <template #controls>
         <CollectionViewControls
@@ -90,6 +91,8 @@
       :user-sets="userSets"
       :denomination-options="denominationOptions"
       :more-active="moreFilterCount"
+      :active-filters="activeFilterCount"
+      @clear="clearFilters"
     >
       <template #main>
         <CollectionViewControls
@@ -265,10 +268,11 @@ const {
   search, page, sortKey, selectedSet, userSets,
   selectedDenomination, denominationOptions,
   selectedCountry, selectedPeriod, selectedPresentation, selectedRarity, selectedCirculation, selectedCommemorative, selectedClassification, selectedRepeated, selectedUngraded, groupBy, countryOptions, periodOptions, fillingCountries,
-  fetchUserSets, loadCoins, loadCountryOptions, fillCountriesOnce, listParams,
+  fetchUserSets, loadCoins, loadCountryOptions, fillCountriesOnce, listParams, clearFilters,
 } = useCollectionFilters()
 
-// How many filters are on (not the search), shown on the phone's filter button.
+// How many filters are on (not the search), shown on the phone's filter button;
+// a button beside them turns them all off.
 const activeFilterCount = computed(() => [
   selectedDenomination.value, selectedSet.value, selectedCountry.value, selectedPeriod.value, selectedPresentation.value,
   selectedRarity.value, selectedCirculation.value, selectedCommemorative.value, selectedClassification.value, selectedRepeated.value, selectedUngraded.value,

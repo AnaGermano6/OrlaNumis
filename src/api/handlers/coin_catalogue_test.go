@@ -261,3 +261,88 @@ func TestCoinCatalogue_HideAndJoin(t *testing.T) {
 		t.Fatalf("no id: %d", w.Code)
 	}
 }
+
+// The euro grid: each country's circulation coins series by series and its
+// €2 commemoratives, marking those the collection has; mintages only of a
+// euro country's coin of one of the eight values.
+func TestCoinCatalogue_EuroGrid(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	router, db := setupCoinHandlerRouter(t)
+	createTestUser(t, db, 1, "collector")
+	if err := db.AutoMigrate(&models.NumistaCacheEntry{}); err != nil {
+		t.Fatal(err)
+	}
+	page, err := os.ReadFile("../services/testdata/ecb_comm_2022.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	year := 2022
+	for _, coin := range []models.Coin{
+		{Name: "2 euro 2022 – Travessia aérea do Atlântico Sul por Gago Coutinho e Sacadura Cabral", Denomination: "2 euro", Country: "Portugal", Year: &year},
+		{Name: "1 euro 2022 – Portugal", Denomination: "1 euro", Country: "Portugal", Year: &year},
+		// Wanted, not had.
+		{Name: "2 euro 2022 – 35 years of the Erasmus programme", Denomination: "2 euro", Country: "Portugal", Year: &year, IsWishlist: true},
+	} {
+		coin.UserID, coin.Category, coin.Material = 1, models.CategoryModern, models.MaterialOther
+		if err := db.Create(&coin).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	cache := services.NewNumistaResponseCache(repository.NewNumistaCacheRepository(db), nil, nil)
+	ecb := services.NewEcbCoinPhotoService(catalogueECB{page: page}, cache)
+	handler := NewCoinCatalogueHandler(services.NewCoinReleasesService(ecb), repository.NewCoinRepository(db), services.NewCoinPhotoSearchService(nil, nil, nil).WithECB(ecb))
+	group := router.Group("/api/euro-grid-test")
+	group.Use(coinTestAuthMiddleware())
+	group.GET("", handler.EuroGrid)
+	group.GET("/mintages", handler.EuroGridMintages)
+
+	w := coinRequest(router, http.MethodGet, "/api/euro-grid-test", nil)
+	var grid EuroGridResponse
+	if err := json.Unmarshal(w.Body.Bytes(), &grid); err != nil || w.Code != http.StatusOK {
+		t.Fatalf("grid: %d %s", w.Code, w.Body.String())
+	}
+	if len(grid.Values) != 8 || grid.Values[0] != "2euro" || len(grid.CommonSides) != 2 || len(grid.Countries) < 24 {
+		t.Fatalf("grid = %d values, %d common sides, %d countries", len(grid.Values), len(grid.CommonSides), len(grid.Countries))
+	}
+	var portugal *EuroGridCountry
+	for i := range grid.Countries {
+		if grid.Countries[i].Country == "PT" {
+			portugal = &grid.Countries[i]
+		}
+	}
+	if portugal == nil || len(portugal.Series) != 1 || portugal.Series[0].Coins[1].Value != "1euro" || len(portugal.Series[0].Coins[1].OwnedYears) != 1 || portugal.Series[0].Coins[1].ImageURL == "" {
+		t.Fatalf("Portugal's circulation = %+v", portugal)
+	}
+	// Its two €2 commemoratives of 2022, the joint issue's included; one
+	// had, the other on the wishlist with its coin.
+	owned, wished := 0, 0
+	for _, coin := range portugal.Commemoratives {
+		if coin.FaceValue != 2 || coin.Country != "PT" || coin.ImageURL == "" {
+			t.Fatalf("a commemorative = %+v", coin)
+		}
+		if coin.Owned {
+			owned++
+		}
+		if coin.Wishlist {
+			wished++
+			if !strings.Contains(coin.Title, "Erasmus") || coin.WishlistCoinID == 0 || coin.Owned {
+				t.Fatalf("the wishlist's coin = %+v", coin)
+			}
+		}
+	}
+	if len(portugal.Commemoratives) != 2 || owned != 1 || wished != 1 {
+		t.Fatalf("Portugal's commemoratives = %+v", portugal.Commemoratives)
+	}
+
+	// Without Numista: said so; a coin outside the grid is refused.
+	w = coinRequest(router, http.MethodGet, "/api/euro-grid-test/mintages?country=pt&value=1euro&from=2002", nil)
+	var mintages services.EuroGridMintages
+	if err := json.Unmarshal(w.Body.Bytes(), &mintages); err != nil || w.Code != http.StatusOK || mintages.Status != models.NumistaDataStatusUnconfigured {
+		t.Fatalf("mintages: %d %s", w.Code, w.Body.String())
+	}
+	for _, query := range []string{"country=GB&value=1euro&from=2002", "country=PT&value=3euro&from=2002", "country=PT&value=1euro", "country=PT&value=1euro&from=2010&to=2009"} {
+		if w := coinRequest(router, http.MethodGet, "/api/euro-grid-test/mintages?"+query, nil); w.Code != http.StatusBadRequest {
+			t.Fatalf("%s: %d", query, w.Code)
+		}
+	}
+}

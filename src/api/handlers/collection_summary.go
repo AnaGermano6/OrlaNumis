@@ -3,7 +3,6 @@ package handlers
 import (
 	"math"
 	"net/http"
-	"strings"
 
 	"github.com/briandenicola/ancient-coins-api/repository"
 	"github.com/briandenicola/ancient-coins-api/services"
@@ -73,8 +72,12 @@ type CollectionSummaryResponse struct {
 	// when less); null when no item has both.
 	ValueOverFace *float64 `json:"valueOverFace"`
 	// ExtinctCountries counts the collection's countries that no longer exist
-	// (USSR, Yugoslavia, Ottoman Empire…); they are among Countries.
+	// (USSR, Yugoslavia, Ottoman Empire, Portuguese Angola…), each once
+	// however its coins write it, a colony with today's country's name by its
+	// coins' years; they are among Countries. ExtinctTotal is how many the
+	// app knows (GET /coins/extinct-countries lists them).
 	ExtinctCountries int64 `json:"extinctCountries"`
+	ExtinctTotal     int64 `json:"extinctTotal" example:"98"`
 	// CurrentCoins are circulation coins still legal tender, as Numista says
 	// of their types (collector coins are not);
 	// CirculationUnknown are coins it says nothing of (not linked to Numista).
@@ -148,24 +151,25 @@ func (h *CollectionSummaryHandler) Summary(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to summarise the collection"})
 		return
 	}
-	countries, err := h.coins.CountryCounts(c.GetUint("userId"), kind)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to summarise the collection"})
-		return
-	}
 	byGrade, err := h.coins.GradeCounts(c.GetUint("userId"), kind)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to summarise the collection"})
 		return
 	}
 	response := CollectionSummaryResponse{CollectionSummary: summary, Highlights: highlights, Currency: h.settings.CollectionCurrency(), Classifications: []CollectionClassification{}, ByGrade: byGrade}
+	collection := false
+	countryYears, err := h.coins.CoinCountryYears(c.GetUint("userId"), kind, &collection)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to summarise the collection"})
+		return
+	}
 	extinct := map[string]bool{}
-	for _, country := range countries {
-		if name := strings.TrimSpace(country.Country); services.IsExtinctCountry(name) {
-			extinct[name] = true
+	for _, coin := range countryYears {
+		if country, ok := services.ExtinctCountryOf(coin.Country, coin.Year); ok {
+			extinct[country.Key] = true
 		}
 	}
-	response.ExtinctCountries = int64(len(extinct))
+	response.ExtinctCountries, response.ExtinctTotal = int64(len(extinct)), int64(len(services.ExtinctCountries))
 	if h.circulation != nil {
 		sorted, err := h.circulation.Classify(c.GetUint("userId"))
 		if err != nil {

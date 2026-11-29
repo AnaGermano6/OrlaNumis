@@ -39,7 +39,6 @@ export default {
     allCountries: 'All countries',
     year: 'Year',
     allYears: 'All years',
-    clear: 'Clear filters',
     noMatch: 'No coin of the wishlist matches these filters',
   },
   card: {

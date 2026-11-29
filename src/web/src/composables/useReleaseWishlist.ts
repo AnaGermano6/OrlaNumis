@@ -5,7 +5,7 @@ import { addOfficialCoinPhotos, type CoinRelease } from '@/api/client'
 import { useCoinsStore } from '@/stores/coins'
 import { useCoinOptions } from '@/composables/useCoinOptions'
 import type { ChecklistSlot, CoinMutationPayload } from '@/types'
-import { buildReleaseWishlistCoin, buildTypeWishlistCoin, type ReleasePrefillOptions } from '@/utils/releasePrefill'
+import { buildExtinctWishlistCoin, buildReleaseWishlistCoin, buildTypeWishlistCoin, type ReleasePrefillOptions } from '@/utils/releasePrefill'
 
 /** Saved, or already on the wishlist (the server refuses a second coin of the same shop page). */
 export type WishlistSaveResult = 'saved' | 'already'
@@ -55,10 +55,15 @@ export function useReleaseWishlist() {
     return save((options) => buildTypeWishlistCoin(slot, options))
   }
 
+  /** A coin of a country that no longer exists, any: named by the country (its name as the app shows it). */
+  async function saveExtinctToWishlist(slot: ChecklistSlot, name: string): Promise<WishlistSave> {
+    return save((options) => buildExtinctWishlistCoin(slot, name, options))
+  }
+
   /** Takes a coin off the wishlist: a wishlist coin is only the wish, so it is deleted. */
   async function removeFromWishlist(coinId: number): Promise<void> {
     await coins().removeCoin(coinId)
   }
 
-  return { saveToWishlist, saveTypeToWishlist, removeFromWishlist }
+  return { saveToWishlist, saveTypeToWishlist, saveExtinctToWishlist, removeFromWishlist }
 }

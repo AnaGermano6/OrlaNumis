@@ -30,6 +30,7 @@
       :placeholder="t('banknotes.searchPlaceholder')"
       :active-filters="activeFilterCount"
       :done-label="t('banknotes.showResults', { count: total })"
+      @clear="clearFilters"
     >
       <div class="flex flex-col gap-[0.4rem]">
         <span class="section-label mb-0">{{ t('collection.menu.selection') }}</span>
@@ -72,6 +73,7 @@
             test-id-prefix="banknotes-layout"
             @update:model-value="layout = $event ?? 'grid'"
           />
+          <ClearFiltersButton v-if="activeFilterCount" @clear="clearFilters" />
         </div>
         <BanknoteFilters
           v-model:sort-key="sortKey"
@@ -192,6 +194,7 @@ import BulkSetPickerModal from '@/components/BulkSetPickerModal.vue'
 import CoinCard from '@/components/CoinCard.vue'
 import DesktopPageContext from '@/components/DesktopPageContext.vue'
 import AppIconButton from '@/components/ui/AppIconButton.vue'
+import ClearFiltersButton from '@/components/ui/ClearFiltersButton.vue'
 import BanknoteFilters, { type BanknoteLayout } from '@/components/collection/BanknoteFilters.vue'
 import CoinListTable from '@/components/collection/CoinListTable.vue'
 import MobileFilterBar from '@/components/collection/MobileFilterBar.vue'
@@ -352,6 +355,20 @@ function clearRepeated() {
   repeated.value = false
   const query = { ...route.query }
   delete query.repeated
+  void router.replace({ query })
+}
+
+/** Every filter off, those the address brought too; the search and the order stay. */
+function clearFilters() {
+  country.value = ''
+  classification.value = ''
+  repeated.value = false
+  circulation.value = ''
+  ungraded.value = false
+  const query = { ...route.query }
+  delete query.repeated
+  delete query.circulation
+  delete query.ungraded
   void router.replace({ query })
 }
 
