@@ -74,15 +74,6 @@ func TestCoinQuantity_DefaultsToOneAndCanBeRaised(t *testing.T) {
 		t.Fatalf("quantity after rejected edits = %d, want 4", got)
 	}
 
-	w := coinRequest(router, http.MethodPost, fmt.Sprintf("/api/coins/%d/duplicate", coin.ID), nil)
-	var copied models.Coin
-	if err := json.Unmarshal(w.Body.Bytes(), &copied); err != nil || w.Code != http.StatusCreated {
-		t.Fatalf("duplicate: %d %s", w.Code, w.Body.String())
-	}
-	if copied.Quantity != 1 {
-		t.Fatalf("copy quantity = %d, want 1", copied.Quantity)
-	}
-
 	// The summary counts every coin held, and its value, with the quantities;
 	// and each different coin once.
 	repo := repository.NewCoinRepository(db)
@@ -93,7 +84,7 @@ func TestCoinQuantity_DefaultsToOneAndCanBeRaised(t *testing.T) {
 	for query, want := range map[string]struct {
 		coins, unique int64
 		value         float64
-	}{"": {8, 3, 4.5}, "?kind=coin": {5, 2, 0}, "?kind=banknote": {3, 1, 4.5}} {
+	}{"": {7, 2, 4.5}, "?kind=coin": {4, 1, 0}, "?kind=banknote": {3, 1, 4.5}} {
 		var got struct {
 			Coins       int64   `json:"coins"`
 			UniqueCoins int64   `json:"uniqueCoins"`

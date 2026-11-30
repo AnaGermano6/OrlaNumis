@@ -90,6 +90,11 @@ func TestImportablePhotoURL(t *testing.T) {
 		"https://www.ecb.europa.eu/euro/coins/comm/html/joint_comm_2007_Portugal.jpg": true,
 		"https://www.ecb.europa.eu/euro/coins/comm/html/comm_2022.en.html":            false,
 		"https://ecb.europa.eu/euro/coins/comm/html/comm_2022/0421-23r.jpg":           false,
+		// The Vatican shop's product photos only.
+		"https://www.cfn.va/5844-large_default/25-euro-coloured-silver-coin-2026.jpg": true,
+		"https://www.cfn.va/5844-home_default/25-euro.jpg":                            true,
+		"https://www.cfn.va/en/numismatics/1204-25-euro.html":                         false,
+		"https://www.cfn.va/img/logo-1739363692.jpg":                                  false,
 	}
 	for raw, want := range cases {
 		if _, got := importablePhotoURL(raw); got != want {

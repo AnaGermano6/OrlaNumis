@@ -15,6 +15,8 @@ import { loadAiAvailability } from '@/composables/useAiAvailability'
 // Settings of retired features (auction tracking, shipments) that an older
 // database may still hold: dropped so the page does not save them back.
 const retiredSettingKeys = [
+  // The wishlist's search alerts, removed in 2026-11.
+  'WishlistSearchAlertsCheckEnabled', 'WishlistSearchAlertsCheckStartTime',
   'PriceAlertCheckEnabled', 'PriceAlertCheckStartTime', 'PriceAlertCheckInterval',
   'AuctionAlertsCheckEnabled', 'AuctionAlertsCheckStartTime', 'AuctionAlertsCheckInterval',
   'AuctionEndingCheckEnabled', 'AuctionEndingCheckStartTime', 'AuctionEndingCheckInterval',
@@ -54,8 +56,6 @@ export function useAdminConfig() {
     CoinCopilotCheckpointRetentionDays: '30',
     CoinCopilotResumeWindowHours: '168',
     PublicAppURL: '',
-    WishlistSearchAlertsCheckEnabled: 'false',
-    WishlistSearchAlertsCheckStartTime: '03:00',
     CoinCategories: '',
     CoinEras: '',
   })
@@ -88,8 +88,6 @@ export function useAdminConfig() {
     CoinCopilotCheckpointRetentionDays: '30',
     CoinCopilotResumeWindowHours: '168',
     PublicAppURL: '',
-    WishlistSearchAlertsCheckEnabled: 'false',
-    WishlistSearchAlertsCheckStartTime: '03:00',
     CoinCategories: '',
     CoinEras: '',
   })
@@ -150,14 +148,6 @@ export function useAdminConfig() {
       }
       if (!settings.value.CoinEras) {
         settings.value.CoinEras = formatOptionList(COIN_ERAS)
-      }
-
-      // Apply defaults for schedule settings if not set
-      if (!settings.value.WishlistSearchAlertsCheckEnabled) {
-        settings.value.WishlistSearchAlertsCheckEnabled = 'false'
-      }
-      if (!settings.value.WishlistSearchAlertsCheckStartTime) {
-        settings.value.WishlistSearchAlertsCheckStartTime = '03:00'
       }
 
       // Apply defaults for collection health snapshot settings if not set

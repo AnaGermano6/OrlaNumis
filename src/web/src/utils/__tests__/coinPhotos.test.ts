@@ -34,6 +34,9 @@ describe('coin photos', () => {
     expect(photoCreditLine('reverse', photo)).toContain('INCM, Imprensa Nacional-Casa da Moeda')
     expect(photoLoadVia(photo)).toBe('direct')
     expect(photoLoadVia({ ...photo, source: 'wikimedia' })).toBe('proxy')
+    // The Vatican's shop, shown as it is.
+    expect(photoSourceName({ ...photo, source: 'cfn' })).toBe('CFN (Vaticano)')
+    expect(photoLoadVia({ ...photo, source: 'cfn' })).toBe('direct')
   })
 
   it('names the Monnaie de Paris as the source of its photos', () => {

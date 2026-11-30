@@ -11,9 +11,7 @@
           :is-banknote="isBanknote"
           :coin-id="coin.id"
           :sharing="sharing"
-          :duplicating="duplicating"
           @share="handleShare"
-          @duplicate="handleDuplicate"
           @edit="handleEdit"
           @delete="handleDelete"
         />
@@ -41,6 +39,29 @@
                 </div>
               </div>
               <figcaption class="text-body text-text-secondary">{{ sideLabel(side) }}</figcaption>
+              <!-- A wrong photo: another one in its place, or none. -->
+              <div v-if="sideImage(side)" class="flex flex-wrap justify-center gap-1" :data-testid="`coin-side-actions-${side}`">
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-sm inline-flex items-center gap-1"
+                  :aria-label="t('photos.replaceSide', { side: sideLabel(side) })"
+                  :disabled="removingPhoto"
+                  :data-testid="`coin-side-replace-${side}`"
+                  @click="showRealPhotos = true"
+                >
+                  <RefreshCw :size="14" aria-hidden="true" /> {{ t('photos.replace') }}
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-sm inline-flex items-center gap-1 hover:border-loss hover:text-loss"
+                  :aria-label="t('photos.removeSide', { side: sideLabel(side) })"
+                  :disabled="removingPhoto"
+                  :data-testid="`coin-side-remove-${side}`"
+                  @click="removePhoto(sideImage(side)!)"
+                >
+                  <Trash2 :size="14" aria-hidden="true" /> {{ t('photos.remove') }}
+                </button>
+              </div>
             </figure>
           </div>
           <div class="mt-4 flex flex-wrap justify-center gap-2">
@@ -187,6 +208,7 @@
       :numista-type-id="numistaTypeId"
       :details="coinPhotoDetails(coin)"
       :has-primary-image="Boolean(coin.images?.some((image) => image.isPrimary))"
+      :images="coin.images ?? []"
       :kind="isBanknote ? 'banknote' : 'coin'"
       @close="showRealPhotos = false"
       @saved="refreshCoin"
@@ -198,8 +220,10 @@
       :image-id="lightboxImage.id"
       :image-path="lightboxImage.filePath"
       :image-type="lightboxImage.imageType"
+      removable
       @close="lightboxImage = null"
       @saved="handleImageSaved"
+      @remove="removePhoto(lightboxImage!)"
     />
   </div>
 </template>
@@ -207,6 +231,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { RefreshCw, Trash2 } from 'lucide-vue-next'
 import { useCoinsStore } from '@/stores/coins'
 import PurchaseModal from '@/components/PurchaseModal.vue'
 import ImageLightbox from '@/components/ImageLightbox.vue'
@@ -220,7 +245,7 @@ import CoinReferencesSection from '@/components/coin/CoinReferencesSection.vue'
 import CoinMarketValueSection from '@/components/coin/CoinMarketValueSection.vue'
 import RealPhotosModal from '@/components/photos/RealPhotosModal.vue'
 import { coinPhotoDetails } from '@/utils/coinPhotos'
-import { deleteCoin, duplicateCoin, getCoinStatus, purchaseCoin, swapCoinImageSides, type CoinStatus } from '@/api/client'
+import { deleteCoin, deleteImage, getCoinStatus, purchaseCoin, swapCoinImageSides, type CoinStatus } from '@/api/client'
 import { colorForLabel, colorForLabelBackground } from '@/utils/categoryColor'
 import { useDialog } from '@/composables/useDialog'
 import { useCoinDetailMetadataRows } from '@/composables/useCoinDetailMetadataRows'
@@ -238,7 +263,6 @@ const store = useCoinsStore()
 const showPurchaseModal = ref(false)
 const lightboxImage = ref<CoinImage | null>(null)
 const { sharing, shareCoinCard } = useCoinShareCard()
-const duplicating = ref(false)
 
 const containerRef = ref<HTMLElement | null>(null)
 
@@ -378,6 +402,31 @@ function openLightbox(image: CoinImage) {
   lightboxImage.value = image
 }
 
+// Removes a wrong photo, once the user says so; another can be looked for then.
+const removingPhoto = ref(false)
+async function removePhoto(image: CoinImage) {
+  const item = coin.value
+  if (!item || removingPhoto.value) return
+  const side = sideLabel(image.imageType === 'reverse' ? 'reverse' : 'obverse')
+  const confirmed = await showConfirm(t(isBanknote.value ? 'photos.banknote.removeConfirm' : 'photos.removeConfirm', { side }), {
+    title: t('photos.removeTitle'),
+    confirmLabel: t('photos.remove'),
+    variant: 'danger',
+  })
+  if (!confirmed) return
+  removingPhoto.value = true
+  try {
+    const response = await deleteImage(item.id, image.id)
+    lightboxImage.value = null
+    await store.fetchCoin(item.id)
+    if (response.data.cleanupPending) await showAlert(t('photos.removeCleanupPending'))
+  } catch {
+    await showAlert(t('photos.removeFailed'), { title: t('common.error') })
+  } finally {
+    removingPhoto.value = false
+  }
+}
+
 function handleImageSaved() {
   refreshCoin()
 }
@@ -405,19 +454,6 @@ async function handleDelete() {
   // Back to where it was listed: the banknotes, or the coin gallery, in the
   // deleted coin's place (going back does not return to it).
   router.replace(isBanknote.value ? '/banknotes' : '/')
-}
-
-async function handleDuplicate() {
-  if (!coin.value || duplicating.value) return
-  duplicating.value = true
-  try {
-    const res = await duplicateCoin(coin.value.id)
-    router.push(`/coin/${res.data.id}`)
-  } catch {
-    await showAlert(t('coinDetail.duplicateFailed'), { title: t('common.error') })
-  } finally {
-    duplicating.value = false
-  }
 }
 
 function handleEdit() {

@@ -205,6 +205,16 @@ func TestNumistaCatalog_SearchMapsResultsAndCachesEachQuery(t *testing.T) {
 	if client.searchCalls != 3 || client.lastSearch.Category != "banknote" {
 		t.Fatalf("banknotes must be searched apart, got %d calls (%+v)", client.searchCalls, client.lastSearch)
 	}
+	// And the exonumia (the 0 euro notes) apart from both.
+	catalog.Search(ctx, NumistaTypeSearch{Query: "escudos", Issuer: "portugal", Lang: "pt", Category: "exonumia"})
+	if client.searchCalls != 4 || client.lastSearch.Category != "exonumia" {
+		t.Fatalf("exonumia must be searched apart, got %d calls (%+v)", client.searchCalls, client.lastSearch)
+	}
+	// Another category is a coin search.
+	catalog.Search(ctx, NumistaTypeSearch{Query: "escudos", Issuer: "portugal", Lang: "pt", Category: "medal"})
+	if client.searchCalls != 4 {
+		t.Fatalf("an unknown category is a coin search, got %d calls", client.searchCalls)
+	}
 
 	client.searchErr = &NumistaError{Kind: NumistaErrorQuotaLimited}
 	if failed := catalog.Search(ctx, NumistaTypeSearch{Query: "reis", Lang: "pt"}); failed.Status != models.NumistaDataStatusQuotaLimited || len(failed.Types) != 0 {
@@ -291,7 +301,14 @@ func TestNumistaCatalog_ShowsTheECBImageOfACommemorative(t *testing.T) {
 		{"id": 3, "title": "50 Escudos", "issuer": {"code": "portugal", "name": "Portugal"}, "min_year": 1968, "max_year": 1968, "obverse_thumbnail": "https://en.numista.com/photos/e-180.jpg"}
 	]}`
 	got = catalog.Search(context.Background(), NumistaTypeSearch{Query: "escudos", Lang: "pt"})
-	if len(got.Types) != 1 || got.Types[0].ObverseThumbnail != "https://en.numista.com/photos/e-180.jpg" || got.Types[0].ReverseThumbnail != "" {
+	if len(got.Types) != 1 || got.Types[0].ObverseThumbnail != "https://en.numista.com/photos/e-180.jpg" || got.Types[0].ReverseThumbnail != "" ||
+		got.Types[0].PhotoSource != models.CoinPhotoSourceNumista {
+		t.Fatalf("types = %+v", got.Types)
+	}
+	// A type with no photo at all says no source.
+	client.searchBody = `{"count": 1, "types": [{"id": 4, "title": "Dinheiro - Afonso II", "issuer": {"code": "portugal", "name": "Portugal"}, "min_year": 1211, "max_year": 1223}]}`
+	got = catalog.Search(context.Background(), NumistaTypeSearch{Query: "dinheiro", Lang: "pt"})
+	if len(got.Types) != 1 || got.Types[0].PhotoSource != "" {
 		t.Fatalf("types = %+v", got.Types)
 	}
 }
@@ -306,7 +323,7 @@ func TestNumistaCatalog_ShowsTheINCMPhotosOfAPortugueseCollectorCoin(t *testing.
 	]}`
 	got := catalog.Search(context.Background(), NumistaTypeSearch{Issuer: "portugal", Year: 2024, Lang: "pt"})
 	if len(got.Types) != 2 || !strings.Contains(got.Types[0].ObverseThumbnail, incmFiles+"files/Ulises_CU_A.jpg") || !strings.HasSuffix(got.Types[0].ObverseThumbnail, "&width=400") ||
-		!strings.Contains(got.Types[0].ReverseThumbnail, "Ulises_CU_B.jpg") {
+		!strings.Contains(got.Types[0].ReverseThumbnail, "Ulises_CU_B.jpg") || got.Types[0].PhotoSource != models.CoinPhotoSourceINCM {
 		t.Fatalf("types = %+v", got.Types)
 	}
 	// The shop's English title matches Numista's.

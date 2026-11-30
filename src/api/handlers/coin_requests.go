@@ -49,7 +49,7 @@ type CoinCreateRequest struct {
 	WidthMm             *float64               `json:"widthMm"`
 	HeightMm            *float64               `json:"heightMm"`
 	Watermark           string                 `json:"watermark" binding:"max=500"`
-	NoteVariant         string                 `json:"noteVariant" binding:"max=20" enums:",replacement,specimen"`
+	NoteVariant         string                 `json:"noteVariant" binding:"max=20" enums:",replacement,specimen,souvenir"`
 	CertifiedGrade      string                 `json:"certifiedGrade" binding:"max=60"`
 	CertificationNumber string                 `json:"certificationNumber" binding:"max=60"`
 	NumistaIssueID      int                    `json:"numistaIssueId" binding:"min=0,max=2147483647"`
@@ -105,7 +105,7 @@ type CoinUpdateRequest struct {
 	WidthMm             *float64               `json:"widthMm"`
 	HeightMm            *float64               `json:"heightMm"`
 	Watermark           *string                `json:"watermark" binding:"omitempty,max=500"`
-	NoteVariant         *string                `json:"noteVariant" binding:"omitempty,max=20" enums:",replacement,specimen"`
+	NoteVariant         *string                `json:"noteVariant" binding:"omitempty,max=20" enums:",replacement,specimen,souvenir"`
 	CertifiedGrade      *string                `json:"certifiedGrade" binding:"omitempty,max=60"`
 	CertificationNumber *string                `json:"certificationNumber" binding:"omitempty,max=60"`
 	NumistaIssueID      *int                   `json:"numistaIssueId" binding:"omitempty,min=0,max=2147483647"`

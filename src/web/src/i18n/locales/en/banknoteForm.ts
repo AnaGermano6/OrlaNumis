@@ -24,6 +24,7 @@ export default {
     normal: 'Ordinary',
     replacement: 'Replacement (star) note',
     specimen: 'Specimen',
+    souvenir: 'Souvenir note (0 euro)',
   },
   signatures: 'Signatures',
   signaturesPlaceholder: 'The signatories, as on the note',

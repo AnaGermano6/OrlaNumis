@@ -914,3 +914,50 @@ func TestCoinRepository_DenominationCountsAndFilter(t *testing.T) {
 		t.Fatalf("2 euro coins = %d of %d, %v", len(coins), total, err)
 	}
 }
+
+// The statistics' eras, split into coins and banknotes, and the gallery's
+// era filter: each kind's eras with their counts, and the items of one.
+func TestCoinRepository_EraCountsAndFilter(t *testing.T) {
+	db := setupTestDB(t)
+	repo := NewCoinRepository(db)
+	for _, coin := range []models.Coin{
+		{Name: "Euro", Era: models.EraModern, UserID: 1},
+		{Name: "Escudo", Era: models.EraModern, UserID: 1},
+		{Name: "Denário", Era: models.EraAncient, UserID: 1},
+		{Name: "Nota", Era: models.EraModern, UserID: 1, Kind: models.CoinKindBanknote},
+		{Name: "Sem época", UserID: 1},
+		{Name: "Wanted", Era: models.EraMedieval, UserID: 1, IsWishlist: true},
+		{Name: "Another user's", Era: models.EraMedieval, UserID: 2},
+	} {
+		coin.Category = models.CategoryModern
+		if err := repo.Create(&coin); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	stats, err := repo.GetStats(1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fmt.Sprint(stats.ByEra) != "[{modern 3 2 1} {ancient 1 1 0}]" {
+		t.Fatalf("byEra = %v", stats.ByEra)
+	}
+	coinEras, err := repo.EraCounts(1, models.CoinKindCoin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fmt.Sprint(coinEras) != "[{modern 2 0 0} {ancient 1 0 0}]" {
+		t.Fatalf("coin eras = %v", coinEras)
+	}
+	noteEras, err := repo.EraCounts(1, models.CoinKindBanknote)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fmt.Sprint(noteEras) != "[{modern 1 0 0}]" {
+		t.Fatalf("banknote eras = %v", noteEras)
+	}
+	coins, total, err := repo.List(1, CoinListFilters{Kind: models.CoinKindCoin, Era: string(models.EraModern), Page: 1, Limit: 50})
+	if err != nil || total != 2 || len(coins) != 2 {
+		t.Fatalf("modern coins = %d of %d, %v", len(coins), total, err)
+	}
+}

@@ -1,6 +1,7 @@
 <template>
   <div class="card !p-4">
-    <div class="mb-4">
+    <!-- The score and how many things to fix, on one line. -->
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
       <div
         class="inline-flex items-center gap-2 rounded-sm border px-4 py-2 text-body font-semibold"
         :class="{
@@ -15,6 +16,10 @@
         <span class="text-lg font-bold">{{ score }}</span>
         <span class="text-label font-semibold uppercase tracking-[0.08em]">{{ grade }}</span>
       </div>
+      <div v-if="missingItems.length" class="section-label !mb-0 flex items-center gap-2 text-text-secondary">
+        <AlertCircle :size="16" />
+        {{ t('collection.needsAttention.title') }} ({{ missingItems.length }})
+      </div>
     </div>
 
     <div
@@ -25,45 +30,39 @@
       <span>{{ t('health.allPassed') }}</span>
     </div>
 
-    <div v-else class="flex flex-col gap-3">
-      <div class="section-label !mb-0 flex items-center gap-2 text-text-secondary">
-        <AlertCircle :size="16" />
-        {{ t('collection.needsAttention.title') }} ({{ missingItems.length }})
-      </div>
-
-      <div class="flex flex-col gap-2">
+    <!-- What is missing, two to a row on a wider screen. -->
+    <div v-else class="grid gap-2 md:grid-cols-2" data-testid="health-missing-items">
+      <div
+        v-for="(item, idx) in missingItems"
+        :key="idx"
+        class="flex items-center gap-2 rounded-sm border border-border-subtle bg-input p-[0.6rem] md:gap-3 md:p-3"
+        :class="{
+          'border-l-[3px] border-l-loss': item.severity === 'high',
+          'border-l-[3px] border-l-warning': item.severity === 'medium',
+          'border-l-[3px] border-l-sky-400': item.severity === 'low',
+        }"
+      >
         <div
-          v-for="(item, idx) in missingItems"
-          :key="idx"
-          class="flex items-center gap-2 rounded-sm border border-border-subtle bg-input p-[0.6rem] md:gap-3 md:p-3"
+          class="shrink-0 text-text-muted"
           :class="{
-            'border-l-[3px] border-l-loss': item.severity === 'high',
-            'border-l-[3px] border-l-warning': item.severity === 'medium',
-            'border-l-[3px] border-l-sky-400': item.severity === 'low',
+            'text-loss': item.severity === 'high',
+            'text-warning': item.severity === 'medium',
+            'text-sky-400': item.severity === 'low',
           }"
         >
-          <div
-            class="shrink-0 text-text-muted"
-            :class="{
-              'text-loss': item.severity === 'high',
-              'text-warning': item.severity === 'medium',
-              'text-sky-400': item.severity === 'low',
-            }"
-          >
-            <component :is="getSeverityIcon(item.severity)" :size="14" />
-          </div>
-          <div class="flex flex-1 flex-col gap-[0.15rem]">
-            <div class="text-chip font-medium text-text-primary md:text-body">{{ healthItemLabel(item.key, item.label) }}</div>
-            <div class="text-sm text-text-muted">{{ formatDimension(item.dimension) }}</div>
-          </div>
-          <button
-            v-if="item.actionHint"
-            class="btn-xs btn-ghost shrink-0"
-            @click="handleQuickAction(item.actionHint)"
-          >
-            {{ formatQuickAction(item.actionHint) }}
-          </button>
+          <component :is="getSeverityIcon(item.severity)" :size="14" />
         </div>
+        <div class="flex flex-1 flex-col gap-[0.15rem]">
+          <div class="text-chip font-medium text-text-primary md:text-body">{{ healthItemLabel(item.key, item.label) }}</div>
+          <div class="text-sm text-text-muted">{{ formatDimension(item.dimension) }}</div>
+        </div>
+        <button
+          v-if="item.actionHint"
+          class="btn-xs btn-ghost shrink-0"
+          @click="handleQuickAction(item.actionHint)"
+        >
+          {{ formatQuickAction(item.actionHint) }}
+        </button>
       </div>
     </div>
   </div>
@@ -110,7 +109,8 @@ function formatQuickAction(action: HealthQuickAction): string {
   const labels: Record<HealthQuickAction, string> = {
     edit_metadata: t('collection.needsAttention.actions.edit'),
     upload_images: t('collection.needsAttention.actions.upload'),
-    run_valuation: t('collection.needsAttention.actions.valuate'),
+    // The value is set by hand on the coin's edit page.
+    run_valuation: t('collection.needsAttention.actions.setValue'),
     run_ai_analysis: t('collection.needsAttention.actions.analyze'),
   }
   return labels[action] || action

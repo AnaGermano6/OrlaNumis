@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/briandenicola/ancient-coins-api/models"
 )
@@ -187,11 +188,20 @@ func (s *CoinPhotoSearchService) SearchCoin(ctx context.Context, coin CoinPhotoQ
 	for _, photo := range ecbPhotos {
 		add(photo)
 	}
+	numistaType := s.numistaType(ctx, coin)
 	if len(ecbPhotos) == 0 {
-		obverse, reverse := mintCandidates(s.mintPhoto(ctx, coin, s.numistaType(ctx, coin)))
-		for _, photo := range []*models.CoinPhotoCandidate{obverse, reverse} {
-			if photo != nil {
-				add(*photo)
+		mint, mintQuery, ok := s.mintQuery(coin, numistaType)
+		if ok {
+			// The coin the mint clearly has, chosen already; then the mint's
+			// coins of its face value and year, to choose from.
+			obverse, reverse := mintCandidates(s.matchMint(ctx, mint, mintQuery))
+			for _, photo := range []*models.CoinPhotoCandidate{obverse, reverse} {
+				if photo != nil {
+					add(*photo)
+				}
+			}
+			for _, photo := range s.mintChoicePhotos(ctx, mint, mintQuery) {
+				add(photo)
 			}
 		}
 	}
@@ -224,6 +234,7 @@ func (s *CoinPhotoSearchService) SearchCoin(ctx context.Context, coin CoinPhotoQ
 	var kept []ranked
 	keptURLs := map[string]bool{}
 	queries := commonsPhotoQueries(coin)
+	topic := commonsTopicWords(coin, numistaType)
 	failed := 0
 	for _, commonsQuery := range queries {
 		if len(kept) >= commonsPhotoLimit {
@@ -236,6 +247,11 @@ func (s *CoinPhotoSearchService) SearchCoin(ctx context.Context, coin CoinPhotoQ
 		}
 		for _, photo := range photos {
 			keep, score := commonsRelevance(coin, photo)
+			// A coin of a subject ("Superman logo") is not another coin of its
+			// face value and country (Asterix's).
+			if len(topic) > 0 && len(mintMatchedWords(topic, photo.Title+" "+photo.Categories)) == 0 {
+				keep = false
+			}
 			if !keep || keptURLs[photo.ImageURL] || len(kept) >= commonsPhotoLimit {
 				continue
 			}
@@ -476,6 +492,17 @@ func (s *CoinPhotoSearchService) numistaType(ctx context.Context, coin CoinPhoto
 // mintPhoto finds a coin in its mint's catalogue, by its Numista type when
 // it has one, else by its own fields.
 func (s *CoinPhotoSearchService) mintPhoto(ctx context.Context, coin CoinPhotoQuery, numistaType *models.NumistaCatalogType) (MintPhotoSource, *MintPhoto) {
+	mint, query, ok := s.mintQuery(coin, numistaType)
+	if !ok {
+		return nil, nil
+	}
+	return s.matchMint(ctx, mint, query)
+}
+
+// mintQuery is the coin's mint and the coin as its catalogue is searched
+// for, by its Numista type when it has one, else by its own fields; ok is
+// false when the app reads no mint of its country or it has no face value.
+func (s *CoinPhotoSearchService) mintQuery(coin CoinPhotoQuery, numistaType *models.NumistaCatalogType) (MintPhotoSource, MintPhotoQuery, bool) {
 	query, ok := mintQueryForType(numistaType)
 	mint := mintSourceFor(s.mints, coin.Country)
 	if numistaType != nil {
@@ -486,16 +513,88 @@ func (s *CoinPhotoSearchService) mintPhoto(ctx context.Context, coin CoinPhotoQu
 		}
 	} else {
 		query = MintPhotoQuery{Year: coin.Year, Value: MintFaceValue(coin.Denomination), Metal: coin.Material, Topic: coin.Subject}
+		if query.Topic == "" {
+			query.Topic = MintTopic(coin.Query)
+		}
 		ok = query.Value > 0
 	}
-	if mint == nil || !ok {
-		return nil, nil
-	}
+	return mint, query, mint != nil && ok
+}
+
+// matchMint returns the mint's photos of the coin it clearly has, confirmed, or nil.
+func (s *CoinPhotoSearchService) matchMint(ctx context.Context, mint MintPhotoSource, query MintPhotoQuery) (MintPhotoSource, *MintPhoto) {
 	photo, _ := mint.Match(ctx, query)
 	if photo == nil {
 		return nil, nil
 	}
 	return mint, mint.Confirm(ctx, photo)
+}
+
+// mintCatalogue is a mint whose whole catalogue can be read.
+type mintCatalogue interface {
+	Coins(ctx context.Context) ([]mintCoin, error)
+}
+
+// mintChoicePhotos are the photos of the mint's coins of the coin's face
+// value and year, the closest first, each named as the mint names its design:
+// the coin is often one of them when none is clearly it ("Superman" is one
+// of the Monnaie de Paris's six Superman coins).
+func (s *CoinPhotoSearchService) mintChoicePhotos(ctx context.Context, mint MintPhotoSource, query MintPhotoQuery) []models.CoinPhotoCandidate {
+	catalogue, ok := mint.(mintCatalogue)
+	if !ok {
+		return nil
+	}
+	coins, err := catalogue.Coins(ctx)
+	if err != nil {
+		return nil
+	}
+	var photos []models.CoinPhotoCandidate
+	for _, coin := range mintChoices(coins, query) {
+		name := mintDesignName(coin)
+		if coin.Variant != "" {
+			name += " (" + coin.Variant + ")"
+		}
+		for _, side := range []struct{ side, image string }{{"obverse", coin.Obverse}, {"reverse", coin.Reverse}} {
+			if side.image == "" {
+				continue
+			}
+			photos = append(photos, models.CoinPhotoCandidate{
+				Source: mint.Source(), Side: side.side, Thumbnail: mint.Thumbnail(side.image), ImageURL: side.image, PageURL: coin.PageURL,
+				Title: name, Author: mint.Credit(),
+			})
+		}
+	}
+	return photos
+}
+
+// commonsTopicWords are the words of what a euro coin shows ("superman",
+// "logo" in "10 Euros (DC Comics, Superman logo)"): its subject, else its
+// Numista type's or the searched text's words in brackets; none for a coin
+// known by its face value alone. Older coins, which Commons names in its own
+// words ("Semis - Augustus (Gaius Caesar)"), have none either.
+func commonsTopicWords(coin CoinPhotoQuery, numistaType *models.NumistaCatalogType) []string {
+	euro := MintFaceValue(coin.Denomination) > 0 || MintFaceValue(coin.Query) > 0 ||
+		(numistaType != nil && strings.Contains(foldASCII(numistaType.Currency), "euro"))
+	if !euro {
+		return nil
+	}
+	text := coin.Subject
+	if text == "" && numistaType != nil {
+		text = MintTopic(numistaType.Title)
+	}
+	if text == "" {
+		if open, end := strings.Index(coin.Query, "("), strings.LastIndex(coin.Query, ")"); open >= 0 && end > open {
+			text = coin.Query[open+1 : end]
+		}
+	}
+	country := foldASCII(strings.ToLower(commonsCountryWord(coin.Country)))
+	var words []string
+	for _, word := range mintWords(MintTitleSubject(text)) {
+		if !unicode.IsDigit(rune(word[0])) && word != country {
+			words = append(words, word)
+		}
+	}
+	return uniqueStrings(words)
 }
 
 func ecbOfficialPhoto(side models.ImageType, image, page string) *models.CoinPhotoCandidate {

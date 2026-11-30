@@ -7,7 +7,6 @@ const messages: Messages['coinDetail'] = {
   },
   confirmDelete: 'Eliminar esta moeda da sua coleção?',
   deleteTitle: 'Eliminar moeda',
-  duplicateFailed: 'Não foi possível duplicar a moeda',
   backToOverview: 'Voltar à vista geral',
   backToGallery: 'Voltar à galeria de moedas',
   backToWishlist: 'Voltar à lista de desejos',
@@ -18,31 +17,14 @@ const messages: Messages['coinDetail'] = {
     closeBackdrop: 'Fechar menu de opções',
     more: 'Mais ações',
     open: 'Abrir mais ações',
-    copyingCoin: 'A copiar a moeda...',
-    copying: 'A copiar...',
-    copy: 'Copiar moeda',
-    copyBanknote: 'Copiar nota',
-    copyingBanknote: 'A copiar a nota...',
   },
   listing: {
     lastChecked: 'Última verificação: {date}',
   },
   sections: {
-    journal: {
-      title: 'Diário de atividade',
-      description: 'Cronologia de eventos e ações',
-    },
     health: {
       title: 'Saúde dos metadados',
       description: 'Pontuação de completude e lista de verificação de qualidade',
-    },
-    notes: {
-      title: 'Notas',
-      description: 'Notas e observações pessoais',
-    },
-    actions: {
-      title: 'Ações',
-      description: 'Carregar imagens, estimar o valor e mais',
     },
     analysis: {
       title: 'Análise por IA',
@@ -50,7 +32,6 @@ const messages: Messages['coinDetail'] = {
     },
     valuation: {
       title: 'Evolução do valor',
-      description: 'Valor estimado ao longo do tempo',
     },
   },
   sets: {
@@ -99,22 +80,9 @@ const messages: Messages['coinDetail'] = {
     deleteFailed: 'Não foi possível eliminar a referência',
   },
   actions: {
-    uploadImages: 'Carregar imagens',
-    chooseFile: 'Escolher ficheiro',
     photo: 'Fotografia',
     urlPlaceholder: 'Ou cole o URL de uma imagem...',
-    fetching: 'A obter...',
     fetch: 'Obter',
-    estimateTitle: 'Estimativa de valor por IA',
-    estimating: 'A estimar...',
-    estimate: 'Estimar valor',
-    estimatingMarket: 'A estimar o valor de mercado atual...',
-    comparables: 'Anúncios comparáveis',
-    applyEstimate: 'Aplicar como valor atual',
-    catalogLookup: 'Pesquisa em catálogos e referências guardadas',
-    reanalyze: 'Voltar a analisar esta moeda com vários fornecedores de catálogo',
-    deepAnalysis: 'Análise aprofundada',
-    deepAnalysisBusy: 'Já tem uma tarefa de Análise aprofundada ativa. Aguarde que termine antes de iniciar outra.',
   },
   ai: {
     analyzeObverse: 'Analisar anverso',
@@ -164,25 +132,6 @@ const messages: Messages['coinDetail'] = {
     activeOnly: 'A pontuação de saúde dos metadados só está disponível para moedas ativas na sua coleção.',
     noData: 'Ainda não há dados de saúde para esta moeda.',
     actionUnavailable: 'Ação indisponível',
-  },
-  journal: {
-    addFailed: 'Não foi possível adicionar a entrada no diário',
-    deleteFailed: 'Não foi possível eliminar a entrada do diário',
-  },
-  notes: {
-    empty: 'Não há notas registadas para esta moeda.',
-    add: 'Adicionar notas',
-  },
-  valuation: {
-    activeOnly: 'O acompanhamento do valor só está disponível para moedas ativas na sua coleção.',
-    history: 'Histórico de valor',
-    notEnoughData: 'Não há pontos de dados suficientes para o gráfico. Execute uma estimativa por IA para começar o acompanhamento.',
-    sources: {
-      aiScheduled: 'IA agendada',
-      aiEstimate: 'Estimativa por IA',
-      manual: 'Manual',
-      numista: 'Preço do Numista',
-    },
   },
   browse: {
     label: 'Anterior e seguinte',

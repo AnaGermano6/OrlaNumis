@@ -2273,59 +2273,6 @@
                 }
             }
         },
-        "/admin/wishlist-search-alert-runs": {
-            "get": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Returns paginated manual and scheduled wishlist search alert runs across collectors for administrators.",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Admin"
-                ],
-                "summary": "List all wishlist search alert runs",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "default": 1,
-                        "description": "Page number",
-                        "name": "page",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "default": 20,
-                        "description": "Items per page",
-                        "name": "limit",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.AdminWishlistSearchAlertRunListResponse"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    },
-                    "403": {
-                        "description": "Forbidden",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    }
-                }
-            }
-        },
         "/agent/chat": {
             "post": {
                 "security": [
@@ -4637,6 +4584,58 @@
                 }
             }
         },
+        "/coins/eras": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns each era of the user's collection coins (excluding the wishlist) with how many coins have it, the most common first; the coin list takes one as its era filter.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Coins"
+                ],
+                "summary": "List collection eras",
+                "parameters": [
+                    {
+                        "enum": [
+                            "coin",
+                            "banknote"
+                        ],
+                        "type": "string",
+                        "description": "Only coins or only banknotes (every item when omitted)",
+                        "name": "kind",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/repository.EraCount"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/coins/export": {
             "get": {
                 "security": [
@@ -5305,6 +5304,56 @@
                 }
             }
         },
+        "/coins/numista-types": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns, for each Numista type the user's coins or banknotes are linked to, how many are in the collection (counting quantities) and on the wishlist.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Coins"
+                ],
+                "summary": "Count the user's coins by Numista type",
+                "parameters": [
+                    {
+                        "enum": [
+                            "coin",
+                            "banknote"
+                        ],
+                        "type": "string",
+                        "default": "coin",
+                        "description": "coin or banknote",
+                        "name": "kind",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.NumistaTypesResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/coins/periods": {
             "get": {
                 "security": [
@@ -5397,6 +5446,98 @@
                 "responses": {
                     "200": {
                         "description": "The file"
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/coins/similar": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns the user's coins or banknotes (in the collection and on the wishlist) like the one described, the likest first: the very banknote (its serial number), the same Numista type of the same year or issue, the same country, face value, year and subject; then the same Numista type of other years (reason other_year), which are other coins.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Coins"
+                ],
+                "summary": "Find coins like one being added",
+                "parameters": [
+                    {
+                        "enum": [
+                            "coin",
+                            "banknote"
+                        ],
+                        "type": "string",
+                        "default": "coin",
+                        "description": "coin or banknote",
+                        "name": "kind",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Its name",
+                        "name": "name",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Its country",
+                        "name": "country",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Its face value",
+                        "name": "denomination",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Its year",
+                        "name": "year",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Its Numista type",
+                        "name": "numistaTypeId",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Its Numista issue",
+                        "name": "numistaIssueId",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "A banknote's serial number",
+                        "name": "serialNumber",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.SimilarCoinsResponse"
+                        }
                     },
                     "400": {
                         "description": "Bad Request",
@@ -5506,7 +5647,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns the countries of the user's wishlist items (alphabetically) and their years (the most recent first), each with how many items it has, and how many items the wishlist has; the list filters by them with country and year.",
+                "description": "Returns the countries of the user's wishlist items (alphabetically) and their years (the most recent first), each with how many items it has, and how many items the wishlist has; the list filters by them with country and year. With kind, only the wishlist's coins or banknotes; coins and banknotes always count the whole wishlist's.",
                 "produces": [
                     "application/json"
                 ],
@@ -5514,11 +5655,29 @@
                     "Coins"
                 ],
                 "summary": "List the wishlist's countries and years",
+                "parameters": [
+                    {
+                        "enum": [
+                            "coin",
+                            "banknote"
+                        ],
+                        "type": "string",
+                        "description": "Only coins or only banknotes (every item when omitted)",
+                        "name": "kind",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/repository.WishlistFilters"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
                         }
                     },
                     "500": {
@@ -5908,122 +6067,6 @@
                 }
             }
         },
-        "/coins/{id}/duplicate": {
-            "post": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Creates a copy of an existing coin owned by the authenticated user. Images and card-related media/state are not copied.",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Coins"
-                ],
-                "summary": "Duplicate a coin",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "Coin ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "201": {
-                        "description": "Created",
-                        "schema": {
-                            "$ref": "#/definitions/models.Coin"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    }
-                }
-            }
-        },
-        "/coins/{id}/estimate-value": {
-            "post": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Queues asynchronous AI-powered current value estimation for a coin owned by the authenticated user.",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Agent"
-                ],
-                "summary": "Queue coin value estimate",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "Coin ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "202": {
-                        "description": "Accepted",
-                        "schema": {
-                            "$ref": "#/definitions/services.AIJobSubmissionResponse"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    }
-                }
-            }
-        },
         "/coins/{id}/grade": {
             "post": {
                 "security": [
@@ -6253,7 +6296,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Downloads a photo from Wikimedia Commons or the Numista catalogue (as returned by GET /coin-photos/search) and saves it as a coin image, with thumbnails. The credit, if given, is appended to the coin's notes. A source that refuses the download (e.g. bot protection) returns 502 with code source_refused.",
+                "description": "Downloads a photo from Wikimedia Commons, the Numista catalogue, the ECB or a mint's shop (INCM, Monnaie de Paris, Münze Österreich, the Vatican's CFN), as returned by GET /coin-photos/search, and saves it as a coin image, with thumbnails. The credit, if given, is appended to the coin's notes. A source that refuses the download (e.g. bot protection) returns 502 with code source_refused.",
                 "consumes": [
                     "application/json"
                 ],
@@ -6429,164 +6472,6 @@
                     },
                     "500": {
                         "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    }
-                }
-            }
-        },
-        "/coins/{id}/journal": {
-            "get": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Returns all activity log entries for a coin, newest first.",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Journal"
-                ],
-                "summary": "List journal entries",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "Coin ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "array",
-                            "items": {
-                                "$ref": "#/definitions/models.CoinJournal"
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    }
-                }
-            },
-            "post": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Creates a new activity log entry for a coin.",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Journal"
-                ],
-                "summary": "Add journal entry",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "Coin ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "Journal entry",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "type": "object"
-                        }
-                    }
-                ],
-                "responses": {
-                    "201": {
-                        "description": "Created",
-                        "schema": {
-                            "$ref": "#/definitions/models.CoinJournal"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    }
-                }
-            }
-        },
-        "/coins/{id}/journal/{entryId}": {
-            "delete": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Deletes an activity log entry. Only the entry owner can delete it.",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Journal"
-                ],
-                "summary": "Delete journal entry",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "Coin ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "integer",
-                        "description": "Entry ID",
-                        "name": "entryId",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "object"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
                         "schema": {
                             "$ref": "#/definitions/handlers.ErrorResponse"
                         }
@@ -7346,55 +7231,6 @@
                     },
                     "500": {
                         "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    }
-                }
-            }
-        },
-        "/coins/{id}/value-history": {
-            "get": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Returns value tracking entries for a coin, ordered oldest first.",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Coins"
-                ],
-                "summary": "Get coin value history",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "Coin ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "array",
-                            "items": {
-                                "$ref": "#/definitions/models.CoinValueHistory"
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
                         "schema": {
                             "$ref": "#/definitions/handlers.ErrorResponse"
                         }
@@ -8981,6 +8817,156 @@
                 }
             }
         },
+        "/numista/catalog/saved-searches": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns the Numista catalogue searches the user saved, of coins or of banknotes, the latest first.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Numista"
+                ],
+                "summary": "List saved catalogue searches",
+                "parameters": [
+                    {
+                        "enum": [
+                            "coin",
+                            "banknote"
+                        ],
+                        "type": "string",
+                        "default": "coin",
+                        "description": "Coins or banknotes",
+                        "name": "category",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.CatalogSavedSearchesResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Saves a Numista catalogue search (country, words, years; the 0 euro notes for banknotes) to run again. A search the user saved already is returned with 200 instead of being saved twice; a user keeps up to 100.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Numista"
+                ],
+                "summary": "Save a catalogue search",
+                "parameters": [
+                    {
+                        "description": "The search",
+                        "name": "search",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handlers.CatalogSavedSearchRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Saved before",
+                        "schema": {
+                            "$ref": "#/definitions/models.CatalogSavedSearch"
+                        }
+                    },
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/models.CatalogSavedSearch"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/numista/catalog/saved-searches/{id}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "Numista"
+                ],
+                "summary": "Delete a saved catalogue search",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Saved search ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/numista/catalog/search": {
             "get": {
                 "security": [
@@ -8988,7 +8974,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns one page (20 types unless count is set) of Numista coin types (or banknote types, with category=banknote) matching the text, issuer and/or catalogue reference (e.g. catalogue=KM, number=84), optionally limited to a year. Searches are cached for a day.",
+                "description": "Returns one page (20 types unless count is set) of Numista coin types (or banknote types, with category=banknote, or exonumia, where the 0 euro souvenir notes are, with category=exonumia) matching the text, issuer and/or catalogue reference (e.g. catalogue=KM, number=84), optionally limited to a year. Searches are cached for a day.",
                 "produces": [
                     "application/json"
                 ],
@@ -9055,11 +9041,12 @@
                     {
                         "enum": [
                             "coin",
-                            "banknote"
+                            "banknote",
+                            "exonumia"
                         ],
                         "type": "string",
                         "default": "coin",
-                        "description": "Coins or banknotes",
+                        "description": "Coins, banknotes or exonumia",
                         "name": "category",
                         "in": "query"
                     }
@@ -12355,870 +12342,6 @@
                 }
             }
         },
-        "/wishlist/availability-runs": {
-            "get": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Returns paginated availability check run history scoped to the authenticated user.",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Wishlist"
-                ],
-                "summary": "List my wishlist availability runs",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "default": 1,
-                        "description": "Page number",
-                        "name": "page",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "default": 20,
-                        "description": "Items per page",
-                        "name": "limit",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": true
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    }
-                }
-            }
-        },
-        "/wishlist/availability-runs/{id}": {
-            "get": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Returns a single availability check run with per-coin results, scoped to the authenticated user.",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Wishlist"
-                ],
-                "summary": "Get my wishlist availability run detail",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "Run ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": true
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    }
-                }
-            }
-        },
-        "/wishlist/check-availability": {
-            "post": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Checks all wishlist items with reference URLs to see if they are still available for purchase.",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Wishlist"
-                ],
-                "summary": "Check wishlist availability",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": true
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    }
-                }
-            }
-        },
-        "/wishlist/search-alerts": {
-            "get": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Lists acquisition discovery search alerts. This is separate from wishlist availability checking.",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Wishlist Search Alerts"
-                ],
-                "summary": "List wishlist search alerts",
-                "parameters": [
-                    {
-                        "type": "boolean",
-                        "description": "Filter by active state",
-                        "name": "active",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "default": 1,
-                        "description": "Page number",
-                        "name": "page",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "default": 20,
-                        "description": "Items per page",
-                        "name": "limit",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.WishlistSearchAlertListResponse"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    }
-                }
-            },
-            "post": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Creates a saved discovery alert without creating wishlist items or availability rows.",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Wishlist Search Alerts"
-                ],
-                "summary": "Create wishlist search alert",
-                "parameters": [
-                    {
-                        "description": "Alert",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/handlers.WishlistSearchAlertRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "201": {
-                        "description": "Created",
-                        "schema": {
-                            "$ref": "#/definitions/models.WishlistSearchAlert"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    }
-                }
-            }
-        },
-        "/wishlist/search-alerts/{alertId}": {
-            "put": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Updates saved discovery criteria/cadence/active metadata without changing availability state.",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Wishlist Search Alerts"
-                ],
-                "summary": "Update wishlist search alert",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "Alert ID",
-                        "name": "alertId",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "Alert",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/handlers.WishlistSearchAlertRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/models.WishlistSearchAlert"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    }
-                }
-            },
-            "delete": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Soft-deletes a saved discovery alert while preserving history.",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Wishlist Search Alerts"
-                ],
-                "summary": "Delete wishlist search alert",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "Alert ID",
-                        "name": "alertId",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "204": {
-                        "description": "No Content"
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    }
-                }
-            }
-        },
-        "/wishlist/search-alerts/{alertId}/candidates": {
-            "get": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Wishlist Search Alerts"
-                ],
-                "summary": "List wishlist search alert candidates",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "Alert ID",
-                        "name": "alertId",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "Candidate state",
-                        "name": "state",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "Provenance status",
-                        "name": "provenanceStatus",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "default": 1,
-                        "description": "Page number",
-                        "name": "page",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "default": 20,
-                        "description": "Items per page",
-                        "name": "limit",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.WishlistSearchAlertCandidateListResponse"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    }
-                }
-            }
-        },
-        "/wishlist/search-alerts/{alertId}/candidates/{candidateId}/convert": {
-            "post": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Wishlist Search Alerts"
-                ],
-                "summary": "Convert wishlist search alert candidate",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "Alert ID",
-                        "name": "alertId",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "integer",
-                        "description": "Candidate ID",
-                        "name": "candidateId",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "Convert request",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/handlers.WishlistSearchAlertConvertRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "201": {
-                        "description": "Created",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.WishlistSearchAlertConvertResponse"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    }
-                }
-            }
-        },
-        "/wishlist/search-alerts/{alertId}/candidates/{candidateId}/dismiss": {
-            "post": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Wishlist Search Alerts"
-                ],
-                "summary": "Dismiss wishlist search alert candidate",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "Alert ID",
-                        "name": "alertId",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "integer",
-                        "description": "Candidate ID",
-                        "name": "candidateId",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "Dismiss request",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/handlers.WishlistSearchAlertDismissRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/models.AlertCandidate"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    }
-                }
-            }
-        },
-        "/wishlist/search-alerts/{alertId}/candidates/{candidateId}/restore": {
-            "post": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Wishlist Search Alerts"
-                ],
-                "summary": "Restore wishlist search alert candidate",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "Alert ID",
-                        "name": "alertId",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "integer",
-                        "description": "Candidate ID",
-                        "name": "candidateId",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/models.AlertCandidate"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    }
-                }
-            }
-        },
-        "/wishlist/search-alerts/{alertId}/criteria-adjustments": {
-            "post": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Wishlist Search Alerts"
-                ],
-                "summary": "Adjust wishlist search alert criteria",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "Alert ID",
-                        "name": "alertId",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "Criteria adjustment",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/handlers.WishlistSearchAlertCriteriaAdjustRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/models.WishlistSearchAlert"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    }
-                }
-            }
-        },
-        "/wishlist/search-alerts/{alertId}/run": {
-            "post": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Queues a saved discovery alert run and stores candidates separately from availability checks when processing completes.",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Wishlist Search Alerts"
-                ],
-                "summary": "Run wishlist search alert",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "Alert ID",
-                        "name": "alertId",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "Run request",
-                        "name": "body",
-                        "in": "body",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.WishlistSearchAlertRunRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "202": {
-                        "description": "Accepted",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.WishlistSearchAlertRunResponse"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    },
-                    "503": {
-                        "description": "Service Unavailable",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    }
-                }
-            }
-        },
-        "/wishlist/search-alerts/{alertId}/runs": {
-            "get": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Wishlist Search Alerts"
-                ],
-                "summary": "List wishlist search alert runs",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "Alert ID",
-                        "name": "alertId",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "integer",
-                        "default": 1,
-                        "description": "Page number",
-                        "name": "page",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "default": 20,
-                        "description": "Items per page",
-                        "name": "limit",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.WishlistSearchAlertRunListResponse"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    }
-                }
-            }
-        },
-        "/wishlist/search-alerts/{alertId}/runs/{runId}": {
-            "get": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Wishlist Search Alerts"
-                ],
-                "summary": "Get wishlist search alert run",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "Alert ID",
-                        "name": "alertId",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "integer",
-                        "description": "Run ID",
-                        "name": "runId",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/models.AlertRun"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    }
-                }
-            }
-        },
         "/wishlist/url-intake/analyze": {
             "post": {
                 "security": [
@@ -13308,85 +12431,6 @@
                 "provider": {
                     "type": "string",
                     "example": "anthropic"
-                }
-            }
-        },
-        "handlers.AdminWishlistSearchAlertRun": {
-            "type": "object",
-            "properties": {
-                "alertId": {
-                    "type": "integer"
-                },
-                "alertName": {
-                    "type": "string"
-                },
-                "completedAt": {
-                    "type": "string"
-                },
-                "dismissedCount": {
-                    "type": "integer"
-                },
-                "duplicateCount": {
-                    "type": "integer"
-                },
-                "durationMs": {
-                    "type": "integer"
-                },
-                "errorMessage": {
-                    "type": "string"
-                },
-                "id": {
-                    "type": "integer"
-                },
-                "newCount": {
-                    "type": "integer"
-                },
-                "partialWarnings": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "rateLimitStatus": {
-                    "type": "string"
-                },
-                "resultCount": {
-                    "type": "integer"
-                },
-                "startedAt": {
-                    "type": "string"
-                },
-                "status": {
-                    "$ref": "#/definitions/models.AlertRunStatus"
-                },
-                "triggerType": {
-                    "$ref": "#/definitions/models.AlertRunTriggerType"
-                },
-                "userId": {
-                    "type": "integer"
-                },
-                "userName": {
-                    "type": "string"
-                }
-            }
-        },
-        "handlers.AdminWishlistSearchAlertRunListResponse": {
-            "type": "object",
-            "properties": {
-                "limit": {
-                    "type": "integer"
-                },
-                "page": {
-                    "type": "integer"
-                },
-                "runs": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/handlers.AdminWishlistSearchAlertRun"
-                    }
-                },
-                "total": {
-                    "type": "integer"
                 }
             }
         },
@@ -13564,6 +12608,47 @@
                 "volume": {
                     "type": "string",
                     "example": ""
+                }
+            }
+        },
+        "handlers.CatalogSavedSearchRequest": {
+            "type": "object",
+            "properties": {
+                "category": {
+                    "type": "string",
+                    "enum": [
+                        "coin",
+                        "banknote"
+                    ]
+                },
+                "issuerCode": {
+                    "type": "string"
+                },
+                "issuerName": {
+                    "type": "string"
+                },
+                "query": {
+                    "type": "string"
+                },
+                "souvenir": {
+                    "type": "boolean"
+                },
+                "yearFrom": {
+                    "type": "integer"
+                },
+                "yearTo": {
+                    "type": "integer"
+                }
+            }
+        },
+        "handlers.CatalogSavedSearchesResponse": {
+            "type": "object",
+            "properties": {
+                "searches": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.CatalogSavedSearch"
+                    }
                 }
             }
         },
@@ -13860,7 +12945,8 @@
                     "enum": [
                         "",
                         "replacement",
-                        "specimen"
+                        "specimen",
+                        "souvenir"
                     ]
                 },
                 "notes": {
@@ -14389,7 +13475,8 @@
                     "enum": [
                         "",
                         "replacement",
-                        "specimen"
+                        "specimen",
+                        "souvenir"
                     ]
                 },
                 "notes": {
@@ -15522,6 +14609,35 @@
                 }
             }
         },
+        "handlers.NumistaTypeHolding": {
+            "type": "object",
+            "properties": {
+                "collection": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "wishlist": {
+                    "type": "integer"
+                },
+                "wishlistCoinId": {
+                    "description": "WishlistCoinID is the wishlist's item of the type when it has one only\n(a heart takes it off again).",
+                    "type": "integer"
+                }
+            }
+        },
+        "handlers.NumistaTypesResponse": {
+            "type": "object",
+            "properties": {
+                "types": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/handlers.NumistaTypeHolding"
+                    }
+                }
+            }
+        },
         "handlers.OfficialPhotosRequest": {
             "type": "object",
             "required": [
@@ -15673,6 +14789,17 @@
                 "message": {
                     "type": "string",
                     "example": "Settings updated"
+                }
+            }
+        },
+        "handlers.SimilarCoinsResponse": {
+            "type": "object",
+            "properties": {
+                "matches": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/services.SimilarCoin"
+                    }
                 }
             }
         },
@@ -15858,292 +14985,6 @@
                     "items": {
                         "$ref": "#/definitions/handlers.WishlistMatch"
                     }
-                }
-            }
-        },
-        "handlers.WishlistSearchAlertCandidateListResponse": {
-            "type": "object",
-            "properties": {
-                "candidates": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/models.AlertCandidate"
-                    }
-                },
-                "limit": {
-                    "type": "integer",
-                    "example": 20
-                },
-                "page": {
-                    "type": "integer",
-                    "example": 1
-                },
-                "total": {
-                    "type": "integer",
-                    "example": 1
-                }
-            }
-        },
-        "handlers.WishlistSearchAlertConvertRequest": {
-            "type": "object",
-            "properties": {
-                "acknowledgeDuplicateWarning": {
-                    "type": "boolean",
-                    "example": false
-                },
-                "coin": {
-                    "$ref": "#/definitions/models.Coin"
-                }
-            }
-        },
-        "handlers.WishlistSearchAlertConvertResponse": {
-            "type": "object",
-            "properties": {
-                "candidate": {
-                    "$ref": "#/definitions/models.AlertCandidate"
-                },
-                "coin": {
-                    "$ref": "#/definitions/models.Coin"
-                },
-                "warnings": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                }
-            }
-        },
-        "handlers.WishlistSearchAlertCriteriaAdjustRequest": {
-            "type": "object",
-            "properties": {
-                "candidateIds": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
-                },
-                "criteria": {
-                    "$ref": "#/definitions/handlers.WishlistSearchAlertCriteriaRequest"
-                }
-            }
-        },
-        "handlers.WishlistSearchAlertCriteriaRequest": {
-            "type": "object",
-            "properties": {
-                "coinType": {
-                    "type": "string",
-                    "example": "Denarius"
-                },
-                "currency": {
-                    "type": "string",
-                    "example": "USD"
-                },
-                "dateFrom": {
-                    "type": "integer",
-                    "example": 81
-                },
-                "dateTo": {
-                    "type": "integer",
-                    "example": 96
-                },
-                "dealerPreference": {
-                    "type": "string",
-                    "example": "VCoins or MA-Shops"
-                },
-                "gradeOrCondition": {
-                    "type": "string",
-                    "example": "VF or better"
-                },
-                "keywords": {
-                    "type": "string",
-                    "example": "RIC Minerva"
-                },
-                "material": {
-                    "type": "string",
-                    "example": "Silver"
-                },
-                "mint": {
-                    "type": "string",
-                    "example": "Rome"
-                },
-                "mintLocationId": {
-                    "type": "integer",
-                    "example": 42
-                },
-                "notes": {
-                    "type": "string",
-                    "example": "Prefer clear legends"
-                },
-                "priceMax": {
-                    "type": "number",
-                    "example": 300
-                },
-                "priceMin": {
-                    "type": "number",
-                    "example": 0
-                },
-                "rulerOrIssuer": {
-                    "type": "string",
-                    "example": "Domitian"
-                },
-                "sourceFilters": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    },
-                    "example": [
-                        "vcoins.com",
-                        "ma-shops.com"
-                    ]
-                }
-            }
-        },
-        "handlers.WishlistSearchAlertDismissRequest": {
-            "type": "object",
-            "properties": {
-                "notes": {
-                    "type": "string",
-                    "example": "Too expensive with shipping"
-                },
-                "reason": {
-                    "type": "string",
-                    "example": "price_too_high"
-                }
-            }
-        },
-        "handlers.WishlistSearchAlertListResponse": {
-            "type": "object",
-            "properties": {
-                "alerts": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/models.WishlistSearchAlert"
-                    }
-                },
-                "limit": {
-                    "type": "integer",
-                    "example": 20
-                },
-                "page": {
-                    "type": "integer",
-                    "example": 1
-                },
-                "total": {
-                    "type": "integer",
-                    "example": 1
-                }
-            }
-        },
-        "handlers.WishlistSearchAlertRequest": {
-            "type": "object",
-            "properties": {
-                "cadence": {
-                    "type": "string",
-                    "example": "manual"
-                },
-                "criteria": {
-                    "$ref": "#/definitions/handlers.WishlistSearchAlertCriteriaRequest"
-                },
-                "isActive": {
-                    "type": "boolean",
-                    "example": true
-                },
-                "name": {
-                    "type": "string",
-                    "example": "Domitian denarius under $300"
-                }
-            }
-        },
-        "handlers.WishlistSearchAlertRunListResponse": {
-            "type": "object",
-            "properties": {
-                "limit": {
-                    "type": "integer",
-                    "example": 20
-                },
-                "page": {
-                    "type": "integer",
-                    "example": 1
-                },
-                "runs": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/models.AlertRun"
-                    }
-                },
-                "total": {
-                    "type": "integer",
-                    "example": 1
-                }
-            }
-        },
-        "handlers.WishlistSearchAlertRunRequest": {
-            "type": "object",
-            "properties": {
-                "maxCandidates": {
-                    "type": "integer",
-                    "example": 20
-                }
-            }
-        },
-        "handlers.WishlistSearchAlertRunResponse": {
-            "type": "object",
-            "properties": {
-                "alertId": {
-                    "type": "integer",
-                    "example": 1
-                },
-                "candidates": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/models.AlertCandidate"
-                    }
-                },
-                "completedAt": {
-                    "type": "string",
-                    "example": "2026-06-29T17:00:10Z"
-                },
-                "dismissedCount": {
-                    "type": "integer",
-                    "example": 0
-                },
-                "duplicateCount": {
-                    "type": "integer",
-                    "example": 3
-                },
-                "newCount": {
-                    "type": "integer",
-                    "example": 5
-                },
-                "partialWarnings": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "rateLimitStatus": {
-                    "type": "string",
-                    "example": "ok"
-                },
-                "resultCount": {
-                    "type": "integer",
-                    "example": 8
-                },
-                "runId": {
-                    "type": "integer",
-                    "example": 42
-                },
-                "startedAt": {
-                    "type": "string",
-                    "example": "2026-06-29T17:00:00Z"
-                },
-                "status": {
-                    "allOf": [
-                        {
-                            "$ref": "#/definitions/models.AlertRunStatus"
-                        }
-                    ],
-                    "example": "completed"
                 }
             }
         },
@@ -16916,248 +15757,6 @@
                 }
             }
         },
-        "models.AlertCandidate": {
-            "type": "object",
-            "properties": {
-                "alertId": {
-                    "type": "integer"
-                },
-                "canonicalSourceUrl": {
-                    "type": "string"
-                },
-                "convertedCoinId": {
-                    "type": "integer"
-                },
-                "createdAt": {
-                    "type": "string"
-                },
-                "dismissalReason": {
-                    "type": "string"
-                },
-                "duplicateKey": {
-                    "type": "string"
-                },
-                "duplicateOfCandidateId": {
-                    "type": "integer"
-                },
-                "fields": {
-                    "$ref": "#/definitions/models.StringMap"
-                },
-                "firstSeenAt": {
-                    "type": "string"
-                },
-                "id": {
-                    "type": "integer"
-                },
-                "lastSeenAt": {
-                    "type": "string"
-                },
-                "lifecycleState": {
-                    "$ref": "#/definitions/models.AlertCandidateState"
-                },
-                "matchingWishlistCoinId": {
-                    "type": "integer"
-                },
-                "normalizedTitle": {
-                    "type": "string"
-                },
-                "observedCurrency": {
-                    "type": "string"
-                },
-                "observedPrice": {
-                    "type": "number"
-                },
-                "provenance": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/models.CandidateProvenance"
-                    }
-                },
-                "provenanceStatus": {
-                    "$ref": "#/definitions/models.CandidateProvenanceStatus"
-                },
-                "reasonForMatch": {
-                    "type": "string"
-                },
-                "runId": {
-                    "type": "integer"
-                },
-                "sourceName": {
-                    "type": "string"
-                },
-                "sourceUrl": {
-                    "type": "string"
-                },
-                "title": {
-                    "type": "string"
-                },
-                "updatedAt": {
-                    "type": "string"
-                },
-                "userId": {
-                    "type": "integer"
-                }
-            }
-        },
-        "models.AlertCandidateState": {
-            "type": "string",
-            "enum": [
-                "active",
-                "dismissed",
-                "converted",
-                "suppressed",
-                "needs_review"
-            ],
-            "x-enum-varnames": [
-                "AlertCandidateStateActive",
-                "AlertCandidateStateDismissed",
-                "AlertCandidateStateConverted",
-                "AlertCandidateStateSuppressed",
-                "AlertCandidateStateNeedsReview"
-            ]
-        },
-        "models.AlertRun": {
-            "type": "object",
-            "properties": {
-                "alertId": {
-                    "type": "integer"
-                },
-                "candidates": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/models.AlertCandidate"
-                    }
-                },
-                "completedAt": {
-                    "type": "string"
-                },
-                "createdAt": {
-                    "type": "string"
-                },
-                "criteriaSnapshot": {
-                    "type": "string"
-                },
-                "dismissedCount": {
-                    "type": "integer"
-                },
-                "duplicateCount": {
-                    "type": "integer"
-                },
-                "durationMs": {
-                    "type": "integer"
-                },
-                "errorMessage": {
-                    "type": "string"
-                },
-                "id": {
-                    "type": "integer"
-                },
-                "newCount": {
-                    "type": "integer"
-                },
-                "partialWarnings": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "rateLimitStatus": {
-                    "type": "string"
-                },
-                "resultCount": {
-                    "type": "integer"
-                },
-                "startedAt": {
-                    "type": "string"
-                },
-                "status": {
-                    "$ref": "#/definitions/models.AlertRunStatus"
-                },
-                "triggerType": {
-                    "$ref": "#/definitions/models.AlertRunTriggerType"
-                },
-                "userId": {
-                    "type": "integer"
-                }
-            }
-        },
-        "models.AlertRunStatus": {
-            "type": "string",
-            "enum": [
-                "queued",
-                "running",
-                "completed",
-                "failed",
-                "partial",
-                "rate_limited",
-                "cancelled"
-            ],
-            "x-enum-varnames": [
-                "AlertRunStatusQueued",
-                "AlertRunStatusRunning",
-                "AlertRunStatusCompleted",
-                "AlertRunStatusFailed",
-                "AlertRunStatusPartial",
-                "AlertRunStatusRateLimited",
-                "AlertRunStatusCancelled"
-            ]
-        },
-        "models.AlertRunTriggerType": {
-            "type": "string",
-            "enum": [
-                "manual",
-                "scheduled"
-            ],
-            "x-enum-varnames": [
-                "AlertRunTriggerManual",
-                "AlertRunTriggerScheduled"
-            ]
-        },
-        "models.CandidateProvenance": {
-            "type": "object",
-            "properties": {
-                "candidateId": {
-                    "type": "integer"
-                },
-                "confidence": {
-                    "type": "string"
-                },
-                "field": {
-                    "type": "string"
-                },
-                "id": {
-                    "type": "integer"
-                },
-                "notes": {
-                    "type": "string"
-                },
-                "observedAt": {
-                    "type": "string"
-                },
-                "sourceUrl": {
-                    "type": "string"
-                },
-                "value": {
-                    "type": "string"
-                },
-                "verificationState": {
-                    "$ref": "#/definitions/models.CandidateProvenanceStatus"
-                }
-            }
-        },
-        "models.CandidateProvenanceStatus": {
-            "type": "string",
-            "enum": [
-                "verified",
-                "partial",
-                "unverified"
-            ],
-            "x-enum-varnames": [
-                "CandidateProvenanceVerified",
-                "CandidateProvenancePartial",
-                "CandidateProvenanceUnverified"
-            ]
-        },
         "models.CatalogRegistry": {
             "type": "object",
             "required": [
@@ -17193,6 +15792,44 @@
                 },
                 "volumeRequired": {
                     "type": "boolean"
+                }
+            }
+        },
+        "models.CatalogSavedSearch": {
+            "type": "object",
+            "properties": {
+                "category": {
+                    "type": "string",
+                    "enum": [
+                        "coin",
+                        "banknote"
+                    ]
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "issuerCode": {
+                    "description": "IssuerCode is Numista's code of the country; IssuerName its name as shown.",
+                    "type": "string"
+                },
+                "issuerName": {
+                    "type": "string"
+                },
+                "query": {
+                    "type": "string"
+                },
+                "souvenir": {
+                    "description": "Souvenir is a search of the 0 euro notes (banknotes only).",
+                    "type": "boolean"
+                },
+                "yearFrom": {
+                    "type": "integer"
+                },
+                "yearTo": {
+                    "type": "integer"
                 }
             }
         },
@@ -17338,7 +15975,8 @@
                     "enum": [
                         "",
                         "replacement",
-                        "specimen"
+                        "specimen",
+                        "souvenir"
                     ]
                 },
                 "notes": {
@@ -17516,26 +16154,6 @@
                 },
                 "isPrimary": {
                     "type": "boolean"
-                }
-            }
-        },
-        "models.CoinJournal": {
-            "type": "object",
-            "properties": {
-                "coinId": {
-                    "type": "integer"
-                },
-                "createdAt": {
-                    "type": "string"
-                },
-                "entry": {
-                    "type": "string"
-                },
-                "id": {
-                    "type": "integer"
-                },
-                "userId": {
-                    "type": "integer"
                 }
             }
         },
@@ -17888,33 +16506,6 @@
                 "CoinSetTypeDefined",
                 "CoinSetTypeTracker"
             ]
-        },
-        "models.CoinValueHistory": {
-            "type": "object",
-            "properties": {
-                "coinId": {
-                    "type": "integer"
-                },
-                "confidence": {
-                    "type": "string"
-                },
-                "id": {
-                    "type": "integer"
-                },
-                "recordedAt": {
-                    "type": "string"
-                },
-                "source": {
-                    "description": "Source identifies the origin of this value entry: manual, ai_scheduled, ai_estimate or numista.\nLegacy rows with no source default to 'manual' via backfill in database.go.",
-                    "type": "string"
-                },
-                "userId": {
-                    "type": "integer"
-                },
-                "value": {
-                    "type": "number"
-                }
-            }
         },
         "models.DeepIdentificationHintDeletionMetrics": {
             "type": "object",
@@ -18323,6 +16914,18 @@
                 },
                 "obverseThumbnail": {
                     "type": "string"
+                },
+                "photoSource": {
+                    "description": "PhotoSource is whose the thumbnails are: the ECB's, a mint's (incm,\nmdp, moe, cfn) or Numista's, which the browser may be refused.",
+                    "type": "string",
+                    "enum": [
+                        "ecb",
+                        "incm",
+                        "mdp",
+                        "moe",
+                        "cfn",
+                        "numista"
+                    ]
                 },
                 "reverseThumbnail": {
                     "type": "string"
@@ -19479,12 +18082,6 @@
                 "SetProposalStatusCreationFailed"
             ]
         },
-        "models.StringMap": {
-            "type": "object",
-            "additionalProperties": {
-                "type": "string"
-            }
-        },
         "models.UserRole": {
             "type": "string",
             "enum": [
@@ -19495,98 +18092,6 @@
                 "RoleAdmin",
                 "RoleUser"
             ]
-        },
-        "models.WishlistAlertCadence": {
-            "type": "string",
-            "enum": [
-                "manual",
-                "daily",
-                "weekly",
-                "monthly"
-            ],
-            "x-enum-varnames": [
-                "WishlistAlertCadenceManual",
-                "WishlistAlertCadenceDaily",
-                "WishlistAlertCadenceWeekly",
-                "WishlistAlertCadenceMonthly"
-            ]
-        },
-        "models.WishlistSearchAlert": {
-            "type": "object",
-            "properties": {
-                "cadence": {
-                    "$ref": "#/definitions/models.WishlistAlertCadence"
-                },
-                "coinType": {
-                    "type": "string"
-                },
-                "createdAt": {
-                    "type": "string"
-                },
-                "currency": {
-                    "type": "string"
-                },
-                "dateFrom": {
-                    "type": "integer"
-                },
-                "dateTo": {
-                    "type": "integer"
-                },
-                "dealerPreference": {
-                    "type": "string"
-                },
-                "gradeOrCondition": {
-                    "type": "string"
-                },
-                "id": {
-                    "type": "integer"
-                },
-                "isActive": {
-                    "type": "boolean"
-                },
-                "keywords": {
-                    "type": "string"
-                },
-                "lastRunAt": {
-                    "type": "string"
-                },
-                "material": {
-                    "type": "string"
-                },
-                "mint": {
-                    "type": "string"
-                },
-                "mintLocationId": {
-                    "type": "integer"
-                },
-                "name": {
-                    "type": "string"
-                },
-                "notes": {
-                    "type": "string"
-                },
-                "priceMax": {
-                    "type": "number"
-                },
-                "priceMin": {
-                    "type": "number"
-                },
-                "rulerOrIssuer": {
-                    "type": "string"
-                },
-                "sourceFilters": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "updatedAt": {
-                    "type": "string"
-                },
-                "userId": {
-                    "type": "integer"
-                }
-            }
         },
         "repository.CoinHighlight": {
             "type": "object",
@@ -19684,6 +18189,24 @@
                 }
             }
         },
+        "repository.EraCount": {
+            "type": "object",
+            "properties": {
+                "banknotes": {
+                    "type": "integer"
+                },
+                "coins": {
+                    "description": "Coins and Banknotes split Count by kind (in the statistics only).",
+                    "type": "integer"
+                },
+                "count": {
+                    "type": "integer"
+                },
+                "era": {
+                    "type": "string"
+                }
+            }
+        },
         "repository.GradeCount": {
             "type": "object",
             "properties": {
@@ -19733,6 +18256,15 @@
         "repository.WishlistFilters": {
             "type": "object",
             "properties": {
+                "banknotes": {
+                    "type": "integer",
+                    "example": 3
+                },
+                "coins": {
+                    "description": "Coins and Banknotes are how many of each the whole wishlist has,\nwhichever kind the rest is of.",
+                    "type": "integer",
+                    "example": 9
+                },
                 "countries": {
                     "type": "array",
                     "items": {
@@ -20161,6 +18693,7 @@
                         "incm",
                         "mdp",
                         "moe",
+                        "cfn",
                         "numista"
                     ]
                 },
@@ -20858,6 +19391,47 @@
                         "wishlist",
                         "both"
                     ]
+                }
+            }
+        },
+        "services.SimilarCoin": {
+            "type": "object",
+            "properties": {
+                "country": {
+                    "type": "string"
+                },
+                "denomination": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "imagePath": {
+                    "type": "string"
+                },
+                "isWishlist": {
+                    "type": "boolean"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "quantity": {
+                    "type": "integer"
+                },
+                "reason": {
+                    "type": "string",
+                    "enum": [
+                        "serial",
+                        "numista",
+                        "details",
+                        "other_year"
+                    ]
+                },
+                "year": {
+                    "type": "integer"
                 }
             }
         },

@@ -52,6 +52,16 @@ describe('BanknoteForm', () => {
 
     await wrapper.get('[data-testid="banknote-variant"]').setValue('replacement')
     expect(form.noteVariant).toBe('replacement')
+    expect(form.denomination).toBeUndefined()
+    // A souvenir note with no face value yet is a 0 euro note; a face value typed is kept.
+    expect(wrapper.get('[data-testid="banknote-variant"]').findAll('option').map((option) => option.text())).toContain('Nota souvenir (0 euro)')
+    await wrapper.get('[data-testid="banknote-variant"]').setValue('souvenir')
+    expect(form).toMatchObject({ noteVariant: 'souvenir', denomination: '0 Euro', monetarySystem: 'Euro' })
+    form.denomination = '0 Pound'
+    form.monetarySystem = ''
+    await wrapper.get('[data-testid="banknote-variant"]').setValue('')
+    await wrapper.get('[data-testid="banknote-variant"]').setValue('souvenir')
+    expect(form).toMatchObject({ noteVariant: 'souvenir', denomination: '0 Pound', monetarySystem: '' })
     await wrapper.get('[data-testid="banknote-grade"]').setValue('UNC')
     expect(form.grade).toBe('UNC')
   })

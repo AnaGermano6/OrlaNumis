@@ -1,5 +1,26 @@
 export default {
-  title: 'Map of Coins',
+  title: 'Collection Map',
+  tabs: {
+    label: 'Coins or banknotes',
+    coins: 'Coins',
+    banknotes: 'Banknotes',
+  },
+  // The banknotes' tab says banknotes where the coins' says coins.
+  banknote: {
+    items: { one: '{count} banknote', other: '{count} banknotes' },
+    empty: 'No banknote in the collection has a country yet.',
+    choose: 'Choose a country on the map or in the list to see the banknotes you have from it.',
+    showInList: 'Show in Banknotes',
+    metricItems: 'Number of banknotes',
+    filtered: '{shown} of {total} banknotes with these filters',
+    targetProgress: '{target}: banknotes from {have} of {total}',
+    targetComplete: 'You have banknotes from every one of them.',
+    legendItems: 'Banknotes per country',
+    extinctTooltip: { one: '{country} (no longer exists): {count} banknote', other: '{country} (no longer exists): {count} banknotes' },
+    noItems: 'You have no banknotes from {country} yet.',
+    placesEmpty: 'No banknote passes these filters.',
+    countryItems: { one: '{country}: {count} banknote', other: '{country}: {count} banknotes' },
+  },
   country: {
     loading: 'Loading the collection\'s countries...',
     failed: 'The collection\'s countries could not be loaded. Check the connection and try again.',

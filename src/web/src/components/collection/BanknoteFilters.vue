@@ -32,6 +32,14 @@
         <option v-for="option in classifications" :key="option.key" :value="option.key">{{ collectionClassificationLabel(option) }} ({{ option.count }})</option>
       </select>
     </label>
+    <!-- The banknotes' eras, when they have more than one (or one is chosen, from the statistics). -->
+    <label v-if="showEra" class="flex min-w-0 flex-col gap-1">
+      <span class="section-label mb-0">{{ t('coinFields.era') }}</span>
+      <select :value="era" class="form-select h-10 w-full bg-card py-0 text-body" data-testid="banknotes-era" @change="$emit('update:era', ($event.target as HTMLSelectElement).value)">
+        <option value="">{{ t('collection.view.allEras') }}</option>
+        <option v-for="option in eraChoices" :key="option.era" :value="option.era">{{ eraLabel(option.era) }}<template v-if="option.count"> ({{ option.count }})</template></option>
+      </select>
+    </label>
     <div v-if="props.showLayout" class="flex min-w-0 flex-col gap-1">
       <span class="section-label mb-0">{{ t('collection.view.layout') }}</span>
       <div class="flex h-10 w-full rounded-sm border border-border-subtle bg-input p-[2px]" role="group" :aria-label="t('collection.view.layout')">
@@ -57,7 +65,8 @@
 // the banknotes on a wider screen, in the filters sheet on a phone.
 import { computed } from 'vue'
 import { LayoutGrid, List } from 'lucide-vue-next'
-import type { CollectionClassification } from '@/api/client'
+import type { CoinEraCount, CollectionClassification } from '@/api/client'
+import { eraLabel } from '@/i18n/coinVocabulary'
 import CountrySelect, { type CountrySelectOption } from '@/components/CountrySelect.vue'
 import { t, type MessageKey } from '@/i18n'
 import { BANKNOTE_GROUPINGS, collectionClassificationLabel, type BanknoteGrouping } from '@/utils/coinAttributes'
@@ -72,17 +81,22 @@ const props = withDefaults(defineProps<{
   layout: BanknoteLayout
   countryChoices: CountrySelectOption[]
   classifications: CollectionClassification[]
+  /** '' or one era (modern, ancient…). */
+  era?: string
+  /** The banknotes' eras, with their counts. */
+  eraOptions?: CoinEraCount[]
   /** One under another, as in a phone's sheet. */
   stacked?: boolean
   /** The grid or list choice among them (a wider screen has it beside the search). */
   showLayout?: boolean
-}>(), { stacked: false, showLayout: true })
+}>(), { stacked: false, showLayout: true, era: '', eraOptions: () => [] })
 
 defineEmits<{
   'update:sortKey': [value: string]
   'update:groupBy': [value: BanknoteGrouping]
   'update:country': [value: string]
   'update:classification': [value: string]
+  'update:era': [value: string]
   'update:layout': [value: BanknoteLayout]
 }>()
 
@@ -99,6 +113,13 @@ const LAYOUTS: { id: BanknoteLayout, label: MessageKey, icon: typeof LayoutGrid 
 ]
 
 const showClassification = computed(() => props.classifications.length > 0 || props.classification !== '')
+const showEra = computed(() => props.eraOptions.length > 1 || props.era !== '')
+// The eras with their counts, and the one chosen elsewhere (the statistics') when the banknotes have none of it.
+const eraChoices = computed((): CoinEraCount[] =>
+  props.era && !props.eraOptions.some((option) => option.era === props.era)
+    ? [...props.eraOptions, { era: props.era, count: 0 }]
+    : props.eraOptions,
+)
 // A column per field on a wide screen.
-const columns = computed(() => ['lg:grid-cols-3', 'lg:grid-cols-4', 'lg:grid-cols-5'][Number(showClassification.value) + Number(props.showLayout)])
+const columns = computed(() => ['lg:grid-cols-3', 'lg:grid-cols-4', 'lg:grid-cols-5', 'lg:grid-cols-6'][Number(showClassification.value) + Number(showEra.value) + Number(props.showLayout)])
 </script>

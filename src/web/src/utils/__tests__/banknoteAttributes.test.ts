@@ -42,6 +42,7 @@ describe('banknoteAttributes', () => {
     expect(banknoteGradeLabel('XF')).toBe('XF — Soberba')
     expect(banknoteGradeLabel('MBC')).toBe('MBC')
     expect(noteVariantLabel('replacement')).toBe('Nota de substituição (estrela)')
+    expect(noteVariantLabel('souvenir')).toBe('Nota souvenir (0 euro)')
     expect(noteVariantLabel('')).toBe('Normal')
   })
 })

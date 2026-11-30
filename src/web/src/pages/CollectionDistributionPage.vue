@@ -65,14 +65,7 @@
           :fill-class="() => 'fill-grade'"
         />
 
-        <StatsBarChart
-          v-if="eraItems.length > 1"
-          :title="t('stats.charts.byEra')"
-          :items="eraItems"
-          :fill-class="() => 'fill-era'"
-        >
-          <template #label="{ item }">{{ eraLabel(item.label) }}</template>
-        </StatsBarChart>
+        <StatsEras v-if="eraItems.length > 1" :eras="stats.byEra" />
 
         <StatsBarChart
           v-if="stats.byRuler?.length"
@@ -101,6 +94,7 @@ import { useCoinsStore } from '@/stores/coins'
 import PullToRefresh from '@/components/PullToRefresh.vue'
 import StatsSummaryCards from '@/components/stats/StatsSummaryCards.vue'
 import StatsBarChart from '@/components/stats/StatsBarChart.vue'
+import StatsEras from '@/components/stats/StatsEras.vue'
 import type { BarItem } from '@/components/stats/StatsBarChart.vue'
 import StatsHeatMap from '@/components/stats/StatsHeatMap.vue'
 import { colorForLabel, colorForLabelBackground } from '@/utils/categoryColor'
@@ -109,7 +103,7 @@ import { materialClass, materialLabel } from '@/utils/format'
 import { monetarySystemBarLabel, monetarySystemBars } from '@/utils/monetarySystems'
 import { t } from '@/i18n'
 import { priceRangeLabel } from '@/utils/priceRanges'
-import { categoryLabel, eraLabel } from '@/i18n/coinVocabulary'
+import { categoryLabel } from '@/i18n/coinVocabulary'
 
 const store = useCoinsStore()
 const stats = computed(() => store.stats)

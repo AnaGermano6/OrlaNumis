@@ -20,53 +20,6 @@ export function confidenceLabel(level: string | null | undefined): string {
   }
 }
 
-/** Wishlist search alert run status, lower-case as it appears mid-sentence ("rate limited"). */
-export function alertRunStatusLabel(status: string): string {
-  switch (status) {
-    case 'queued': return t('wishlistAlerts.runStatus.queued')
-    case 'running': return t('wishlistAlerts.runStatus.running')
-    case 'completed': return t('wishlistAlerts.runStatus.completed')
-    case 'failed': return t('wishlistAlerts.runStatus.failed')
-    case 'partial': return t('wishlistAlerts.runStatus.partial')
-    case 'rate_limited': return t('wishlistAlerts.runStatus.rateLimited')
-    case 'cancelled': return t('wishlistAlerts.runStatus.cancelled')
-    default: return status.replace(/_/g, ' ')
-  }
-}
-
-/** Wishlist search alert candidate lifecycle state ("Needs review"). */
-export function candidateStateLabel(state: string): string {
-  switch (state) {
-    case 'active': return t('wishlistAlerts.candidateState.active')
-    case 'needs_review': return t('wishlistAlerts.candidateState.needsReview')
-    case 'dismissed': return t('wishlistAlerts.candidateState.dismissed')
-    case 'converted': return t('wishlistAlerts.candidateState.converted')
-    case 'suppressed': return t('wishlistAlerts.candidateState.suppressed')
-    default: return state.replace(/_/g, ' ')
-  }
-}
-
-/** Wishlist search alert candidate provenance status ("Verified"). */
-export function provenanceStatusLabel(status: string): string {
-  switch (status) {
-    case 'verified': return t('wishlistAlerts.provenance.verified')
-    case 'partial': return t('wishlistAlerts.provenance.partial')
-    case 'unverified': return t('wishlistAlerts.provenance.unverified')
-    default: return status.replace(/_/g, ' ')
-  }
-}
-
-/** Wishlist search alert cadence ("Weekly"). */
-export function alertCadenceLabel(cadence: string): string {
-  switch (cadence) {
-    case 'manual': return t('wishlistAlerts.cadence.manual')
-    case 'daily': return t('wishlistAlerts.cadence.daily')
-    case 'weekly': return t('wishlistAlerts.cadence.weekly')
-    case 'monthly': return t('wishlistAlerts.cadence.monthly')
-    default: return cadence
-  }
-}
-
 /** Display label for a scheduler run trigger (manual/scheduled). */
 export function runTriggerLabel(trigger: string): string {
   switch (trigger) {

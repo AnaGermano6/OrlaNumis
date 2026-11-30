@@ -208,7 +208,7 @@ function actionLabel(item: MissingChecklistItem): string {
   if (item.key === 'valuation.freshness') return t('stats.health.fix.update')
   switch (item.actionHint) {
     case 'upload_images': return t('stats.health.fix.photo')
-    case 'run_valuation': return t('stats.health.fix.valuate')
+    case 'run_valuation': return t('stats.health.fix.setValue')
     case 'run_ai_analysis': return t('stats.health.fix.analyze')
     default: return t('stats.health.fix.complete')
   }
@@ -216,7 +216,8 @@ function actionLabel(item: MissingChecklistItem): string {
 
 function actionRoute(coinId: number, action: HealthQuickAction): string {
   switch (action) {
-    case 'run_valuation': return `/coin/${coinId}/actions`
+    // The value is set by hand on the coin's edit page.
+    case 'run_valuation': return `/edit/${coinId}`
     case 'run_ai_analysis': return `/coin/${coinId}/analysis`
     default: return `/edit/${coinId}`
   }

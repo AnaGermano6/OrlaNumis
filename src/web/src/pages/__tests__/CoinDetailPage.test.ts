@@ -35,7 +35,7 @@ vi.mock('@/api/client', () => ({
   createCoinReference: vi.fn(),
   deleteCoin: vi.fn(),
   deleteCoinReference: vi.fn(),
-  duplicateCoin: vi.fn(),
+  deleteImage: vi.fn(),
   getCoinStatus: vi.fn(),
   listCatalogs: vi.fn().mockResolvedValue([]),
   purchaseCoin: vi.fn(),
@@ -43,7 +43,7 @@ vi.mock('@/api/client', () => ({
   updateCoinReference: vi.fn(),
 }))
 
-import { deleteCoin, duplicateCoin, getCoinStatus, purchaseCoin, swapCoinImageSides } from '@/api/client'
+import { deleteCoin, deleteImage, getCoinStatus, purchaseCoin, swapCoinImageSides } from '@/api/client'
 
 vi.mock('@/composables/useDialog', () => ({
   useDialog: () => ({
@@ -73,14 +73,14 @@ describe('CoinDetailPage', () => {
     routerReplace.mockReset()
     shareCoinCard.mockReset()
     shareCoinCard.mockResolvedValue({ mode: 'downloaded' })
-    vi.mocked(duplicateCoin).mockReset()
     vi.mocked(deleteCoin).mockReset()
     vi.mocked(purchaseCoin).mockReset()
-    vi.mocked(duplicateCoin).mockResolvedValue({ data: { ...coin, id: 314 } })
     vi.mocked(deleteCoin).mockResolvedValue({ data: {} })
     vi.mocked(purchaseCoin).mockResolvedValue({ data: coin })
     showConfirm.mockReset()
     showConfirm.mockResolvedValue(true)
+    vi.mocked(deleteImage).mockReset()
+    vi.mocked(deleteImage).mockResolvedValue({ data: { message: 'Image deleted' } } as Awaited<ReturnType<typeof deleteImage>>)
     coin.isWishlist = false
     sharing.value = false
   })
@@ -193,6 +193,44 @@ describe('CoinDetailPage', () => {
     expect(fetchCoin).toHaveBeenCalledWith(coin.id)
   })
 
+  it('removes a wrong photo once the user says so, and offers another in place of each', async () => {
+    const RealPhotosModalStub = { props: ['images'], template: '<div data-testid="real-photos-modal">{{ images.length }}</div>' }
+    const wrapper = mount(CoinDetailPage, { global: { stubs: { ...pageStubs(), RealPhotosModal: RealPhotosModalStub } } })
+    await flushPromises()
+    fetchCoin.mockClear()
+    const reverse = coin.images.find((image) => image.imageType === 'reverse')!
+
+    // Not removed without the user's yes.
+    showConfirm.mockResolvedValueOnce(false)
+    await wrapper.get('[data-testid="coin-side-remove-reverse"]').trigger('click')
+    await flushPromises()
+    expect(showConfirm).toHaveBeenLastCalledWith('The photo (Reverse) is deleted from this coin. You can look for another one afterwards.', expect.objectContaining({ title: 'Remove the photo?', variant: 'danger' }))
+    expect(deleteImage).not.toHaveBeenCalled()
+
+    await wrapper.get('[data-testid="coin-side-remove-reverse"]').trigger('click')
+    await flushPromises()
+    expect(deleteImage).toHaveBeenCalledWith(coin.id, reverse.id)
+    expect(fetchCoin).toHaveBeenCalledWith(coin.id)
+    expect(wrapper.get('[data-testid="coin-side-remove-reverse"]').attributes('aria-label')).toBe('Remove the photo: Reverse')
+
+    // Another photo in its place: the real photos, which know the coin's photos.
+    expect(wrapper.find('[data-testid="real-photos-modal"]').exists()).toBe(false)
+    await wrapper.get('[data-testid="coin-side-replace-obverse"]').trigger('click')
+    expect(wrapper.get('[data-testid="real-photos-modal"]').text()).toBe(String(coin.images.length))
+  })
+
+  it('removes the photo shown big when the viewer asks', async () => {
+    const LightboxStub = { template: '<button data-testid="lightbox-stub" @click="$emit(\'remove\')">remove</button>' }
+    const wrapper = mount(CoinDetailPage, { global: { stubs: { ...pageStubs(), ImageLightbox: LightboxStub, AuthenticatedImage: { template: '<img @click="$emit(\'click\')" />' } } } })
+    await flushPromises()
+    await wrapper.get('[data-testid="coin-side-obverse"] img').trigger('click')
+    await wrapper.get('[data-testid="lightbox-stub"]').trigger('click')
+    await flushPromises()
+    const obverse = coin.images.find((image) => image.imageType === 'obverse')!
+    expect(deleteImage).toHaveBeenCalledWith(coin.id, obverse.id)
+    expect(wrapper.find('[data-testid="lightbox-stub"]').exists()).toBe(false)
+  })
+
   it('shares the currently loaded coin when the Share action is clicked', async () => {
     const wrapper = mount(CoinDetailPage, {
       global: {
@@ -204,21 +242,6 @@ describe('CoinDetailPage', () => {
     await flushPromises()
 
     expect(shareCoinCard).toHaveBeenCalledWith(coin)
-  })
-
-  it('duplicates the loaded coin and navigates to the new detail page', async () => {
-    const wrapper = mount(CoinDetailPage, {
-      global: {
-        stubs: pageStubs(),
-      },
-    })
-
-    await wrapper.find('button[aria-label="Open overflow actions"]').trigger('click')
-    await wrapper.find('button[aria-label="Copy Coin"]').trigger('click')
-    await flushPromises()
-
-    expect(duplicateCoin).toHaveBeenCalledWith(coin.id)
-    expect(routerPush).toHaveBeenCalledWith('/coin/314')
   })
 
   it('anchors Catalog References on the existing coin detail route without a standalone Numista destination', () => {
@@ -279,7 +302,10 @@ describe('CoinDetailPage', () => {
     await wrapper.find('button[aria-label="Open overflow actions"]').trigger('click')
     expect(wrapper.find('button[aria-label="Sell Coin"]').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('Shipment')
-    expect(wrapper.text()).toContain('Activity Journal')
+    expect(wrapper.text()).toContain('Metadata Health')
+    // Copying the coin and its activity journal are gone.
+    expect(wrapper.find('button[aria-label="Copy Coin"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Activity Journal')
   })
 })
 

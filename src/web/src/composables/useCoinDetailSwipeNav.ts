@@ -6,7 +6,8 @@
 
 import { computed, type Ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { COIN_DETAIL_SECTIONS, SECTION_ORDER } from '@/constants/coinDetailSections'
+import { shownSections } from '@/constants/coinDetailSections'
+import { useAiAvailability } from '@/composables/useAiAvailability'
 import { useLayout } from '@/composables/useLayout'
 import { useAuthStore } from '@/stores/auth'
 import { useSwipeGesture } from '@/composables/useSwipeGesture'
@@ -36,10 +37,13 @@ export function useCoinDetailSwipeNav(
   const route = useRoute()
   const router = useRouter()
 
+  const { aiAvailable } = useAiAvailability()
+
+  // The coin, then its sections (the AI analysis only when the AI can be used).
   function buildRoutes(coinId: number): string[] {
     return [
       `/coin/${coinId}`,
-      ...SECTION_ORDER.map((id) => COIN_DETAIL_SECTIONS[id]!.route(coinId)),
+      ...shownSections(aiAvailable.value).map((section) => section.route(coinId)),
     ]
   }
 

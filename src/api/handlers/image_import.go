@@ -7,6 +7,7 @@ import (
 	"mime"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -70,6 +71,9 @@ func doWithRateLimitRetry(client *http.Client, req *http.Request) (*http.Respons
 
 // importablePhotoURL accepts only the public photo sources offered by the
 // photo search, so the endpoint cannot be used to fetch arbitrary URLs.
+// cfnImportablePhoto is the path of one of the Vatican shop's product photos.
+var cfnImportablePhoto = regexp.MustCompile(`^/\d+-(?:large|home)_default/[a-z0-9-]+\.jpg$`)
+
 func importablePhotoURL(raw string) (*url.URL, bool) {
 	parsed, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil || parsed.Scheme != "https" || parsed.User != nil || parsed.Port() != "" {
@@ -90,6 +94,9 @@ func importablePhotoURL(raw string) (*url.URL, bool) {
 		lower := strings.ToLower(parsed.Path)
 		image := strings.HasSuffix(lower, ".jpg") || strings.HasSuffix(lower, ".jpeg") || strings.HasSuffix(lower, ".png") || strings.HasSuffix(lower, ".webp")
 		return parsed, strings.HasPrefix(parsed.Path, services.IncmImagePath) && image
+	case services.CfnImageHost:
+		// Only the Vatican shop's (CFN) product photos: "/5844-large_default/25-euro-….jpg".
+		return parsed, cfnImportablePhoto.MatchString(parsed.Path)
 	case services.MoeImageHost:
 		// Only the Münze Österreich's stored images.
 		lower := strings.ToLower(parsed.Path)
@@ -108,7 +115,7 @@ func importablePhotoURL(raw string) (*url.URL, bool) {
 // the coin's images.
 //
 //	@Summary		Import a real coin photo
-//	@Description	Downloads a photo from Wikimedia Commons or the Numista catalogue (as returned by GET /coin-photos/search) and saves it as a coin image, with thumbnails. The credit, if given, is appended to the coin's notes. A source that refuses the download (e.g. bot protection) returns 502 with code source_refused.
+//	@Description	Downloads a photo from Wikimedia Commons, the Numista catalogue, the ECB or a mint's shop (INCM, Monnaie de Paris, Münze Österreich, the Vatican's CFN), as returned by GET /coin-photos/search, and saves it as a coin image, with thumbnails. The credit, if given, is appended to the coin's notes. A source that refuses the download (e.g. bot protection) returns 502 with code source_refused.
 //	@Tags			Coins
 //	@Accept			json
 //	@Produce		json

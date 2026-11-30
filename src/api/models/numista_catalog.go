@@ -22,6 +22,9 @@ type NumistaCatalogSearchItem struct {
 	MaxYear          *int                 `json:"maxYear,omitempty"`
 	ObverseThumbnail string               `json:"obverseThumbnail,omitempty"`
 	ReverseThumbnail string               `json:"reverseThumbnail,omitempty"`
+	// PhotoSource is whose the thumbnails are: the ECB's, a mint's (incm,
+	// mdp, moe, cfn) or Numista's, which the browser may be refused.
+	PhotoSource string `json:"photoSource,omitempty" enums:"ecb,incm,mdp,moe,cfn,numista"`
 }
 
 // NumistaCatalogSearchResult is one page of catalogue search results.

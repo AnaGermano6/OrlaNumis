@@ -181,7 +181,7 @@ export default {
   },
   catalogue: {
     title: 'Commemorative catalogue',
-    sources: 'Sources: the ECB (descriptions in English), the shops of the INCM, Monnaie de Paris and Münze Österreich (France\'s and Austria\'s coins with their year only) and Numista for the €5, €10 and €20 coins and the escudos (without pictures: Numista does not let the app show them).',
+    sources: 'Sources: the ECB (descriptions in English), the shops of the INCM, Monnaie de Paris, Münze Österreich and the Vatican\'s CFN (France\'s, Austria\'s and the Vatican\'s coins with their year only) and Numista for the €5, €10 and €20 coins and the escudos (without pictures: Numista does not let the app show them).',
     loading: 'Reading the catalogue… The first time can take a few seconds.',
     failed: 'The catalogue could not be loaded.',
     countries: 'Countries',

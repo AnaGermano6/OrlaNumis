@@ -619,12 +619,6 @@ describe('API Client', () => {
       })
     })
 
-    it('duplicateCoin sends POST to /coins/:id/duplicate', async () => {
-      mockApi.post.mockResolvedValue({ data: {} })
-      await client.duplicateCoin(99)
-      expect(mockApi.post).toHaveBeenCalledWith('/coins/99/duplicate')
-    })
-
     it('searchNumista sends GET with query param', async () => {
       mockApi.get.mockResolvedValue({ data: {} })
       await client.searchNumista('denarius')

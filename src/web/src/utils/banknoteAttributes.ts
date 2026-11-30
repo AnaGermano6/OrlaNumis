@@ -1,5 +1,6 @@
 // What a banknote has that a coin does not: what it is printed on, the
-// collectors' grading scale for paper money, replacement and specimen notes,
+// collectors' grading scale for paper money, replacement, specimen and
+// souvenir (0 euro) notes,
 // a grading company's grade ("PMG 66 EPQ") and its Pick catalogue number.
 import { t } from '@/i18n'
 import type { CoinReference } from '@/types'
@@ -11,8 +12,12 @@ export type BanknoteMaterial = (typeof BANKNOTE_MATERIALS)[number]
 /** The usual grades of paper money, from best to worst. */
 export const BANKNOTE_GRADES = ['UNC', 'AU', 'XF', 'VF', 'F', 'VG', 'G', 'P'] as const
 
-/** A replacement (star) note or a specimen; '' is an ordinary note. */
-export const NOTE_VARIANTS = ['', 'replacement', 'specimen'] as const
+/** A replacement (star) note, a specimen or a souvenir note (a 0 euro note); '' is an ordinary note. */
+export const NOTE_VARIANTS = ['', 'replacement', 'specimen', 'souvenir'] as const
+
+/** What a souvenir note is worth, and in what, when nothing else says: the 0 euro notes. */
+export const SOUVENIR_DENOMINATION = '0 Euro'
+export const SOUVENIR_MONETARY_SYSTEM = 'Euro'
 
 /** Companies that grade and encapsulate banknotes. */
 export const GRADING_COMPANIES = ['PMG', 'PCGS Banknote'] as const
@@ -39,6 +44,7 @@ export function banknoteGradeLabel(grade: string | undefined): string {
 export function noteVariantLabel(variant: string | undefined): string {
   if (variant === 'replacement') return t('banknoteForm.variants.replacement')
   if (variant === 'specimen') return t('banknoteForm.variants.specimen')
+  if (variant === 'souvenir') return t('banknoteForm.variants.souvenir')
   return t('banknoteForm.variants.normal')
 }
 

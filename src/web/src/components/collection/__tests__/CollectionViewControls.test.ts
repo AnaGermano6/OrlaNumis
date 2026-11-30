@@ -89,4 +89,27 @@ describe('CollectionViewControls', () => {
     expect(document.querySelector('[data-testid="country-select-list"]')).toBeNull()
     wrapper.unmount()
   })
+
+  it("offers the coins' eras with their counts when they have more than one", async () => {
+    setLocale('pt-PT')
+    const wrapper = mount(CollectionViewControls, {
+      props: { ...baseProps, eraOptions: [{ era: 'modern', count: 480 }, { era: 'ancient', count: 2 }] },
+    })
+    const select = wrapper.get('[data-testid="era-filter"]')
+    expect(select.findAll('option').map((option) => option.text())).toEqual(['Todas as épocas', 'moderna (480)', 'antiga (2)'])
+    await select.setValue('ancient')
+    expect(wrapper.emitted('update:era')).toEqual([['ancient']])
+  })
+
+  it('has no era filter for a single era, unless one is chosen', () => {
+    setLocale('pt-PT')
+    const one = mount(CollectionViewControls, { props: { ...baseProps, eraOptions: [{ era: 'modern', count: 480 }] } })
+    expect(one.find('[data-testid="era-filter"]').exists()).toBe(false)
+
+    // Chosen on the statistics' page: shown, even when the coins have none of it.
+    const chosen = mount(CollectionViewControls, { props: { ...baseProps, era: 'medieval', eraOptions: [{ era: 'modern', count: 480 }] } })
+    const select = chosen.get('[data-testid="era-filter"]')
+    expect(select.findAll('option').map((option) => option.text())).toEqual(['Todas as épocas', 'moderna (480)', 'medieval'])
+    expect((select.element as HTMLSelectElement).value).toBe('medieval')
+  })
 })

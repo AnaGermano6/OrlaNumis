@@ -134,7 +134,7 @@ export default {
     noSpecialEditions: 'No special editions',
     noSpecialEditionsHint: 'Hides the gold coins and those in proof or FDC finish.',
     allCountries: 'All countries ({count})',
-    mintsNote: 'Those of Portugal, France and Austria are from the shops of their mints, with the month they go on sale and their mintage when the shop says; the other countries\' of this year come from Numista, without a picture.',
+    mintsNote: 'Those of Portugal, France and Austria are from the shops of their mints, with the month they go on sale and their mintage when the shop says, and the Vatican\'s from the shop of its Philatelic and Numismatic Office (CFN); the other countries\' of this year come from Numista, without a picture.',
     add: 'Add to collection',
     addShort: 'Add',
     saveWishlist: 'Save to wishlist',

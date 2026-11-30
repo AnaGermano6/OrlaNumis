@@ -47,6 +47,7 @@ func TestWishlistFiltersAndYearFilter(t *testing.T) {
 		Total:     4,
 		Countries: []repository.CountryCount{{Country: "France", Count: 1}, {Country: "Portugal", Count: 2}},
 		Years:     []repository.YearCount{{Year: 2024, Count: 2}, {Year: 2012, Count: 1}},
+		Coins:     4,
 	}
 	if !reflect.DeepEqual(filters, want) {
 		t.Fatalf("filters = %+v, want %+v", filters, want)
@@ -75,5 +76,54 @@ func TestWishlistFiltersAndYearFilter(t *testing.T) {
 	}
 	if w := coinRequest(router, http.MethodGet, "/api/wishlist-test/coins?year=dois", nil); w.Code != http.StatusBadRequest {
 		t.Fatalf("a year that is not a number: %d", w.Code)
+	}
+}
+
+// The wishlist's coins apart from its banknotes: each kind's countries and
+// years, and how many of each the whole wishlist has.
+func TestWishlistFiltersByKind(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	router, db := setupCoinHandlerRouter(t)
+	createTestUser(t, db, 1, "collector")
+	year := func(v int) *int { return &v }
+	for _, coin := range []models.Coin{
+		{UserID: 1, Name: "2 euro 2024", Kind: models.CoinKindCoin, Country: "France", Year: year(2024), IsWishlist: true},
+		{UserID: 1, Name: "1 euro 2010", Kind: models.CoinKindCoin, Country: "Portugal", Year: year(2010), IsWishlist: true},
+		{UserID: 1, Name: "1000 escudos", Kind: models.CoinKindBanknote, Country: "Portugal", Year: year(1996), IsWishlist: true},
+		{UserID: 1, Name: "Na coleção", Kind: models.CoinKindBanknote, Country: "Spain", Year: year(1999)},
+	} {
+		coin.Category, coin.Material = models.CategoryModern, models.MaterialOther
+		if err := db.Create(&coin).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	group := router.Group("/api/wishlist-kind-test")
+	group.Use(coinTestAuthMiddleware())
+	group.GET("/filters", NewCoinCountryHandler(repository.NewCoinRepository(db), nil).WishlistFilters)
+
+	get := func(query string) repository.WishlistFilters {
+		w := coinRequest(router, http.MethodGet, "/api/wishlist-kind-test/filters"+query, nil)
+		var filters repository.WishlistFilters
+		if err := json.Unmarshal(w.Body.Bytes(), &filters); err != nil || w.Code != http.StatusOK {
+			t.Fatalf("filters%s: %d %s", query, w.Code, w.Body.String())
+		}
+		return filters
+	}
+	notes := get("?kind=banknote")
+	want := repository.WishlistFilters{
+		Total:     1,
+		Countries: []repository.CountryCount{{Country: "Portugal", Count: 1}},
+		Years:     []repository.YearCount{{Year: 1996, Count: 1}},
+		Coins:     2,
+		Banknotes: 1,
+	}
+	if !reflect.DeepEqual(notes, want) {
+		t.Fatalf("banknotes = %+v, want %+v", notes, want)
+	}
+	if coins := get("?kind=coin"); coins.Total != 2 || len(coins.Countries) != 2 || coins.Coins != 2 || coins.Banknotes != 1 {
+		t.Fatalf("coins = %+v", coins)
+	}
+	if w := coinRequest(router, http.MethodGet, "/api/wishlist-kind-test/filters?kind=medal", nil); w.Code != http.StatusBadRequest {
+		t.Fatalf("unknown kind = %d", w.Code)
 	}
 }

@@ -155,5 +155,10 @@ func deleteUserCascadeInTx(tx *gorm.DB, userID uint) (*gorm.DB, error) {
 			return nil, err
 		}
 	}
+	if tx.Migrator().HasTable(&models.CatalogSavedSearch{}) {
+		if err := tx.Where("user_id = ?", userID).Delete(&models.CatalogSavedSearch{}).Error; err != nil {
+			return nil, err
+		}
+	}
 	return tx.Delete(&models.User{}, userID), nil
 }

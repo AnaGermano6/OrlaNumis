@@ -7,7 +7,8 @@ export interface StatsResponse {
   byCategory: { category: string; count: number }[]
   byMaterial: { material: string; count: number }[]
   byGrade: { grade: string; count: number }[]
-  byEra: { era: string; count: number }[]
+  /** Items of each era, most first; coins and banknotes split the count (banknotes omitted when none). */
+  byEra: { era: string; count: number; coins?: number; banknotes?: number }[]
   /** Coins of each monetary system, most first. */
   byMonetarySystem?: { monetarySystem: string; count: number }[]
   byRuler: { ruler: string; count: number }[]

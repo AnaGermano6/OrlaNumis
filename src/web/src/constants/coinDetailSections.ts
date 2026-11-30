@@ -4,49 +4,33 @@
 import { t } from '@/i18n'
 
 export interface CoinDetailSection {
-  id: 'journal' | 'notes' | 'actions' | 'analysis' | 'health' | 'valuation'
+  id: 'analysis' | 'health'
   title: string
   description: string
   route: (coinId: number) => string
+  /** Needs the AI the admin set up (Admin › IA): not offered without it. */
+  requiresAi?: boolean
 }
 
 export const COIN_DETAIL_SECTIONS: Record<string, CoinDetailSection> = {
-  journal: {
-    id: 'journal',
-    get title() { return t('coinDetail.sections.journal.title') },
-    get description() { return t('coinDetail.sections.journal.description') },
-    route: (coinId: number) => `/coin/${coinId}/journal`,
-  },
   health: {
     id: 'health',
     get title() { return t('coinDetail.sections.health.title') },
     get description() { return t('coinDetail.sections.health.description') },
     route: (coinId: number) => `/coin/${coinId}/health`,
   },
-  notes: {
-    id: 'notes',
-    get title() { return t('coinDetail.sections.notes.title') },
-    get description() { return t('coinDetail.sections.notes.description') },
-    route: (coinId: number) => `/coin/${coinId}/notes`,
-  },
-  actions: {
-    id: 'actions',
-    get title() { return t('coinDetail.sections.actions.title') },
-    get description() { return t('coinDetail.sections.actions.description') },
-    route: (coinId: number) => `/coin/${coinId}/actions`,
-  },
   analysis: {
     id: 'analysis',
     get title() { return t('coinDetail.sections.analysis.title') },
     get description() { return t('coinDetail.sections.analysis.description') },
     route: (coinId: number) => `/coin/${coinId}/analysis`,
-  },
-  valuation: {
-    id: 'valuation',
-    get title() { return t('coinDetail.sections.valuation.title') },
-    get description() { return t('coinDetail.sections.valuation.description') },
-    route: (coinId: number) => `/coin/${coinId}/valuation`,
+    requiresAi: true,
   },
 }
 
-export const SECTION_ORDER: CoinDetailSection['id'][] = ['journal', 'health', 'notes', 'actions', 'analysis', 'valuation']
+export const SECTION_ORDER: CoinDetailSection['id'][] = ['health', 'analysis']
+
+/** The sections offered, in order: the AI analysis only when the AI can be used. */
+export function shownSections(aiAvailable: boolean): CoinDetailSection[] {
+  return SECTION_ORDER.map((id) => COIN_DETAIL_SECTIONS[id]!).filter((section) => !section.requiresAi || aiAvailable)
+}

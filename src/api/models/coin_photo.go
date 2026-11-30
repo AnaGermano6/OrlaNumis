@@ -12,6 +12,8 @@ const (
 	CoinPhotoSourceMDP = "mdp"
 	// CoinPhotoSourceMOE is the Austrian mint's (Münze Österreich) photo of a coin it issued.
 	CoinPhotoSourceMOE = "moe"
+	// CoinPhotoSourceCFN is the Vatican's numismatic office's (CFN) photo of a coin it sells.
+	CoinPhotoSourceCFN = "cfn"
 )
 
 // CoinPhotoMatchExact marks the one photo known to show the coin itself.

@@ -8,7 +8,7 @@ import type { CatalogRegistry, Coin, CoinReferenceInput } from '@/types'
 import { formatNumistaYear, numistaIssuePrintedDate, numistaYearRange } from '@/utils/numistaCatalog'
 import { numistaGradeShort } from '@/utils/numistaGrades'
 import { categoryForType, eraForYear, type CatalogPrefill, type CatalogSelection } from '@/utils/numistaCatalogPrefill'
-import { PICK_CATALOG, banknoteMaterialFromComposition, withPickNumber } from '@/utils/banknoteAttributes'
+import { PICK_CATALOG, SOUVENIR_DENOMINATION, SOUVENIR_MONETARY_SYSTEM, banknoteMaterialFromComposition, withPickNumber } from '@/utils/banknoteAttributes'
 import { issueSignatures } from '@/utils/banknoteIssue'
 import { rarityFromMintage } from '@/utils/coinAttributes'
 
@@ -35,6 +35,11 @@ function registeredCatalog(code: string, registry: CatalogRegistry[]): CatalogRe
 
 export function buildBanknotePrefill(selection: CatalogSelection, options: BanknotePrefillOptions): CatalogPrefill {
   const { type, issue } = selection
+  // A note of Numista's exonumia is a souvenir note: a 0 euro note.
+  const souvenir = type.category === 'exonumia'
+  const zeroEuro = souvenir && /^0\s*euro/i.test(type.title)
+  const denomination = type.denomination || (zeroEuro ? SOUVENIR_DENOMINATION : '')
+  const monetarySystem = type.monetarySystem || (zeroEuro ? SOUVENIR_MONETARY_SYSTEM : '')
   const issueYear = issue?.year
   const year = issueYear ?? type.maxYear ?? type.minYear
   const dateRange = issue && issueYear !== undefined
@@ -69,7 +74,7 @@ export function buildBanknotePrefill(selection: CatalogSelection, options: Bankn
     name: clip(type.issuer.name ? `${nameParts} – ${type.issuer.name}` : nameParts, 200),
     category: categoryForType(type, options.categories) as Coin['category'],
     era: eraForYear(year, options.eras),
-    denomination: clip(type.denomination ?? '', 200),
+    denomination: clip(denomination, 200),
     // The bank that issued the note (the coin's "ruler" field).
     ruler: clip(type.issuingEntity || type.rulers.join(', '), 200),
     series: clip(type.series ?? '', 200),
@@ -78,7 +83,7 @@ export function buildBanknotePrefill(selection: CatalogSelection, options: Bankn
     dateRange: clip(dateRange, 200),
     year: issueYear ?? (type.minYear !== undefined && type.minYear === type.maxYear ? type.minYear : null),
     country: clip(type.issuer.name, 120),
-    monetarySystem: clip(type.monetarySystem ?? '', 120),
+    monetarySystem: clip(monetarySystem, 120),
     material: banknoteMaterialFromComposition(type.composition) as Coin['material'],
     // Numista gives a banknote's width as its size.
     widthMm: type.diameterMm ?? null,
@@ -86,7 +91,7 @@ export function buildBanknotePrefill(selection: CatalogSelection, options: Bankn
     printer: clip((type.printers ?? []).join(', '), 200),
     watermark: clip(type.watermark ?? '', 500),
     signatures: issue ? issueSignatures(issue) : '',
-    noteVariant: issue?.variant ?? '',
+    noteVariant: souvenir ? 'souvenir' : issue?.variant ?? '',
     numistaIssueId: issue?.id,
     grade: selection.grade ? numistaGradeShort(selection.grade) : '',
     obverseInscription: clip(lettering(type.obverse.lettering), 1000),

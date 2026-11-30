@@ -11,11 +11,12 @@ export interface RealPhotoChoice {
   reverse?: CoinPhotoCandidate
 }
 
-export function photoSourceName(photo: CoinPhotoCandidate): string {
+export function photoSourceName(photo: Pick<CoinPhotoCandidate, 'source'>): string {
   if (photo.source === 'ecb') return t('photos.sources.ecb')
   if (photo.source === 'incm') return t('photos.sources.incm')
   if (photo.source === 'mdp') return 'Monnaie de Paris'
   if (photo.source === 'moe') return 'Münze Österreich'
+  if (photo.source === 'cfn') return 'CFN (Vaticano)'
   return photo.source === 'numista' ? 'Numista' : 'Wikimedia Commons'
 }
 
@@ -65,5 +66,10 @@ export function photoCreditLine(side: PhotoSide, photo: CoinPhotoCandidate): str
 
 /** Wikimedia hosts are not in the app's CSP, so their photos go through the image proxy. */
 export function photoLoadVia(photo: CoinPhotoCandidate): 'direct' | 'proxy' {
-  return photo.source === 'numista' || photo.source === 'incm' || photo.source === 'mdp' || photo.source === 'moe' ? 'direct' : 'proxy'
+  return photo.source === 'numista' || isMintPhoto(photo) ? 'direct' : 'proxy'
+}
+
+/** A mint's own photo (its shop's), named as the mint names the coin. */
+export function isMintPhoto(photo: CoinPhotoCandidate): boolean {
+  return photo.source === 'incm' || photo.source === 'mdp' || photo.source === 'moe' || photo.source === 'cfn'
 }

@@ -158,40 +158,6 @@ func (r *AvailabilityRepository) RecoverStaleChildRuns(timeout time.Duration) {
 	}
 }
 
-// ListRunsForOwner returns paginated child availability runs for a single owner, newest first.
-func (r *AvailabilityRepository) ListRunsForOwner(userID uint, page, limit int) ([]models.AvailabilityRun, int64, error) {
-	if page < 1 {
-		page = 1
-	}
-	if limit < 1 || limit > 100 {
-		limit = 20
-	}
-
-	var total int64
-	if err := r.db.Model(&models.AvailabilityRun{}).Where("user_id = ?", userID).Count(&total).Error; err != nil {
-		return nil, 0, err
-	}
-
-	var runs []models.AvailabilityRun
-	offset := (page - 1) * limit
-	err := r.db.Where("user_id = ?", userID).
-		Order("started_at DESC").Offset(offset).Limit(limit).Find(&runs).Error
-	return runs, total, err
-}
-
-// GetOwnedRunWithResults returns a single run with its per-coin results, scoped to the owner —
-// refuses to return a run belonging to a different user (404 for cross-owner reads).
-func (r *AvailabilityRepository) GetOwnedRunWithResults(userID, runID uint) (*models.AvailabilityRun, error) {
-	var run models.AvailabilityRun
-	err := r.db.Preload("Results").
-		Where("id = ? AND user_id = ?", runID, userID).
-		First(&run).Error
-	if err != nil {
-		return nil, err
-	}
-	return &run, nil
-}
-
 var terminalRunStatuses = []string{models.AvailabilityRunStatusCompleted, models.AvailabilityRunStatusFailed}
 
 // PruneTerminalChildRunsForOwner keeps only the most recent `keep` terminal child runs for a

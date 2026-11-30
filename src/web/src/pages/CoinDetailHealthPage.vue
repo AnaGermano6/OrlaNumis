@@ -58,7 +58,8 @@ function handleHealthQuickAction(coinId: number, action: HealthQuickAction) {
       router.push(`/edit/${coinId}`)
       break
     case 'run_valuation':
-      router.push(`/coin/${coinId}/actions`)
+      // The value is set by hand on the coin's edit page.
+      router.push(`/edit/${coinId}`)
       break
     case 'run_ai_analysis':
       router.push(`/coin/${coinId}/analysis`)

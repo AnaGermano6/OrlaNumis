@@ -109,6 +109,11 @@ describe('release prefill', () => {
     const numista = buildReleaseWishlistCoin(release({ source: 'numista', kind: 'commemorative', title: 'Colombo', faceValue: 200, currency: 'PTE', pageUrl: 'https://pt.numista.com/catalogue/pieces100.html', from: '1991-01' }), OPTIONS)
     expect(numista).toMatchObject({ denomination: '200 escudos', referenceUrl: undefined, references: [{ catalog: 'Numista', number: '100', uri: 'https://pt.numista.com/catalogue/pieces100.html' }] })
     expect(numista.notes).toBe('Fonte: Numista – https://pt.numista.com/catalogue/pieces100.html')
+    // The Vatican's shop is a shop: its page is the coin's own.
+    const vatican = buildReleaseWishlistCoin(release({ source: 'cfn', kind: 'collector', country: 'VA', title: 'St. Francis of Assisi', faceValue: 5, pageUrl: 'https://www.cfn.va/en/numismatics/1193-st-francis.html', from: '2026-01' }), OPTIONS)
+    expect(vatican).toMatchObject({ referenceUrl: 'https://www.cfn.va/en/numismatics/1193-st-francis.html', referenceText: 'CFN (Vaticano)' })
+    const route = releaseAddRoute(release({ source: 'cfn', title: 'St. Francis of Assisi', faceValue: 5, from: '2026-01' })) as { query: { release: string } }
+    expect(releaseFromQuery(route.query.release)?.source).toBe('cfn')
   })
 
   it('goes through the address and back, and reads nothing it does not trust', () => {

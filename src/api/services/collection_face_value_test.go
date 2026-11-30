@@ -54,6 +54,8 @@ func TestCollectionFaceValue_EurosAndEscudosOnly(t *testing.T) {
 		{Name: "50 centavos", CurrentValue: value(1)},
 		// Not linked: its denomination, in its monetary system; no current value.
 		{Name: "1000 escudos", Kind: models.CoinKindBanknote, Denomination: "1000$00", MonetarySystem: "Escudo (1911-2001)"},
+		// A souvenir note's face value is known: nothing.
+		{Name: "0 euro Torre de Belém", Kind: models.CoinKindBanknote, Denomination: "0 Euro", NoteVariant: models.NoteVariantSouvenir},
 		// A denomination in euros needs no monetary system.
 		{Name: "Hand-made 5 euro", Denomination: "5 Euros", CurrentValue: value(10)},
 		// Other currencies have no face value in euros.

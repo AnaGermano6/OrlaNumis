@@ -32,6 +32,8 @@ export const useCoinsStore = defineStore('coins', () => {
   const selectedRepeated = ref(false)
   /** Only the coins without a grade (from the statistics' condition card). */
   const selectedUngraded = ref(false)
+  /** '' or one era (modern, ancient…), from the filters or the statistics' eras. */
+  const selectedEra = ref('')
   /** True when a grouped view hit ALL_COINS_LIMIT and shows only part of the collection. */
   const truncated = ref(false)
   let allCoinsGeneration = 0
@@ -40,6 +42,8 @@ export const useCoinsStore = defineStore('coins', () => {
   const healthLoading = ref(false)
 
   async function fetchCoins(params?: {
+    /** Only coins or only banknotes; every item when omitted. */
+    kind?: 'coin' | 'banknote'
     category?: string
     era?: string
     country?: string
@@ -176,6 +180,7 @@ export const useCoinsStore = defineStore('coins', () => {
     selectedClassification,
     selectedRepeated,
     selectedUngraded,
+    selectedEra,
     truncated,
     fetchAllCoins,
     collectionHealth,

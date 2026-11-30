@@ -68,6 +68,7 @@ func TestNumistaCatalogHandler_ValidatesInput(t *testing.T) {
 		"/api/numista/catalog/search?number=84",
 		"/api/numista/catalog/search?catalogue=Schon&number=84",
 		"/api/numista/catalog/search?catalogue=KM&number=84%20OR%201",
+		"/api/numista/catalog/search?q=escudo&category=medal",
 		"/api/numista/catalog/types/0",
 		"/api/numista/catalog/types/5/market-value?currency=euros",
 		"/api/numista/catalog/types/5/market-value?issueId=-1",
@@ -91,6 +92,10 @@ func TestNumistaCatalogHandler_ServesSearchTypeAndIssuers(t *testing.T) {
 	}
 	if len(search.Types) != 1 || search.Page != 2 || client.lastSearch.Year != -44 || client.lastSearch.Lang != "pt" || client.lastSearch.Issuer != "portugal" {
 		t.Fatalf("search = %+v sent %+v", search, client.lastSearch)
+	}
+	// The 0 euro notes are in Numista's exonumia.
+	if w := getMarketValue(router, "/api/numista/catalog/search?q=0%20euro&category=exonumia&lang=pt", 1); w.Code != http.StatusOK || client.lastSearch.Category != "exonumia" {
+		t.Fatalf("exonumia search: %d %s sent %+v", w.Code, w.Body.String(), client.lastSearch)
 	}
 
 	w = getMarketValue(router, "/api/numista/catalog/types/5?lang=pt", 1)

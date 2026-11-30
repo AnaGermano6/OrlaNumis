@@ -6,11 +6,9 @@ import { listDeepIdentificationJobs } from '@/api/client'
 import type { CreateDeepIdentificationJobInput, DeepJob } from '@/types'
 
 /**
- * Shared Deep Analysis launch flow (T087/F6). `CoinActionsPanel.vue` and
- * `CoinLookupPage.vue` each bolted on their own copy of the same
+ * Deep Analysis launch flow (T087/F6) of `CoinLookupPage.vue`: the
  * "capability gate -> open modal -> submit -> navigate to /deep-analysis/:id"
- * sequence when Feature 344 shipped the entry point; this composable is the
- * single place that logic now lives, so both call sites stay in lockstep.
+ * sequence. (A coin's actions page offered it too until that page went.)
  */
 export function useDeepAnalysisLauncher() {
   const router = useRouter()

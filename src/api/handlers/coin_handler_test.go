@@ -109,7 +109,6 @@ func setupCoinHandlerRouter(t *testing.T) (*gin.Engine, *gorm.DB) {
 	protected.POST("/coins", handler.Create)
 	protected.PUT("/coins/:id", handler.Update)
 	protected.POST("/coins/:id/references", coinReferenceHandler.Create)
-	protected.POST("/coins/:id/duplicate", handler.Duplicate)
 	protected.DELETE("/coins/:id", handler.Delete)
 	protected.POST("/coins/match-category-era", handler.MatchCategoryEra)
 	protected.GET("/coin-options", handler.GetCoinOptions)
@@ -616,142 +615,6 @@ func TestCoinHandler_GetCoinOptions_ConfiguredListsAndLabels(t *testing.T) {
 
 // --- Duplicate ---
 
-func TestCoinHandler_Duplicate_PreservesOwnedDataAndAssociationsExcludingMedia(t *testing.T) {
-	router, db := setupCoinHandlerRouter(t)
-	createTestUser(t, db, 1, "owner")
-
-	purchasePrice := 125.50
-	currentValue := 175.75
-	purchaseDate := time.Date(2025, time.March, 14, 0, 0, 0, 0, time.UTC)
-	coin := models.Coin{
-		Name:               "Augustus Denarius",
-		Category:           models.CategoryModern,
-		Denomination:       "Denarius",
-		Ruler:              "Augustus",
-		Era:                models.EraAncient,
-		Mint:               "Rome",
-		Material:           models.MaterialSilver,
-		PurchasePrice:      &purchasePrice,
-		CurrentValue:       &currentValue,
-		PurchaseDate:       &purchaseDate,
-		PurchaseLocation:   "Auction",
-		Notes:              "Cabinet tone",
-		ReferenceURL:       "https://example.test/reference",
-		ReferenceText:      "RIC I 1",
-		UserID:             1,
-		ObverseInscription: "CAESAR",
-		ReverseInscription: "AVGVSTVS",
-		ObverseDescription: "Laureate head",
-		ReverseDescription: "Temple",
-		AIAnalysis:         "Existing analysis",
-		ObverseAnalysis:    "Obverse analysis",
-		ReverseAnalysis:    "Reverse analysis",
-		ListingStatus:      "available",
-		ListingCheckReason: "seeded",
-		ListingCheckedAt:   &purchaseDate,
-	}
-	if err := db.Create(&coin).Error; err != nil {
-		t.Fatalf("failed to seed coin: %v", err)
-	}
-	if err := db.Create(&models.CoinImage{CoinID: coin.ID, FilePath: "uploads/original-obverse.jpg", ImageType: models.ImageTypeObverse, IsPrimary: true}).Error; err != nil {
-		t.Fatalf("failed to seed image: %v", err)
-	}
-	if err := db.Create(&models.CoinReference{CoinID: coin.ID, Catalog: "RIC", Volume: "I", Number: "12", URI: "https://example.test/ric"}).Error; err != nil {
-		t.Fatalf("failed to seed reference: %v", err)
-	}
-	setRepo := repository.NewSetRepository(db)
-	set := models.CoinSet{UserID: 1, Name: "Roman Core", SetType: models.CoinSetTypeOpen}
-	if err := setRepo.Create(&set); err != nil {
-		t.Fatalf("failed to seed set: %v", err)
-	}
-	if err := setRepo.AddCoinToSet(coin.ID, set.ID, 1, "keeper"); err != nil {
-		t.Fatalf("failed to attach set: %v", err)
-	}
-	if err := db.Model(&models.CoinSetMembership{}).Where("coin_id = ? AND set_id = ?", coin.ID, set.ID).Update("sort_order", 7).Error; err != nil {
-		t.Fatalf("failed to set membership sort order: %v", err)
-	}
-	var originalMembership models.CoinSetMembership
-	if err := db.Where("coin_id = ? AND set_id = ?", coin.ID, set.ID).First(&originalMembership).Error; err != nil {
-		t.Fatalf("failed to load original membership: %v", err)
-	}
-
-	req := httptest.NewRequest(http.MethodPost, fmt.Sprintf("/api/coins/%d/duplicate", coin.ID), nil)
-	req.Header.Set("Authorization", authHeader(1))
-	w := httptest.NewRecorder()
-
-	router.ServeHTTP(w, req)
-
-	if w.Code != http.StatusCreated {
-		t.Fatalf("expected 201, got %d: %s", w.Code, w.Body.String())
-	}
-
-	var duplicated models.Coin
-	if err := json.Unmarshal(w.Body.Bytes(), &duplicated); err != nil {
-		t.Fatalf("failed to decode response: %v", err)
-	}
-	if duplicated.ID == 0 || duplicated.ID == coin.ID {
-		t.Fatalf("expected a new coin id, got %d from original %d", duplicated.ID, coin.ID)
-	}
-	if duplicated.Name != "Augustus Denarius (duplicate)" {
-		t.Fatalf("expected duplicate suffix, got %q", duplicated.Name)
-	}
-	if duplicated.UserID != 1 || duplicated.Category != coin.Category || duplicated.Material != coin.Material || duplicated.Era != coin.Era {
-		t.Fatalf("expected owned scalar data to be preserved, got user=%d category=%q material=%q era=%q", duplicated.UserID, duplicated.Category, duplicated.Material, duplicated.Era)
-	}
-	if len(duplicated.Images) != 0 {
-		t.Fatalf("expected duplicate response to exclude images/media, got %#v", duplicated.Images)
-	}
-	if len(duplicated.Sets) != 1 || duplicated.Sets[0].ID != set.ID {
-		t.Fatalf("expected set association to be preserved, got %#v", duplicated.Sets)
-	}
-	if len(duplicated.References) != 1 || duplicated.References[0].Catalog != "RIC" || duplicated.References[0].Number != "12" {
-		t.Fatalf("expected reference association to be preserved, got %#v", duplicated.References)
-	}
-
-	var newImageCount int64
-	if err := db.Model(&models.CoinImage{}).Where("coin_id = ?", duplicated.ID).Count(&newImageCount).Error; err != nil {
-		t.Fatalf("failed to count duplicated images: %v", err)
-	}
-	if newImageCount != 0 {
-		t.Fatalf("expected no image rows for duplicated coin, got %d", newImageCount)
-	}
-	var membership models.CoinSetMembership
-	if err := db.Where("coin_id = ? AND set_id = ?", duplicated.ID, set.ID).First(&membership).Error; err != nil {
-		t.Fatalf("expected duplicated set membership: %v", err)
-	}
-	if membership.Notes != originalMembership.Notes || membership.SortOrder != originalMembership.SortOrder || !membership.AddedAt.Equal(originalMembership.AddedAt) {
-		t.Fatalf("expected membership metadata to be preserved, got %#v want %#v", membership, originalMembership)
-	}
-}
-
-func TestCoinHandler_Duplicate_RejectsNonOwnedCoin(t *testing.T) {
-	router, db := setupCoinHandlerRouter(t)
-	createTestUser(t, db, 1, "owner")
-	createTestUser(t, db, 2, "intruder")
-
-	coin := models.Coin{Name: "Private Coin", Category: models.CategoryOther, Material: models.MaterialSilver, UserID: 1}
-	if err := db.Create(&coin).Error; err != nil {
-		t.Fatalf("failed to seed coin: %v", err)
-	}
-
-	req := httptest.NewRequest(http.MethodPost, fmt.Sprintf("/api/coins/%d/duplicate", coin.ID), nil)
-	req.Header.Set("Authorization", authHeader(2))
-	w := httptest.NewRecorder()
-
-	router.ServeHTTP(w, req)
-
-	if w.Code != http.StatusNotFound {
-		t.Fatalf("expected 404 for non-owned coin, got %d: %s", w.Code, w.Body.String())
-	}
-	var duplicateCount int64
-	if err := db.Model(&models.Coin{}).Where("name = ? AND user_id = ?", "Private Coin (duplicate)", uint(2)).Count(&duplicateCount).Error; err != nil {
-		t.Fatalf("failed to count duplicates: %v", err)
-	}
-	if duplicateCount != 0 {
-		t.Fatalf("expected no duplicate for non-owner, got %d", duplicateCount)
-	}
-}
-
 // --- Update ---
 
 func TestCoinHandler_Update_OwnCoin(t *testing.T) {
@@ -1161,8 +1024,9 @@ func TestCoinHandler_Update_CurrentValueCreatesManualHistoryAndSnapshot(t *testi
 	if err := db.Model(&models.CoinJournal{}).Where("coin_id = ?", coin.ID).Count(&journalCount).Error; err != nil {
 		t.Fatalf("failed to count journal entries: %v", err)
 	}
-	if journalCount != 1 {
-		t.Fatalf("expected one journal entry, got %d", journalCount)
+	// The activity journal is gone: a value set by hand writes no entry.
+	if journalCount != 0 {
+		t.Fatalf("expected no journal entry, got %d", journalCount)
 	}
 }
 

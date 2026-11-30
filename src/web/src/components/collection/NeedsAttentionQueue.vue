@@ -115,7 +115,7 @@ function formatQuickAction(action: HealthQuickAction): string {
   const labels: Record<HealthQuickAction, string> = {
     edit_metadata: t('collection.needsAttention.actions.edit'),
     upload_images: t('collection.needsAttention.actions.upload'),
-    run_valuation: t('collection.needsAttention.actions.valuate'),
+    run_valuation: t('collection.needsAttention.actions.setValue'),
     run_ai_analysis: t('collection.needsAttention.actions.analyze'),
   }
   return labels[action] || action

@@ -46,3 +46,51 @@ describe('the pages that need the AI', () => {
     expect(router.currentRoute.value.name).toBe('lookup')
   })
 })
+
+describe("a coin's AI analysis", () => {
+  it('opens the coin itself instead while the AI cannot be used', async () => {
+    vi.resetModules()
+    const getAIStatus = vi.fn().mockResolvedValue({ data: { available: false } })
+    vi.doMock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/api/client')>()), getAIStatus }))
+    vi.doMock('@/pages/CoinDetailPage.vue', () => ({ default: { template: '<div />' } }))
+    vi.doMock('@/pages/CoinDetailAnalysisPage.vue', () => ({ default: { template: '<div />' } }))
+    setActivePinia(createPinia())
+    const { useAuthStore } = await import('@/stores/auth')
+    useAuthStore().token = 'token'
+    const { default: router } = await import('@/router')
+    const { loadAiAvailability } = await import('@/composables/useAiAvailability')
+
+    await router.push('/coin/7/analysis')
+    expect(router.currentRoute.value.name).toBe('coin-detail')
+    expect(router.currentRoute.value.path).toBe('/coin/7')
+
+    getAIStatus.mockResolvedValue({ data: { available: true } })
+    await loadAiAvailability(true)
+    await router.push('/coin/7/analysis')
+    expect(router.currentRoute.value.name).toBe('coin-detail-analysis')
+  })
+})
+
+describe("a coin's value, notes, actions and journal pages", () => {
+  it('are gone: an old link opens the coin', async () => {
+    vi.resetModules()
+    vi.doMock('@/pages/CoinDetailPage.vue', () => ({ default: { template: '<div />' } }))
+    vi.doMock('@/pages/CoinDetailHealthPage.vue', () => ({ default: { template: '<div />' } }))
+    vi.doMock('@/pages/StatsPage.vue', () => ({ default: { template: '<div />' } }))
+    setActivePinia(createPinia())
+    const { useAuthStore } = await import('@/stores/auth')
+    useAuthStore().token = 'token'
+    const { default: router } = await import('@/router')
+
+    for (const section of ['valuation', 'notes', 'actions', 'journal']) {
+      await router.push('/stats')
+      await router.push(`/coin/7/${section}`)
+      expect(router.currentRoute.value.name).toBe('coin-detail')
+      expect(router.currentRoute.value.path).toBe('/coin/7')
+    }
+    // The health is still a page.
+    await router.push('/coin/7/health')
+    expect(router.currentRoute.value.name).toBe('coin-detail-health')
+  })
+})
+

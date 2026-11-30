@@ -10,7 +10,6 @@ import type {
   CoinHealthListResponse,
   HealthChecklistDimension,
   CoinImage,
-  CoinJournal,
   CoinKind,
   CoinListResponse,
   CoinLookupImageRole,
@@ -19,7 +18,6 @@ import type {
   CoinRecommendation,
   CoinReference,
   CoinReferenceInput,
-  CoinValueHistory,
   ExtinctGroup,
   IntakeCommitRequest,
   IntakeCommitResponse,
@@ -102,6 +100,49 @@ export const getCoin = (id: number) => api.get<Coin>(`/coins/${id}`)
 
 /** Changes how many of a coin the collection has, and nothing else of it. */
 export const updateCoinQuantity = (id: number, quantity: number) => api.put<Coin>(`/coins/${id}`, { quantity })
+
+/** An item about to be added, as far as it is known. */
+export interface SimilarCoinsQuery {
+  kind: 'coin' | 'banknote'
+  name?: string
+  country?: string
+  denomination?: string
+  year?: number
+  numistaTypeId?: number
+  numistaIssueId?: number
+  serialNumber?: string
+}
+
+/** One of the user's items like the one being added, and why. */
+export interface SimilarCoin {
+  id: number
+  name: string
+  kind: 'coin' | 'banknote'
+  year?: number
+  country?: string
+  denomination?: string
+  quantity: number
+  isWishlist: boolean
+  imagePath?: string
+  /** The very note, the same Numista type and year, the same details; or the same type of another year (another coin). */
+  reason: 'serial' | 'numista' | 'details' | 'other_year'
+}
+
+/** The user's items (collection and wishlist) like the one about to be added, the likest first. */
+export const findSimilarCoins = (params: SimilarCoinsQuery) =>
+  api.get<{ matches: SimilarCoin[] }>('/coins/similar', { params })
+
+/** How many of a Numista type the user has, in the collection and on the wishlist. */
+export interface NumistaTypeHolding {
+  id: number
+  collection: number
+  wishlist: number
+  /** The wishlist's item of the type when it has only one (a heart takes it off). */
+  wishlistCoinId?: number
+}
+
+export const getNumistaTypeHoldings = (kind: 'coin' | 'banknote') =>
+  api.get<{ types: NumistaTypeHolding[] }>('/coins/numista-types', { params: { kind } })
 
 /** Whether a coin is still legal tender and whether it is commemorative; null when nobody knows. */
 export interface CoinStatus {
@@ -317,7 +358,6 @@ export const updateCoin = (id: number, coin: CoinMutationPayload, params?: Recor
 export const purchaseCoin = (id: number, data?: { purchasePrice?: number; purchaseDate?: string; purchaseLocation?: string }) =>
   api.post<Coin>(`/coins/${id}/purchase`, data || {})
 
-export const duplicateCoin = (id: number) => api.post<Coin>(`/coins/${id}/duplicate`)
 
 export const deleteCoin = (id: number) => api.delete(`/coins/${id}`)
 
@@ -365,15 +405,6 @@ export const bulkAction = (
   return api.post<{ message: string; affected: number; coins?: Coin[] }>('/coins/bulk', payload)
 }
 
-// Journal
-export const getJournalEntries = (coinId: number) => api.get<CoinJournal[]>(`/coins/${coinId}/journal`)
-
-export const addJournalEntry = (coinId: number, entry: string) =>
-  api.post<CoinJournal>(`/coins/${coinId}/journal`, { entry })
-
-export const deleteJournalEntry = (coinId: number, entryId: number) =>
-  api.delete(`/coins/${coinId}/journal/${entryId}`)
-
 // Numista
 export const searchNumista = (q: string) => api.get<NumistaSearchResponse>('/numista/search', { params: { q } })
 
@@ -408,12 +439,7 @@ export async function lookupCoin(
   return api.post<CoinLookupResponse>('/coins/lookup', formData)
 }
 
-// Value Estimation
-export const estimateCoinValue = (coinId: number) =>
-  api.post<AIJobStartResponse>(`/coins/${coinId}/estimate-value`)
 
-export const getCoinValueHistory = (coinId: number) =>
-  api.get<CoinValueHistory[]>(`/coins/${coinId}/value-history`)
 
 // Images
 export const uploadImage = (coinId: number, file: File, imageType: string, isPrimary: boolean, circleClip?: boolean) => {
@@ -508,6 +534,15 @@ export interface CoinDenominationCount {
   count: number
 }
 
+/** An era of the collection with how many of its coins (or banknotes) have it. */
+export interface CoinEraCount {
+  era: string
+  count: number
+}
+
+/** The collection's eras (not the wishlist's), of its coins or its banknotes, the most common first. */
+export const getCoinEras = (kind: CoinKind) => api.get<CoinEraCount[]>('/coins/eras', { params: { kind } })
+
 /** Face values of the collection (not the wishlist) with coin counts, the most common first. */
 export const getCoinDenominations = (kind?: CoinKind) => api.get<CoinDenominationCount[]>('/coins/denominations', kind ? { params: { kind } } : undefined)
 
@@ -548,9 +583,13 @@ export interface WishlistFilters {
   countries: CoinCountryCount[]
   /** The most recent first. */
   years: { year: number; count: number }[]
+  /** How many coins and banknotes the whole wishlist has, whichever kind the rest is of. */
+  coins?: number
+  banknotes?: number
 }
 
-export const getWishlistFilters = () => api.get<WishlistFilters>('/coins/wishlist-filters')
+/** The wishlist's countries and years, of its coins or its banknotes (every item when kind is omitted). */
+export const getWishlistFilters = (kind?: CoinKind) => api.get<WishlistFilters>('/coins/wishlist-filters', kind ? { params: { kind } } : undefined)
 
 export interface CoinCountryFillResult {
   status: NumistaDataStatus
@@ -749,8 +788,8 @@ export const getCollectionSummary = (kind?: CoinKind) => api.get<CollectionSumma
 
 /** A coin the ECB lists or a mint sells, issued lately or to come. */
 export interface CoinRelease {
-  /** The ECB, the mint (Portugal's incm, France's mdp, Austria's moe), or Numista (Portugal's escudos). */
-  source: 'ecb' | 'incm' | 'mdp' | 'moe' | 'numista'
+  /** The ECB, the mint (Portugal's incm, France's mdp, Austria's moe, the Vatican's cfn), or Numista (Portugal's escudos). */
+  source: 'ecb' | 'incm' | 'mdp' | 'moe' | 'cfn' | 'numista'
   /** A commemorative (circulating) coin, or a collector (non-circulating) one. */
   kind: 'commemorative' | 'collector'
   /** ISO code of the issuing country; '' for a joint issue of the euro area. */

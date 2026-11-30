@@ -276,7 +276,8 @@ type NumistaTypeSearch struct {
 	Page      int
 	Count     int
 	Lang      string
-	// Category is "banknote" for banknotes; coins otherwise.
+	// Category is "banknote" for banknotes, "exonumia" for exonumia (the
+	// 0 euro souvenir notes); coins otherwise.
 	Category string
 }
 
@@ -296,9 +297,9 @@ func (c *HTTPNumistaClient) SearchTypes(ctx context.Context, search NumistaTypeS
 	if search.Year != 0 {
 		values.Set("year", strconv.Itoa(search.Year))
 	}
-	category := "coin"
-	if search.Category == models.CoinKindBanknote {
-		category = models.CoinKindBanknote
+	category := models.CoinKindCoin
+	if search.Category == models.CoinKindBanknote || search.Category == models.NumistaCategoryExonumia {
+		category = search.Category
 	}
 	values.Set("category", category)
 	values.Set("page", strconv.Itoa(max(search.Page, 1)))

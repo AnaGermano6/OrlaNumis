@@ -78,6 +78,23 @@ describe('RealPhotoPicker', () => {
     expect(updates).toEqual([{ obverse: official('obverse'), reverse: COMMONS }])
   })
 
+  it("names the mint's coins of the value and year, the one identified as this coin first", async () => {
+    const mint = (name: string, match?: 'exact'): CoinPhotoCandidate => ({
+      source: 'mdp', side: 'obverse', match, author: 'Monnaie de Paris', title: name, pageUrl: `https://www.monnaiedeparis.fr/en/${name}`,
+      thumbnail: `https://www.monnaiedeparis.fr/media/catalog/product/${name}.jpg?width=400`,
+      imageUrl: `https://www.monnaiedeparis.fr/media/catalog/product/${name}.jpg`,
+    })
+    mocks.searchCoinPhotos.mockResolvedValue({ data: { status: 'ok', query: 'q', photos: [mint('DC COMICS – Superman Logo (Prata)', 'exact'), mint('DC COMICS – Superman (Prata)'), COMMONS] } })
+    setLocale('pt-PT')
+    const wrapper = mount(RealPhotoPicker, { props: { initialQuery: 'q', modelValue: {} } })
+    await flushPromises()
+
+    expect(wrapper.findAll('[data-testid="real-photo-title"]').map((title) => title.text())).toEqual(['DC COMICS – Superman Logo (Prata) · esta moeda', 'DC COMICS – Superman (Prata)'])
+    expect(wrapper.get('[data-testid="real-photos-mint-hint"]').text()).toContain('as moedas dela com o mesmo valor e ano')
+    // Commons' photos are named by their credit only.
+    expect(wrapper.findAll('li')[2]!.find('[data-testid="real-photo-title"]').exists()).toBe(false)
+  })
+
   it('drops photos that cannot be shown and unselects them', async () => {
     mocks.searchCoinPhotos.mockResolvedValue({ data: { status: 'ok', query: 'q', photos: [COMMONS] } })
     mocks.loadCatalogPhoto.mockResolvedValue(null)

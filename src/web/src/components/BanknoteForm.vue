@@ -85,7 +85,7 @@
           </div>
           <div class="form-group min-w-0">
             <label class="form-label" for="banknote-variant">{{ t('banknoteForm.variant') }}</label>
-            <select id="banknote-variant" v-model="textModel('noteVariant').value" class="form-select" data-testid="banknote-variant">
+            <select id="banknote-variant" v-model="variantModel" class="form-select" data-testid="banknote-variant">
               <option v-for="variant in NOTE_VARIANTS" :key="variant" :value="variant">{{ noteVariantLabel(variant) }}</option>
             </select>
           </div>
@@ -264,6 +264,8 @@ import {
   BANKNOTE_MATERIALS,
   GRADING_COMPANIES,
   NOTE_VARIANTS,
+  SOUVENIR_DENOMINATION,
+  SOUVENIR_MONETARY_SYSTEM,
   banknoteGradeLabel,
   banknoteMaterialLabel,
   composeCertifiedGrade,
@@ -290,7 +292,7 @@ const emit = defineEmits<{ submit: [] }>()
 const { isMobile } = useLayout()
 const photos = useSidePhotoInputs(() => props.form)
 
-type TextField = 'country' | 'monetarySystem' | 'ruler' | 'denomination' | 'series' | 'rarity' | 'dateRange' | 'serialNumber' | 'noteVariant' | 'signatures' | 'grade'
+type TextField = 'country' | 'monetarySystem' | 'ruler' | 'denomination' | 'series' | 'rarity' | 'dateRange' | 'serialNumber' | 'signatures' | 'grade'
   | 'certificationNumber' | 'printer' | 'watermark' | 'purchaseLocation' | 'obverseInscription' | 'reverseInscription'
   | 'obverseDescription' | 'reverseDescription' | 'notes'
 
@@ -307,6 +309,17 @@ function textModel(field: TextField) {
   }
   return model
 }
+
+// A souvenir note chosen for a note with no face value yet is a 0 euro note.
+const variantModel = computed({
+  get: () => props.form.noteVariant ?? '',
+  set: (value: string) => {
+    props.form.noteVariant = value as Coin['noteVariant']
+    if (value !== 'souvenir' || props.form.denomination?.trim()) return
+    props.form.denomination = SOUVENIR_DENOMINATION
+    if (!props.form.monetarySystem?.trim()) props.form.monetarySystem = SOUVENIR_MONETARY_SYSTEM
+  },
+})
 
 const kindModel = computed({
   get: () => props.form.kind ?? 'banknote',

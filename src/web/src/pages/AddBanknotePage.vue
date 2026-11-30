@@ -1,6 +1,7 @@
 <template>
   <div class="container">
-    <div class="form-wrapper">
+    <!-- The catalogue's filters beside its results need the page's whole width. -->
+    <div class="form-wrapper" :class="{ '!max-w-[1280px]': mode === 'catalog' }">
       <DesktopPageContext :title="t('banknotes.addTitle')">
         <template #actions>
           <AppIconButton :active="mode === 'manual'" :title="t('addCoin.manualMode')" @click="mode = 'manual'">
@@ -29,6 +30,8 @@
         <p v-if="catalogTitle" class="mb-4 text-body text-text-secondary" role="status" data-testid="banknote-from-catalog">
           {{ t('banknoteForm.fromCatalog', { title: catalogTitle }) }}
         </p>
+        <!-- The note is in the collection already (its serial number, its Numista issue…). -->
+        <SimilarCoinsNotice :matches="similarNotes" kind="banknote" />
         <BanknoteForm ref="formRef" :form="form" :submit-label="t('banknoteForm.save')" :loading="saving" @submit="save" />
       </template>
     </div>
@@ -45,6 +48,8 @@ import { importCoinImage, listCatalogs, uploadImage } from '@/api/client'
 import type { CatalogRegistry, Coin, CoinMutationPayload, CoinReference } from '@/types'
 import { Library, PencilLine } from 'lucide-vue-next'
 import BanknoteForm from '@/components/BanknoteForm.vue'
+import SimilarCoinsNotice from '@/components/collection/SimilarCoinsNotice.vue'
+import { numistaTypeOf, useSimilarCoins } from '@/composables/useSimilarCoins'
 import DesktopPageContext from '@/components/DesktopPageContext.vue'
 import AppIconButton from '@/components/ui/AppIconButton.vue'
 import NumistaCatalogBrowser from '@/components/catalog/NumistaCatalogBrowser.vue'
@@ -188,8 +193,24 @@ function buildPayload(source: Partial<Coin>): CoinMutationPayload {
   }
 }
 
+// The user's notes like the one being added: told about as it is filled in,
+// and asked about before it is saved.
+const { matches: similarNotes, confirmNotDuplicate } = useSimilarCoins(() => (mode.value === 'manual'
+  ? {
+      kind: 'banknote',
+      name: form.name?.trim() || undefined,
+      country: form.country?.trim() || undefined,
+      denomination: form.denomination?.trim() || undefined,
+      year: form.year ?? undefined,
+      numistaTypeId: numistaTypeOf(form.references),
+      numistaIssueId: form.numistaIssueId || undefined,
+      serialNumber: form.serialNumber?.trim() || undefined,
+    }
+  : null))
+
 async function save() {
   if (saving.value) return
+  if (!(await confirmNotDuplicate('collection'))) return
   saving.value = true
   let banknoteId: number | null = null
   try {

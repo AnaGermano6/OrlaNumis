@@ -72,7 +72,6 @@ Repeated password failures from one IP block that IP for a while automatically.
 Background jobs, with their start time read in the **Schedule Time Zone**:
 
 - **Wishlist Availability Check** — checks the wish list's listing URLs, with run history and a manual run
-- **Wishlist Search Alerts** — scheduled discovery for saved search alerts, with run history
 - **Collection Valuation** — scheduled valuation runs, manual trigger and cancellation (needs AI)
 - **Automatic Full Backup** — the daily backup of the whole database and every upload: on or off, start time, and how many automatic backups to keep (7 by default). See [Data Import/Export](import-export.md).
 
@@ -112,7 +111,6 @@ GET    /admin/security/exposure-check     # Public-facing readiness
 
 GET    /admin/availability-cycles         # Availability check history
 POST   /admin/availability/run            # Run an availability check now
-GET    /admin/wishlist-search-alert-runs  # Search alert run history
 GET    /admin/valuation-runs              # Valuation run history
 POST   /admin/valuation-runs/trigger      # Run a valuation now
 POST   /admin/valuation-runs/:id/cancel   # Cancel a valuation run

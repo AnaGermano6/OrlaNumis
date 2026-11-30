@@ -2,27 +2,6 @@
   <div class="container">
     <DesktopPageContext :title="t('nav.wishlist')">
       <template #actions>
-        <AppIconButton
-          :title="t('wishlist.checkAvailability')"
-          :disabled="checking"
-          @click="handleCheckAvailability"
-        >
-          <span
-            v-if="checking"
-            class="inline-block h-[14px] w-[14px] animate-spin rounded-full border-2 border-border-subtle border-t-gold"
-          ></span>
-          <ShieldCheck v-else :size="20" />
-        </AppIconButton>
-        <AppIconButton
-          v-if="store.coins.length"
-          to="/wishlist/search-alerts"
-          :title="t('wishlist.searchAlerts')"
-        >
-          <CalendarClock :size="20" />
-        </AppIconButton>
-        <AppIconButton to="/wishlist/availability-runs" :title="t('wishlist.runHistory')">
-          <History :size="20" />
-        </AppIconButton>
         <AppIconButton :title="t('wishlist.share')" data-testid="wishlist-share" @click="openShare('wishlist')">
           <Share2 :size="20" />
         </AppIconButton>
@@ -30,35 +9,6 @@
       <div class="page-header">
         <h1>{{ t('nav.wishlist') }}</h1>
         <div v-if="isMobile" class="pwa-actions">
-          <button
-            class="pwa-icon-btn focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-gold)]"
-            :disabled="checking"
-            @click="handleCheckAvailability"
-            :title="t('wishlist.checkAvailability')"
-          >
-            <span
-              v-if="checking"
-              class="inline-block h-[14px] w-[14px] animate-spin rounded-full border-2 border-border-subtle border-t-gold"
-            ></span>
-            <ShieldCheck v-else :size="22" />
-          </button>
-          <router-link
-            v-if="store.coins.length"
-            to="/wishlist/search-alerts"
-            class="pwa-icon-btn focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-gold)]"
-            :title="t('wishlist.finderAgent')"
-            :aria-label="t('wishlist.finderAgent')"
-          >
-            <CalendarClock :size="22" />
-          </router-link>
-          <router-link
-            to="/wishlist/availability-runs"
-            class="pwa-icon-btn focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-gold)]"
-            :title="t('wishlist.runHistory')"
-            :aria-label="t('wishlist.runHistory')"
-          >
-            <History :size="22" />
-          </router-link>
           <button
             type="button"
             class="pwa-icon-btn focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-gold)]"
@@ -70,99 +20,71 @@
           </button>
         </div>
         <div v-else class="header-actions flex-wrap gap-3">
-          <button class="btn btn-secondary" :disabled="checking" @click="handleCheckAvailability">
-            <ShieldCheck :size="16" /> {{ checking ? t('common.checking') : t('wishlist.checkAvailability') }}
-          </button>
-          <router-link v-if="store.coins.length" to="/wishlist/search-alerts" class="btn btn-secondary">
-            <CalendarClock :size="16" /> {{ t('wishlist.searchAlerts') }}
-          </router-link>
           <button type="button" class="btn btn-secondary" @click="openShare('wishlist')">
             <Share2 :size="16" /> {{ t('wishlist.share') }}
           </button>
-          <router-link to="/wishlist/availability-runs" class="btn btn-secondary">
-            <History :size="16" /> {{ t('wishlist.runHistory') }}
-          </router-link>
         </div>
       </div>
     </DesktopPageContext>
 
-    <div
-      v-if="checkResult"
-      class="mb-4 flex flex-wrap items-center gap-4 rounded-md border border-border-subtle bg-card px-4 py-3 text-body"
-    >
-      <span class="inline-flex rounded-full bg-status-success-bg px-2.5 py-1 text-chip font-semibold text-status-success-fg">
-        {{ t('wishlist.check.available', { count: checkResult.available }) }}
-      </span>
-      <span class="inline-flex rounded-full bg-status-error-bg px-2.5 py-1 text-chip font-semibold text-status-error-fg">
-        {{ t('wishlist.check.unavailable', { count: checkResult.unavailable }) }}
-      </span>
-      <span class="inline-flex rounded-full bg-status-warning-bg px-2.5 py-1 text-chip font-semibold text-status-warning-fg">
-        {{ t('wishlist.check.unknown', { count: checkResult.unknown }) }}
-      </span>
-      <span class="ml-auto text-text-muted">{{ t('wishlist.check.checked', { count: checkResult.coinsChecked }) }}</span>
-      <button
-        class="px-1 text-xl leading-none text-text-muted transition hover:text-text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-gold)]"
-        @click="checkResult = null"
-      >
-        &times;
-      </button>
-    </div>
+    <!-- The wished coins, or the wished banknotes, one at a time. -->
+    <AppTabs v-model="tab" class="mb-4" :tabs="tabItems" id-prefix="wishlist" :label="t('wishlist.tabs.label')" />
 
-    <!-- Once the wishlist grows, its coins of one country and / or one year. -->
-    <div v-if="showFilters" class="mb-4 flex flex-wrap items-center gap-3" data-testid="wishlist-filters">
-      <select v-model="country" class="form-select !w-auto max-w-full" :aria-label="t('wishlist.filters.country')" data-testid="wishlist-filter-country">
-        <option value="">{{ t('wishlist.filters.allCountries') }}</option>
-        <option v-for="option in filterOptions.countries" :key="option.country" :value="option.country">{{ withCountryFlag(option.country) }} ({{ formatNumber(option.count) }})</option>
-      </select>
-      <select v-model="year" class="form-select !w-auto max-w-full" :aria-label="t('wishlist.filters.year')" data-testid="wishlist-filter-year">
-        <option value="">{{ t('wishlist.filters.allYears') }}</option>
-        <option v-for="option in filterOptions.years" :key="option.year" :value="String(option.year)">{{ formatNumistaYear(option.year) }} ({{ formatNumber(option.count) }})</option>
-      </select>
-      <ClearFiltersButton v-if="filtered" data-testid="wishlist-filters-clear" @clear="clearFilters" />
-    </div>
-
-    <div v-if="store.loading" class="loading-overlay">
-      <div class="spinner"></div>
-    </div>
-
-    <!-- Each wished coin side by side with its photo, two in a row on a wide screen. -->
-    <div v-else-if="store.coins.length" class="grid gap-4 xl:grid-cols-2" data-testid="wishlist-cards">
-      <WishlistCard
-        v-for="coin in store.coins"
-        :key="coin.id"
-        :coin="coin"
-        @purchase="openPurchaseModal"
-        @remove="handleRemove"
-        @dismiss-status="handleDismissStatus"
-      />
-    </div>
-
-    <div v-else-if="filtered" class="empty-state" data-testid="wishlist-no-match">
-      <h3>{{ t('wishlist.filters.noMatch') }}</h3>
-      <button type="button" class="btn btn-secondary mt-3" @click="clearFilters">{{ t('common.clearFilters') }}</button>
-    </div>
-
-    <div v-else class="empty-state">
-      <h3>{{ t('wishlist.empty.title') }}</h3>
-      <p>{{ t('wishlist.empty.body') }}</p>
-      <div class="mt-3 flex flex-wrap justify-center gap-3">
-        <button v-if="aiAvailable" class="btn btn-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-gold)]" @click="showChat = true">
-          <Bot :size="16" /> {{ t('wishlist.empty.searchAi') }}
-        </button>
-        <router-link
-          to="/wishlist/search-alerts"
-          class="btn btn-secondary focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-gold)]"
-          :title="t('wishlist.finderAgent')"
-        >
-          <CalendarClock :size="16" /> {{ t('wishlist.finderAgent') }}
-        </router-link>
+    <div :id="`wishlist-panel-${tab}`" role="tabpanel" :aria-labelledby="`wishlist-tab-${tab}`">
+      <!-- Once the wishlist grows, its coins of one country and / or one year. -->
+      <div v-if="showFilters" class="mb-4 flex flex-wrap items-center gap-3" data-testid="wishlist-filters">
+        <select v-model="country" class="form-select !w-auto max-w-full" :aria-label="t('wishlist.filters.country')" data-testid="wishlist-filter-country">
+          <option value="">{{ t('wishlist.filters.allCountries') }}</option>
+          <option v-for="option in filterOptions.countries" :key="option.country" :value="option.country">{{ withCountryFlag(option.country) }} ({{ formatNumber(option.count) }})</option>
+        </select>
+        <select v-model="year" class="form-select !w-auto max-w-full" :aria-label="t('wishlist.filters.year')" data-testid="wishlist-filter-year">
+          <option value="">{{ t('wishlist.filters.allYears') }}</option>
+          <option v-for="option in filterOptions.years" :key="option.year" :value="String(option.year)">{{ formatNumistaYear(option.year) }} ({{ formatNumber(option.count) }})</option>
+        </select>
+        <ClearFiltersButton v-if="filtered" data-testid="wishlist-filters-clear" @clear="clearFilters" />
       </div>
-    </div>
 
-    <div v-if="store.coins.length && store.total > pageSize" class="mt-6 flex flex-wrap items-center justify-center gap-4 py-4">
-      <button class="btn btn-secondary btn-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-gold)]" :disabled="page <= 1" @click="page--">← {{ t('common.previous') }}</button>
-      <span class="text-body text-text-secondary">{{ t('common.pageOf', { page, total: Math.ceil(store.total / pageSize) }) }}</span>
-      <button class="btn btn-secondary btn-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-gold)]" :disabled="page * pageSize >= store.total" @click="page++">{{ t('common.next') }} →</button>
+      <div v-if="store.loading" class="loading-overlay">
+        <div class="spinner"></div>
+      </div>
+
+      <!-- Each wished coin side by side with its photo, two in a row on a wide screen. -->
+      <div v-else-if="store.coins.length" class="grid gap-4 xl:grid-cols-2" data-testid="wishlist-cards">
+        <WishlistCard
+          v-for="coin in store.coins"
+          :key="coin.id"
+          :coin="coin"
+          @purchase="openPurchaseModal"
+          @remove="handleRemove"
+          @dismiss-status="handleDismissStatus"
+        />
+      </div>
+
+      <div v-else-if="filtered" class="empty-state" data-testid="wishlist-no-match">
+        <h3>{{ t('wishlist.filters.noMatch') }}</h3>
+        <button type="button" class="btn btn-secondary mt-3" @click="clearFilters">{{ t('common.clearFilters') }}</button>
+      </div>
+
+      <div v-else-if="tab === 'banknotes'" class="empty-state" data-testid="wishlist-no-banknotes">
+        <h3>{{ t('wishlist.empty.banknotesTitle') }}</h3>
+        <p>{{ t('wishlist.empty.banknotesBody') }}</p>
+      </div>
+
+      <div v-else class="empty-state">
+        <h3>{{ t('wishlist.empty.title') }}</h3>
+        <p>{{ t('wishlist.empty.body') }}</p>
+        <div class="mt-3 flex flex-wrap justify-center gap-3">
+          <button v-if="aiAvailable" class="btn btn-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-gold)]" @click="showChat = true">
+            <Bot :size="16" /> {{ t('wishlist.empty.searchAi') }}
+          </button>
+        </div>
+      </div>
+
+      <div v-if="store.coins.length && store.total > pageSize" class="mt-6 flex flex-wrap items-center justify-center gap-4 py-4">
+        <button class="btn btn-secondary btn-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-gold)]" :disabled="page <= 1" @click="page--">← {{ t('common.previous') }}</button>
+        <span class="text-body text-text-secondary">{{ t('common.pageOf', { page, total: Math.ceil(store.total / pageSize) }) }}</span>
+        <button class="btn btn-secondary btn-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-gold)]" :disabled="page * pageSize >= store.total" @click="page++">{{ t('common.next') }} →</button>
+      </div>
     </div>
 
     <PurchaseModal
@@ -217,8 +139,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch, onBeforeUnmount } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useCoinsStore } from '@/stores/coins'
+import AppTabs from '@/components/AppTabs.vue'
 import WishlistCard from '@/components/wishlist/WishlistCard.vue'
 import CoinSearchChat from '@/components/CoinSearchChat.vue'
 import { useAiAvailability } from '@/composables/useAiAvailability'
@@ -229,9 +153,9 @@ import ShareListDialog from '@/components/collection/ShareListDialog.vue'
 import DesktopPageContext from '@/components/DesktopPageContext.vue'
 import AppIconButton from '@/components/ui/AppIconButton.vue'
 import ClearFiltersButton from '@/components/ui/ClearFiltersButton.vue'
-import { purchaseCoin, checkWishlistAvailability, getWishlistFilters, updateListingStatus, type WishlistFilters } from '@/api/client'
-import type { Coin, AvailabilityRunSummary } from '@/types'
-import { Bot, ShieldCheck, CalendarClock, History, ChevronLeft, Link, ScanLine, Share2, X } from 'lucide-vue-next'
+import { purchaseCoin, getWishlistFilters, updateListingStatus, type WishlistFilters } from '@/api/client'
+import type { Coin } from '@/types'
+import { Bot, ChevronLeft, Link, ScanLine, Share2, X } from 'lucide-vue-next'
 import { useDialog } from '@/composables/useDialog'
 import { useLayout } from '@/composables/useLayout'
 import { useToast } from '@/composables/useToast'
@@ -267,9 +191,6 @@ function openShare(list: 'wishlist' | 'trades') {
 
 const addMethod = ref<'url' | null>(null)
 const purchaseTarget = ref<Coin | null>(null)
-const checking = ref(false)
-const checkResult = ref<AvailabilityRunSummary | null>(null)
-let dismissTimer: ReturnType<typeof setTimeout> | null = null
 const page = ref(1)
 const pageSize = 50
 
@@ -281,10 +202,21 @@ const year = ref('')
 const filtered = computed(() => Boolean(country.value || year.value))
 const showFilters = computed(() => filtered.value || filterOptions.value.total >= FILTERS_FROM)
 
-// The wishlist's countries and years; without them, no filters.
+// The wished coins' tab or the wished banknotes', kept in the address ("?tab=banknotes").
+type WishlistTab = 'coins' | 'banknotes'
+const route = useRoute()
+const router = useRouter()
+const tab = ref<WishlistTab>(route.query.tab === 'banknotes' ? 'banknotes' : 'coins')
+const kind = computed(() => (tab.value === 'banknotes' ? 'banknote' : 'coin'))
+const tabItems = computed(() => [
+  { id: 'coins' as const, label: t('wishlist.tabs.coins', { count: filterOptions.value.coins ?? 0 }) },
+  { id: 'banknotes' as const, label: t('wishlist.tabs.banknotes', { count: filterOptions.value.banknotes ?? 0 }) },
+])
+
+// The tab's countries and years, and how many coins and banknotes there are; without them, no filters.
 async function loadFilterOptions() {
   try {
-    filterOptions.value = (await getWishlistFilters()).data
+    filterOptions.value = (await getWishlistFilters(kind.value)).data
   } catch {
     // The list still shows, unfiltered.
   }
@@ -292,7 +224,7 @@ async function loadFilterOptions() {
 
 function loadCoins() {
   store.fetchCoins({
-    wishlist: 'true', sort: 'updated_at', order: 'desc', page: page.value,
+    wishlist: 'true', kind: kind.value, sort: 'updated_at', order: 'desc', page: page.value,
     ...(country.value ? { country: country.value } : {}),
     ...(year.value ? { year: Number(year.value) } : {}),
   })
@@ -310,6 +242,20 @@ watch([country, year], () => {
   else loadCoins()
 })
 
+// Another tab: its own countries and years, from its first page.
+watch(tab, (next) => {
+  const query = { ...route.query }
+  if (next === 'banknotes') query.tab = 'banknotes'
+  else delete query.tab
+  void router.replace({ query })
+  if (country.value || year.value) {
+    // The filters' watcher reloads.
+    country.value = ''
+    year.value = ''
+  } else if (page.value !== 1) page.value = 1
+  else loadCoins()
+})
+
 function closeAddDialog() {
   showAddDialog.value = false
   addMethod.value = null
@@ -324,22 +270,6 @@ watch(page, loadCoins)
 
 function openPurchaseModal(coin: Coin) {
   purchaseTarget.value = coin
-}
-
-async function handleCheckAvailability() {
-  checking.value = true
-  checkResult.value = null
-  if (dismissTimer) { clearTimeout(dismissTimer); dismissTimer = null }
-  try {
-    const res = await checkWishlistAvailability()
-    checkResult.value = res.data
-    loadCoins()
-    dismissTimer = setTimeout(() => { checkResult.value = null }, 10000)
-  } catch {
-    // silently fail
-  } finally {
-    checking.value = false
-  }
 }
 
 async function handleDismissStatus(coinId: number) {
@@ -379,10 +309,6 @@ async function handlePurchaseConfirm(data: { purchasePrice?: number; purchaseDat
 }
 
 loadCoins()
-
-onBeforeUnmount(() => {
-  if (dismissTimer) clearTimeout(dismissTimer)
-})
 </script>
 
 <style scoped>

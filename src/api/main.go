@@ -108,7 +108,7 @@ func main() {
 		settings:         d.settingsSvc,
 		schedulers:       d.schedulerRegistry,
 		cancelBackground: cancelBackground,
-		workers:          []workerStopper{d.aiJobSvc, d.setBuilderSvc, d.wishlistSearchAlertSvc},
+		workers:          []workerStopper{d.aiJobSvc, d.setBuilderSvc},
 	})
 }
 

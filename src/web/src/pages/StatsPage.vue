@@ -59,14 +59,7 @@
           </template>
         </StatsBarChart>
 
-        <StatsBarChart
-          v-if="eraItems.length > 1"
-          :title="t('stats.charts.byEra')"
-          :items="eraItems"
-          :fill-class="() => 'fill-era'"
-        >
-          <template #label="{ item }">{{ eraLabel(item.label) }}</template>
-        </StatsBarChart>
+        <StatsEras v-if="eraItems.length > 1" :eras="stats.byEra" />
 
         <StatsRulers :rulers="rulers" :total="stats.totalCoins" />
 
@@ -88,12 +81,13 @@ import StatsProgress from '@/components/stats/StatsProgress.vue'
 import StatsRulers from '@/components/stats/StatsRulers.vue'
 import { getCoinCatalogueCountries, type CatalogueCountry, type CatalogueYear } from '@/api/client'
 import StatsBarChart from '@/components/stats/StatsBarChart.vue'
+import StatsEras from '@/components/stats/StatsEras.vue'
 import type { BarItem } from '@/components/stats/StatsBarChart.vue'
 import StatsHeatMap from '@/components/stats/StatsHeatMap.vue'
 import { colorForLabel, colorForLabelBackground } from '@/utils/categoryColor'
 import DesktopPageContext from '@/components/DesktopPageContext.vue'
 import { t } from '@/i18n'
-import { categoryLabel, eraLabel } from '@/i18n/coinVocabulary'
+import { categoryLabel } from '@/i18n/coinVocabulary'
 import { monetarySystemBarLabel, monetarySystemBars } from '@/utils/monetarySystems'
 
 const store = useCoinsStore()

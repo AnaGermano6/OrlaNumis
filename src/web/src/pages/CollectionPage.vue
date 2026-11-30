@@ -64,10 +64,12 @@
           v-model:country="selectedCountry"
           v-model:period="selectedPeriod"
           v-model:classification="selectedClassification"
+          v-model:era="selectedEra"
           v-model:presentation="selectedPresentation"
           v-model:rarity="selectedRarity"
           :country-options="countryOptions"
           :period-options="periodOptions"
+          :era-options="eraOptions"
           :extinct-countries="summary?.extinctCountries ?? 0"
           :classifications="summary?.classifications ?? []"
           :show-layout="false"
@@ -115,10 +117,12 @@
           v-model:country="selectedCountry"
           v-model:period="selectedPeriod"
           v-model:classification="selectedClassification"
+          v-model:era="selectedEra"
           v-model:presentation="selectedPresentation"
           v-model:rarity="selectedRarity"
           :country-options="countryOptions"
           :period-options="periodOptions"
+          :era-options="eraOptions"
           :classifications="summary?.classifications ?? []"
           :show-layout="false"
           only="more"
@@ -267,19 +271,19 @@ const router = useRouter()
 const {
   search, page, sortKey, selectedSet, userSets,
   selectedDenomination, denominationOptions,
-  selectedCountry, selectedPeriod, selectedPresentation, selectedRarity, selectedCirculation, selectedCommemorative, selectedClassification, selectedRepeated, selectedUngraded, groupBy, countryOptions, periodOptions, fillingCountries,
-  fetchUserSets, loadCoins, loadCountryOptions, fillCountriesOnce, listParams, clearFilters,
+  selectedCountry, selectedPeriod, selectedPresentation, selectedRarity, selectedCirculation, selectedCommemorative, selectedClassification, selectedRepeated, selectedUngraded, selectedEra, groupBy, countryOptions, periodOptions, eraOptions, fillingCountries,
+  fetchUserSets, loadCoins, loadCountryOptions, loadEraOptions, fillCountriesOnce, listParams, clearFilters,
 } = useCollectionFilters()
 
 // How many filters are on (not the search), shown on the phone's filter button;
 // a button beside them turns them all off.
 const activeFilterCount = computed(() => [
   selectedDenomination.value, selectedSet.value, selectedCountry.value, selectedPeriod.value, selectedPresentation.value,
-  selectedRarity.value, selectedCirculation.value, selectedCommemorative.value, selectedClassification.value, selectedRepeated.value, selectedUngraded.value,
+  selectedRarity.value, selectedCirculation.value, selectedCommemorative.value, selectedClassification.value, selectedRepeated.value, selectedUngraded.value, selectedEra.value,
 ].filter(Boolean).length)
 // The filters a click away on a wider screen, and how many of them are on.
-const moreFilterCount = computed(() => [selectedSet.value, selectedPeriod.value, selectedClassification.value, selectedPresentation.value, selectedRarity.value].filter(Boolean).length)
-const hasFilters = computed(() => !!(search.value || selectedDenomination.value || selectedSet.value || selectedCountry.value || selectedPeriod.value || selectedPresentation.value || selectedRarity.value || selectedCirculation.value || selectedCommemorative.value || selectedClassification.value || selectedRepeated.value || selectedUngraded.value))
+const moreFilterCount = computed(() => [selectedSet.value, selectedPeriod.value, selectedClassification.value, selectedEra.value, selectedPresentation.value, selectedRarity.value].filter(Boolean).length)
+const hasFilters = computed(() => !!(search.value || selectedDenomination.value || selectedSet.value || selectedCountry.value || selectedPeriod.value || selectedPresentation.value || selectedRarity.value || selectedCirculation.value || selectedCommemorative.value || selectedClassification.value || selectedRepeated.value || selectedUngraded.value || selectedEra.value))
 // The spreadsheet of the coins shown, or of the whole collection.
 const showExport = ref(false)
 
@@ -293,8 +297,9 @@ async function loadSummary() {
   } catch {
     // Keep the last numbers; the gallery itself still works.
   }
-  // Countries feed the country filter; they change with the collection too.
+  // Countries and eras feed their filters; they change with the collection too.
   void loadCountryOptions()
+  void loadEraOptions()
 }
 
 const coinsAnchor = ref<HTMLElement | null>(null)

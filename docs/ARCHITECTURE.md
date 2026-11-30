@@ -220,7 +220,7 @@ Three route groups with distinct auth levels:
 | Group | Prefix | Auth | Example Routes |
 |-------|--------|------|----------------|
 | `api` (public) | `/api` | None (rate-limited) | `/auth/login`, `/auth/register`, `/auth/refresh` |
-| `protected` | `/api` | JWT | `/coins`, `/coins/bulk`, `/sets`, `/coin-catalogue`, `/agent/chat`, `/deep-identification/*`, `/stats`, `/wishlist/availability-runs`, `/wishlist/availability-runs/:id` |
+| `protected` | `/api` | JWT | `/coins`, `/coins/bulk`, `/sets`, `/coin-catalogue`, `/agent/chat`, `/deep-identification/*`, `/stats`, `/wishlist/url-intake/analyze` |
 | `admin` | `/api/admin` | JWT + admin role | `/users`, `/settings`, `/logs`, `/availability-runs` (legacy), `/availability-runs/:id` (legacy), `/availability/run`, `/availability-cycles`, `/availability-cycles/:id`, `/valuation-runs`, `/deep-identification/observability`, `/backups`, `/test-anthropic`, `/test-searxng` |
 
 ### Shared GORM Scopes
@@ -705,7 +705,7 @@ The Go API acts as a **thin proxy** between the frontend and the Python agent se
 
 ## Background Schedulers
 
-Goroutine-based schedulers run in the Go API: wishlist availability, wishlist search alerts, collection valuation, set value snapshots (`SetSnapshotEnabled`, off by default) and the automatic full backup (`BackupEnabled`, `BackupStartTime` 03:00, `BackupKeep` 7; `services/backup_scheduler.go`). The first two and valuation are described below.
+Goroutine-based schedulers run in the Go API: wishlist availability, collection valuation, set value snapshots (`SetSnapshotEnabled`, off by default) and the automatic full backup (`BackupEnabled`, `BackupStartTime` 03:00, `BackupKeep` 7; `services/backup_scheduler.go`). The wishlist availability and valuation are described below.
 
 ### Wishlist Availability Scheduler
 

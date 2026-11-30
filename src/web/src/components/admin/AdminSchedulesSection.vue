@@ -20,13 +20,6 @@
       @update:settings-error="emit('update:availSettingsError', $event)"
     />
 
-    <hr class="my-6 border-0 border-t border-border-subtle" />
-
-    <AdminWishlistSearchAlertSchedule
-      :settings="settings"
-      :settings-saving="settingsSaving"
-      @save="emit('save')"
-    />
 
     <AdminValuationSchedule
       :settings="settings"
@@ -54,7 +47,6 @@
 
 <script setup lang="ts">
 import AdminAvailabilitySchedule from '@/components/admin/schedules/AdminAvailabilitySchedule.vue'
-import AdminWishlistSearchAlertSchedule from '@/components/admin/schedules/AdminWishlistSearchAlertSchedule.vue'
 import AdminBackupSchedule from '@/components/admin/schedules/AdminBackupSchedule.vue'
 import AdminScheduleTimezone from '@/components/admin/schedules/AdminScheduleTimezone.vue'
 import AdminValuationSchedule from '@/components/admin/schedules/AdminValuationSchedule.vue'

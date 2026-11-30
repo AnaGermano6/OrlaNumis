@@ -6,7 +6,7 @@ import type { NumistaDataStatus } from '@/api/endpoints/coins'
 import type { CoinImage } from '@/types'
 
 export interface CoinPhotoCandidate {
-  source: 'numista' | 'wikimedia' | 'ecb' | 'incm' | 'mdp' | 'moe'
+  source: 'numista' | 'wikimedia' | 'ecb' | 'incm' | 'mdp' | 'moe' | 'cfn'
   /** Set when the source says which side the photo shows. */
   side?: 'obverse' | 'reverse'
   thumbnail: string

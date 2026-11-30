@@ -501,12 +501,10 @@ of Copilot, but they're useful to know about.
 | Quick Identify | Identify Coin | Reads your photos and notes, drafts the basic details, spots NGC slabs, and can suggest a rough price range if you tick the box |
 | AI Analysis | A coin's detail page | Writes a numismatic description of the obverse and reverse |
 | Grade estimate | A coin's detail page | Estimates a grade from wear, surfaces and strike |
-| Estimate Value | A coin's detail page | Estimates a current value from comparable dealer listings |
 | Add Coin assisted capture | Add Coin | Drafts a new coin record from photos and an optional coin card |
 | Deep Analysis | Identify Coin, or a saved coin | The multi-source identification described above |
 | Wishlist from a link | Wishlist | Reads a dealer page you paste and fills in the wishlist item |
 | Wishlist availability check | Runs on a schedule | Checks whether wishlist listings are still for sale |
-| Wishlist search alerts | Runs on a schedule | Looks for new listings matching your saved searches |
 | Dynamic set builder | Coin Sets | Turns "all twelve Caesars" into a proposed set for you to review |
 
 ## For administrators

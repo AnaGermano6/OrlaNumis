@@ -1,19 +1,16 @@
 import type { Messages } from '../../types'
 
 const messages: Messages['wishlist'] = {
-  checkAvailability: 'Verificar disponibilidade',
   share: 'Partilhar lista',
-  searchAlerts: 'Alertas de pesquisa',
-  runHistory: 'Histórico de execuções',
   addTo: 'Adicionar à lista de desejos',
-  finderAgent: 'Adicionar agente de pesquisa da lista de desejos',
-  check: {
-    available: '{count} disponíveis',
-    unavailable: '{count} indisponíveis',
-    unknown: '{count} desconhecidas',
-    checked: '{count} verificadas',
+  tabs: {
+    label: 'Moedas ou notas',
+    coins: { one: 'Moedas ({count})', other: 'Moedas ({count})' },
+    banknotes: { one: 'Notas ({count})', other: 'Notas ({count})' },
   },
   empty: {
+    banknotesTitle: 'Ainda não tem notas na lista de desejos',
+    banknotesBody: 'Na pesquisa do catálogo de notas (Adicionar nota › Catálogo), o coração guarda uma nota aqui.',
     title: 'A sua lista de desejos está vazia',
     body: 'Adicione moedas à sua lista de desejos para acompanhar o que procura',
     searchAi: 'Pesquisar moedas com IA',

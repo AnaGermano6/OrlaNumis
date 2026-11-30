@@ -19,132 +19,144 @@
       <button class="btn btn-primary" type="button" @click="load">{{ t('common.tryAgain') }}</button>
     </div>
 
-    <div v-else-if="!coins.some((coin) => coin.country?.trim())" class="card flex flex-col items-start gap-3 p-6">
-      <p class="m-0 text-text-secondary">{{ t('map.country.empty') }}</p>
-    </div>
-
     <template v-else>
-      <section class="flex flex-wrap gap-2" :aria-label="t('map.country.summary')" data-testid="map-summary">
-        <span class="chip border border-border-subtle">{{ t('map.country.countries', { count: grouped.byKey.size }) }}</span>
-        <span class="chip border border-border-subtle">{{ t('map.country.coins', { count: filteredCoins.length }) }}</span>
-        <span v-if="offMapCount" class="chip border border-border-subtle" :title="t('collection.worldMap.notOnMap')">{{ t('map.country.offMap', { count: offMapCount }) }}</span>
-        <span v-if="grouped.withoutCountry" class="chip border border-border-subtle">{{ t('map.country.withoutCountry', { count: grouped.withoutCountry }) }}</span>
-      </section>
+      <!-- The coins' map or the banknotes', one at a time. -->
+      <AppTabs v-model="tab" :tabs="tabItems" id-prefix="map" :label="t('map.tabs.label')" />
 
-      <!-- The map's options: on a phone behind a floating button, in a sheet. -->
-      <MobileFilterBar
-        v-if="isMobile"
-        v-model:menu-open="optionsOpen"
-        :title="t('map.controls.title')"
-        :active-filters="activeMapFilters"
-        :done-label="t('collection.menu.showResults', { count: filteredCoins.length })"
-        @clear="clearMapFilters"
-      >
-        <MapControlsPanel
-          v-model:metric="metric"
-          v-model:target="target"
-          v-model:filters="filters"
-          v-model:show-mints="showMints"
-          v-model:show-extinct="showExtinct"
-          v-model:continent="continent"
-          :continents="continents"
-          bare
-          :eras="eras"
-          :shown-count="filteredCoins.length"
-          :total-count="coins.length"
-        />
-      </MobileFilterBar>
-      <MapControlsPanel
-        v-else
-        v-model:metric="metric"
-        v-model:target="target"
-        v-model:filters="filters"
-        v-model:show-mints="showMints"
-        v-model:show-extinct="showExtinct"
-        :eras="eras"
-        :shown-count="filteredCoins.length"
-        :total-count="coins.length"
-      />
-
-      <section class="rounded-md border border-border-subtle bg-card p-4">
-        <CountryCoinsMap
-          v-if="world"
-          ref="mapRef"
-          :collection="world"
-          :points="SMALL_TERRITORIES"
-          :shades="shades"
-          :describe="describe"
-          :selectable="selectable"
-          :selected-key="selectedKey"
-          :missing="missing"
-          :overlays="overlays"
-          :pins="pins"
-          :selected-pin="selectedPin"
-          :focus="focus"
-          @select="selectPlace"
-          @select-pin="selectPin"
-        />
-        <p v-else class="m-0 text-body text-text-secondary" role="status">{{ t('collection.worldMap.loadFailed') }}</p>
-        <div class="mt-3 flex flex-wrap items-center justify-between gap-3 text-chip text-text-muted">
-          <div class="flex flex-wrap items-center gap-3" data-testid="map-legend">
-            <span>{{ legendTitle }}</span>
-            <span v-for="(label, index) in legendLabels" :key="label" class="inline-flex items-center gap-1">
-              <span class="inline-block h-3 w-4 rounded-[2px] border border-border-subtle bg-gold" :style="{ opacity: countryShadeOpacity(index + 1) }"></span>
-              {{ label }}
-            </span>
-            <span v-if="target" class="inline-flex items-center gap-1">
-              <span class="inline-block h-3 w-4 rounded-[2px] border border-dashed border-[var(--text-warning)]"></span>
-              {{ t('map.legend.missing') }}
-            </span>
-            <span v-if="showExtinct" class="inline-flex items-center gap-1">
-              <span class="extinct-swatch inline-block h-3 w-4 rounded-[2px] border border-dashed border-bronze"></span>
-              {{ t('map.legend.extinct') }}
-            </span>
-            <span v-if="showMints" class="inline-flex items-center gap-1">
-              <span class="inline-block h-3 w-3 rounded-full border-2 border-gold bg-card"></span>
-              {{ t('map.legend.mint') }}
-            </span>
-          </div>
-          <button v-if="world" type="button" class="btn btn-secondary btn-sm" @click="resetView">{{ t('map.country.resetView') }}</button>
+      <div :id="`map-panel-${tab}`" class="flex flex-col gap-4" role="tabpanel" :aria-labelledby="`map-tab-${tab}`">
+        <div v-if="!kindCoins.some((coin) => coin.country?.trim())" class="card flex flex-col items-start gap-3 p-6" data-testid="map-empty">
+          <p class="m-0 text-text-secondary">{{ mapT(kind, 'map.country.empty') }}</p>
         </div>
-        <p v-if="showMints && mintGroups.unplaced" class="mb-0 mt-1 text-2xs text-text-muted">{{ t('map.mints.unplaced', { count: mintGroups.unplaced }) }}</p>
-        <p class="mb-0 mt-1 text-2xs text-text-muted">{{ t('collection.worldMap.attribution') }}</p>
-      </section>
 
-      <MapTargetProgress
-        v-if="target"
-        :title="targetTitle"
-        :progress="progress"
-        :label-for="labelFor"
-        :selected-key="selectedKey"
-        @select="selectPlace"
-      />
+        <template v-else>
+          <section class="flex flex-wrap gap-2" :aria-label="t('map.country.summary')" data-testid="map-summary">
+            <span class="chip border border-border-subtle">{{ t('map.country.countries', { count: grouped.byKey.size }) }}</span>
+            <span class="chip border border-border-subtle">{{ mapT(kind, 'map.country.coins', { count: filteredCoins.length }) }}</span>
+            <span v-if="offMapCount" class="chip border border-border-subtle" :title="t('collection.worldMap.notOnMap')">{{ t('map.country.offMap', { count: offMapCount }) }}</span>
+            <span v-if="grouped.withoutCountry" class="chip border border-border-subtle">{{ t('map.country.withoutCountry', { count: grouped.withoutCountry }) }}</span>
+          </section>
 
-      <!-- A phone has their coins and value as numbers to read at a glance,
+          <!-- The map's options: on a phone behind a floating button, in a sheet. -->
+          <MobileFilterBar
+            v-if="isMobile"
+            v-model:menu-open="optionsOpen"
+            :title="t('map.controls.title')"
+            :active-filters="activeMapFilters"
+            :done-label="mapT(kind, 'collection.menu.showResults', { count: filteredCoins.length })"
+            @clear="clearMapFilters"
+          >
+            <MapControlsPanel
+              v-model:metric="metric"
+              v-model:target="target"
+              v-model:filters="filters"
+              v-model:show-mints="showMints"
+              v-model:show-extinct="showExtinct"
+              v-model:continent="continent"
+              :continents="continents"
+              bare
+              :eras="eras"
+              :shown-count="filteredCoins.length"
+              :total-count="kindCoins.length"
+              :kind="kind"
+            />
+          </MobileFilterBar>
+          <MapControlsPanel
+            v-else
+            v-model:metric="metric"
+            v-model:target="target"
+            v-model:filters="filters"
+            v-model:show-mints="showMints"
+            v-model:show-extinct="showExtinct"
+            :eras="eras"
+            :shown-count="filteredCoins.length"
+            :total-count="kindCoins.length"
+            :kind="kind"
+          />
+
+          <section class="rounded-md border border-border-subtle bg-card p-4">
+            <CountryCoinsMap
+              v-if="world"
+              ref="mapRef"
+              :collection="world"
+              :points="SMALL_TERRITORIES"
+              :shades="shades"
+              :describe="describe"
+              :selectable="selectable"
+              :selected-key="selectedKey"
+              :missing="missing"
+              :overlays="overlays"
+              :pins="pins"
+              :selected-pin="selectedPin"
+              :focus="focus"
+              @select="selectPlace"
+              @select-pin="selectPin"
+            />
+            <p v-else class="m-0 text-body text-text-secondary" role="status">{{ t('collection.worldMap.loadFailed') }}</p>
+            <div class="mt-3 flex flex-wrap items-center justify-between gap-3 text-chip text-text-muted">
+              <div class="flex flex-wrap items-center gap-3" data-testid="map-legend">
+                <span>{{ legendTitle }}</span>
+                <span v-for="(label, index) in legendLabels" :key="label" class="inline-flex items-center gap-1">
+                  <span class="inline-block h-3 w-4 rounded-[2px] border border-border-subtle bg-gold" :style="{ opacity: countryShadeOpacity(index + 1) }"></span>
+                  {{ label }}
+                </span>
+                <span v-if="target" class="inline-flex items-center gap-1">
+                  <span class="inline-block h-3 w-4 rounded-[2px] border border-dashed border-[var(--text-warning)]"></span>
+                  {{ t('map.legend.missing') }}
+                </span>
+                <span v-if="showExtinct" class="inline-flex items-center gap-1">
+                  <span class="extinct-swatch inline-block h-3 w-4 rounded-[2px] border border-dashed border-bronze"></span>
+                  {{ t('map.legend.extinct') }}
+                </span>
+                <span v-if="showMints" class="inline-flex items-center gap-1">
+                  <span class="inline-block h-3 w-3 rounded-full border-2 border-gold bg-card"></span>
+                  {{ t('map.legend.mint') }}
+                </span>
+              </div>
+              <button v-if="world" type="button" class="btn btn-secondary btn-sm" @click="resetView">{{ t('map.country.resetView') }}</button>
+            </div>
+            <p v-if="showMints && mintGroups.unplaced" class="mb-0 mt-1 text-2xs text-text-muted">{{ t('map.mints.unplaced', { count: mintGroups.unplaced }) }}</p>
+            <p class="mb-0 mt-1 text-2xs text-text-muted">{{ t('collection.worldMap.attribution') }}</p>
+          </section>
+
+          <MapTargetProgress
+            v-if="target"
+            :title="targetTitle"
+            :progress="progress"
+            :label-for="labelFor"
+            :selected-key="selectedKey"
+            :kind="kind"
+            @select="selectPlace"
+          />
+
+          <!-- A phone has their coins and value as numbers to read at a glance,
            the continent also chosen among the map's options. -->
-      <MapContinentKpis v-if="isMobile" :totals="continents" :selected="continent" @select="selectContinent" />
-      <MapContinentSummary v-else :totals="continents" :selected="continent" @select="selectContinent" />
+          <MapContinentKpis v-if="isMobile" :totals="continents" :selected="continent" @select="selectContinent" />
+          <MapContinentSummary v-else :totals="continents" :selected="continent" :kind="kind" @select="selectContinent" />
 
-      <div class="grid gap-4 md:grid-cols-[minmax(240px,320px)_1fr]">
-        <MapPlaceList :places="listedPlaces" :metric="metric" :selected-key="selectedKey" :compact="isMobile" @select="selectPlace" />
-        <MapSelectionPanel
-          :title="panel.title"
-          :kicker="panel.kicker"
-          :details="panel.details"
-          :note="panel.note"
-          :coins="panel.coins"
-          :empty-text="panel.emptyText"
-          :gallery-country="panel.galleryCountry"
-          @clear="clearSelection"
-          @show-in-gallery="showInGallery"
-        />
+          <div class="grid gap-4 md:grid-cols-[minmax(240px,320px)_1fr]">
+            <MapPlaceList :places="listedPlaces" :metric="metric" :selected-key="selectedKey" :compact="isMobile" :kind="kind" @select="selectPlace" />
+            <MapSelectionPanel
+              :title="panel.title"
+              :kicker="panel.kicker"
+              :details="panel.details"
+              :note="panel.note"
+              :coins="panel.coins"
+              :empty-text="panel.emptyText"
+              :gallery-country="panel.galleryCountry"
+              :kind="kind"
+              @clear="clearSelection"
+              @show-in-gallery="showInGallery"
+            />
+          </div>
+        </template>
       </div>
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
-// The collection on a world map. Countries are coloured by number of coins,
+// The collection on a world map, its coins and its banknotes in a tab each.
+// Countries are coloured by number of coins,
 // value or types; filters narrow the coins (legal tender, commemorative,
 // period, years); a target (the euro countries, Europe, the world) shows the
 // countries still missing; extinct countries can be hatched over today's
@@ -154,6 +166,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getCoinStatusGroups, getCoins, getMintLocations } from '@/api/client'
 import type { Coin } from '@/types'
+import AppTabs from '@/components/AppTabs.vue'
 import DesktopPageContext from '@/components/DesktopPageContext.vue'
 import { useBackFallback } from '@/composables/useBackNavigation'
 import CountryCoinsMap, { type MapOverlay, type MapPin } from '@/components/map/CountryCoinsMap.vue'
@@ -187,6 +200,7 @@ import {
   type PlaceStats,
 } from '@/utils/collectionMap'
 import { SMALL_TERRITORIES, continentPlaces, type Continent } from '@/utils/mapGeography'
+import { mapT, type MapKind } from '@/utils/mapText'
 import { MODERN_MINTS, type MintPlace } from '@/utils/modernMints'
 import { formatCurrency } from '@/utils/format'
 import { formatNumistaYear } from '@/utils/numistaCatalog'
@@ -207,6 +221,17 @@ const statuses = ref<CoinStatusSets>({ current: new Set(), demonetized: new Set(
 const world = ref<WorldCountryCollection | null>(null)
 const mintLocations = ref<MintPlace[]>([])
 const mapRef = ref<InstanceType<typeof CountryCoinsMap> | null>(null)
+
+// The coins' tab or the banknotes', kept in the address ("?tab=banknotes").
+type MapTab = 'coins' | 'banknotes'
+const tab = ref<MapTab>(route.query.tab === 'banknotes' ? 'banknotes' : 'coins')
+const tabItems = computed(() => [
+  { id: 'coins' as const, label: t('map.tabs.coins') },
+  { id: 'banknotes' as const, label: t('map.tabs.banknotes') },
+])
+const kind = computed<MapKind>(() => (tab.value === 'banknotes' ? 'banknote' : 'coin'))
+// Only the tab's items: the coins, or the banknotes.
+const kindCoins = computed(() => coins.value.filter((coin) => (coin.kind === 'banknote') === (kind.value === 'banknote')))
 
 const metric = ref<MapMetric>('coins')
 const target = ref<MapTarget>('')
@@ -230,9 +255,9 @@ const selectedKey = ref<string | null>(null)
 const selectedPin = ref<string | null>(null)
 
 const places = computed(() => buildMapPlaces(world.value))
-const filteredCoins = computed(() => filterMapCoins(coins.value, filters.value, statuses.value))
+const filteredCoins = computed(() => filterMapCoins(kindCoins.value, filters.value, statuses.value))
 const grouped = computed(() => groupCoinsByPlace(filteredCoins.value, places.value, locale.value))
-const eras = computed(() => [...new Set(coins.value.map((coin) => coin.era).filter((era): era is string => Boolean(era)))].sort())
+const eras = computed(() => [...new Set(kindCoins.value.map((coin) => coin.era).filter((era): era is string => Boolean(era)))].sort())
 const offMapCount = computed(() => [...grouped.value.byKey.values()].filter((place) => place.kind === 'offMap').length)
 
 function byMetric(a: PlaceStats, b: PlaceStats): number {
@@ -257,7 +282,7 @@ const shades = computed(() => {
   return shadeByKey
 })
 
-const legendTitle = computed(() => t(metric.value === 'value' ? 'map.legend.value' : metric.value === 'types' ? 'map.legend.types' : 'map.legend.coins'))
+const legendTitle = computed(() => mapT(kind.value, metric.value === 'value' ? 'map.legend.value' : metric.value === 'types' ? 'map.legend.types' : 'map.legend.coins'))
 
 const legendLabels = computed(() => {
   if (metric.value !== 'value') return ['1', '2–4', '5–9', '10+']
@@ -279,7 +304,7 @@ const selectable = computed(() => new Set([
 const overlays = computed<MapOverlay[]>(() => (showExtinct.value
   ? [...grouped.value.byKey.values()]
       .filter((place) => place.territory.length)
-      .map((place) => ({ key: place.key, places: place.territory, tooltip: t('map.extinct.tooltip', { country: place.label, count: place.count }) }))
+      .map((place) => ({ key: place.key, places: place.territory, tooltip: mapT(kind.value, 'map.extinct.tooltip', { country: place.label, count: place.count }) }))
   : []))
 
 const mintPlaces = computed(() => [...MODERN_MINTS, ...mintLocations.value])
@@ -308,7 +333,7 @@ function describe(key: string, label: string): string {
     ? `${label}: ${formatCurrency(place?.value ?? 0)}`
     : metric.value === 'types'
       ? `${label}: ${t('map.panel.types', { count: place?.types ?? 0 })}`
-      : t('collection.worldMap.countryCoins', { country: label, count: place?.count ?? 0 })
+      : mapT(kind.value, 'collection.worldMap.countryCoins', { country: label, count: place?.count ?? 0 })
   return missing.value.has(key) ? `${text} · ${t('map.legend.missing')}` : text
 }
 
@@ -332,7 +357,7 @@ const panel = computed(() => {
   const title = place?.label ?? labelFor(selectedKey.value)
   const details: string[] = []
   if (place) {
-    details.push(t('map.country.coins', { count: place.count }), t('map.panel.types', { count: place.types }))
+    details.push(mapT(kind.value, 'map.country.coins', { count: place.count }), t('map.panel.types', { count: place.types }))
     if (place.minYear !== undefined && place.maxYear !== undefined) {
       details.push(place.minYear === place.maxYear
         ? t('map.country.year', { year: formatNumistaYear(place.minYear) })
@@ -346,7 +371,7 @@ const panel = computed(() => {
     details,
     note: place?.territory.length ? t('map.extinct.territory', { places: place.territory.map(labelFor).join(', ') }) : '',
     coins: place?.coins ?? [],
-    emptyText: t('map.panel.noCoins', { country: title }),
+    emptyText: mapT(kind.value, 'map.panel.noCoins', { country: title }),
     galleryCountry: place?.names[0] ?? null,
   }
 })
@@ -355,6 +380,8 @@ function remember() {
   const query = { ...route.query }
   delete query.country
   delete query.mint
+  delete query.tab
+  if (tab.value === 'banknotes') query.tab = 'banknotes'
   if (selectedKey.value) query.country = selectedKey.value
   if (selectedPin.value) query.mint = selectedPin.value
   void router.replace({ query })
@@ -387,7 +414,19 @@ function resetView() {
   mapRef.value?.resetView()
 }
 
+// Another tab: its own places, so nothing chosen; banknotes have no mints.
+watch(tab, (next) => {
+  selectedKey.value = null
+  selectedPin.value = null
+  if (next === 'banknotes') showMints.value = false
+  remember()
+})
+
 function showInGallery(country: string) {
+  if (kind.value === 'banknote') {
+    void router.push({ path: '/banknotes', query: { country } })
+    return
+  }
   store.selectedCountry = country
   store.selectedPeriod = ''
   void router.push('/')

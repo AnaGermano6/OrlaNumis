@@ -71,6 +71,11 @@ describe('banknote issues', () => {
     applyNumistaIssue(form, { id: 9, variant: 'specimen' })
     expect(form).toMatchObject({ numistaIssueId: 9, signatures: 'Emílio Rui da Veiga Peixoto Vilar / Abel António Pinto dos Reis', noteVariant: 'specimen', year: 1978 })
     expect(numistaTypeIdOf(form.references)).toBe(202243)
+
+    // A souvenir note (a 0 euro note) stays one.
+    const souvenir: Partial<Coin> = { noteVariant: 'souvenir', references: [] }
+    applyNumistaIssue(souvenir, { id: 10, year: 2018 })
+    expect(souvenir).toMatchObject({ numistaIssueId: 10, noteVariant: 'souvenir', year: 2018 })
   })
 
   it('keeps the signatures within what a banknote stores', () => {

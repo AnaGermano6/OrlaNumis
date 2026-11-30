@@ -33,7 +33,7 @@ export interface Coin {
   heightMm?: number | null
   watermark?: string
   /** A replacement (star) note or a specimen; '' for an ordinary note. */
-  noteVariant?: '' | 'replacement' | 'specimen'
+  noteVariant?: '' | 'replacement' | 'specimen' | 'souvenir'
   /** A grading company's grade ("PMG 66 EPQ") and its certificate number. */
   certifiedGrade?: string
   certificationNumber?: string
@@ -383,38 +383,6 @@ export interface CoinListResponse {
   total: number
   page: number
   limit: number
-}
-
-export interface CoinJournal {
-  id: number
-  coinId: number
-  userId: number
-  entry: string
-  createdAt: string
-}
-
-export interface ValueComparable {
-  source: string
-  price: string
-  url: string
-}
-
-export interface ValueEstimate {
-  estimatedValue: number
-  confidence: 'high' | 'medium' | 'low'
-  reasoning: string
-  comparables: ValueComparable[]
-}
-
-export interface CoinValueHistory {
-  id: number
-  coinId: number
-  userId: number
-  value: number
-  confidence: string
-  recordedAt: string
-  /** Additive — absent on legacy rows; infer from confidence when missing. */
-  source?: 'ai_scheduled' | 'ai_estimate' | 'manual' | 'numista' | string
 }
 
 export interface CoinDetailMetadataRow {

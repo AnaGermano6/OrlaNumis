@@ -78,6 +78,9 @@ type GradeCount struct {
 type EraCount struct {
 	Era   string `json:"era"`
 	Count int64  `json:"count"`
+	// Coins and Banknotes split Count by kind (in the statistics only).
+	Coins     int64 `json:"coins,omitempty"`
+	Banknotes int64 `json:"banknotes,omitempty"`
 }
 
 // MonetarySystemCount is how many coins a monetary system has.
@@ -446,122 +449,6 @@ func (r *CoinRepository) Create(coin *models.Coin) error {
 	return r.db.Preload("Images").Preload("References").Preload("MintLocation").First(coin, coin.ID).Error
 }
 
-// Duplicate creates an owner-scoped copy of a coin without copying media or card state rows.
-func (r *CoinRepository) Duplicate(id uint, userID uint) (*models.Coin, error) {
-	var source models.Coin
-	if err := r.db.Scopes(OwnedByID(id, userID)).
-		Preload("References").
-		Preload("MintLocation").
-		First(&source).Error; err != nil {
-		return nil, err
-	}
-
-	duplicate := models.Coin{
-		Name: source.Name + " (duplicate)",
-		// A banknote's copy is a banknote of the same issue; its serial number
-		// and certificate are the copied note's own, so they are not copied.
-		Kind: source.Kind,
-		// The copy is one new item, whatever number the original holds.
-		Quantity:              1,
-		Series:                source.Series,
-		Signatures:            source.Signatures,
-		Printer:               source.Printer,
-		WidthMm:               source.WidthMm,
-		HeightMm:              source.HeightMm,
-		Watermark:             source.Watermark,
-		NoteVariant:           source.NoteVariant,
-		NumistaIssueID:        source.NumistaIssueID,
-		CertifiedGrade:        source.CertifiedGrade,
-		Category:              source.Category,
-		Denomination:          source.Denomination,
-		Ruler:                 source.Ruler,
-		Era:                   source.Era,
-		Mint:                  source.Mint,
-		Material:              source.Material,
-		WeightGrams:           source.WeightGrams,
-		DiameterMm:            source.DiameterMm,
-		Grade:                 source.Grade,
-		ObverseInscription:    source.ObverseInscription,
-		ReverseInscription:    source.ReverseInscription,
-		ObverseDescription:    source.ObverseDescription,
-		ReverseDescription:    source.ReverseDescription,
-		RarityRating:          source.RarityRating,
-		Year:                  source.Year,
-		Country:               source.Country,
-		MonetarySystem:        source.MonetarySystem,
-		Period:                source.Period,
-		Presentation:          source.Presentation,
-		Rarity:                source.Rarity,
-		Circulation:           source.Circulation,
-		PurchasePrice:         source.PurchasePrice,
-		CurrentValue:          source.CurrentValue,
-		CurrentValueUpdatedAt: source.CurrentValueUpdatedAt,
-		PurchaseDate:          source.PurchaseDate,
-		PurchaseLocation:      source.PurchaseLocation,
-		VendorSKU:             source.VendorSKU,
-		VendorInvoice:         source.VendorInvoice,
-		Notes:                 source.Notes,
-		AIAnalysis:            source.AIAnalysis,
-		ObverseAnalysis:       source.ObverseAnalysis,
-		ReverseAnalysis:       source.ReverseAnalysis,
-		ReferenceURL:          source.ReferenceURL,
-		ReferenceText:         source.ReferenceText,
-		IsWishlist:            source.IsWishlist,
-		ListingStatus:         source.ListingStatus,
-		ListingCheckedAt:      source.ListingCheckedAt,
-		ListingCheckReason:    source.ListingCheckReason,
-		UserID:                source.UserID,
-	}
-	if err := r.db.Omit("Images", "References", "Sets", "User").Create(&duplicate).Error; err != nil {
-		return nil, err
-	}
-
-	if len(source.References) > 0 {
-		references := make([]models.CoinReference, 0, len(source.References))
-		for _, ref := range source.References {
-			references = append(references, models.CoinReference{
-				CoinID:  duplicate.ID,
-				Catalog: ref.Catalog,
-				Volume:  ref.Volume,
-				Number:  ref.Number,
-				URI:     ref.URI,
-			})
-		}
-		if err := r.db.Create(&references).Error; err != nil {
-			return nil, err
-		}
-	}
-
-	var memberships []models.CoinSetMembership
-	if err := r.db.Table("coin_set_memberships").
-		Select("coin_set_memberships.*").
-		Joins("JOIN coin_sets ON coin_sets.id = coin_set_memberships.set_id").
-		Where("coin_set_memberships.coin_id = ? AND coin_sets.user_id = ?", source.ID, userID).
-		Scan(&memberships).Error; err != nil {
-		return nil, err
-	}
-	if len(memberships) > 0 {
-		copiedMemberships := make([]models.CoinSetMembership, 0, len(memberships))
-		for _, membership := range memberships {
-			copiedMemberships = append(copiedMemberships, models.CoinSetMembership{
-				SetID:     membership.SetID,
-				CoinID:    duplicate.ID,
-				AddedAt:   membership.AddedAt,
-				SortOrder: membership.SortOrder,
-				Notes:     membership.Notes,
-			})
-		}
-		if err := r.db.Create(&copiedMemberships).Error; err != nil {
-			return nil, err
-		}
-	}
-
-	if err := r.db.Preload("Images").Preload("References").Preload("Sets").Preload("MintLocation").First(&duplicate, duplicate.ID).Error; err != nil {
-		return nil, err
-	}
-	return &duplicate, nil
-}
-
 // Update applies a scalar patch to an existing coin and reloads read associations.
 // When selectFields are supplied, only those fields are persisted, including
 // explicit zero values; relationship changes stay on their dedicated paths.
@@ -693,7 +580,9 @@ func (r *CoinRepository) GetStats(userID uint) (*CollectionStats, error) {
 		Scan(&stats.ByGrade)
 
 	r.db.Model(&models.Coin{}).
-		Select("era, count(*) as count").
+		Select("era, count(*) as count, "+
+			"SUM(CASE WHEN kind = ? THEN 1 ELSE 0 END) AS banknotes, "+
+			"SUM(CASE WHEN kind = ? THEN 0 ELSE 1 END) AS coins", models.CoinKindBanknote, models.CoinKindBanknote).
 		Where("user_id = ? AND is_wishlist = ? AND era != ''", userID, false).
 		Group("era").Order("count DESC").
 		Scan(&stats.ByEra)
@@ -808,15 +697,6 @@ func (r *CoinRepository) Suggestions(userID uint, column string, q string) ([]st
 	return values, err
 }
 
-// GetCoinValueHistory returns value tracking entries for a specific coin.
-func (r *CoinRepository) GetCoinValueHistory(coinID uint, userID uint) ([]models.CoinValueHistory, error) {
-	var entries []models.CoinValueHistory
-	err := r.db.Where("coin_id = ? AND user_id = ?", coinID, userID).
-		Order("recorded_at ASC").
-		Find(&entries).Error
-	return entries, err
-}
-
 // GetWishlistWithURLs returns wishlist coins with a non-empty ReferenceURL for a user.
 func (r *CoinRepository) GetWishlistWithURLs(userID uint) ([]models.Coin, error) {
 	var coins []models.Coin
@@ -871,18 +751,6 @@ func (r *CoinRepository) FindWishlistByReferenceURL(userID uint, referenceURL st
 	var coin models.Coin
 	err := r.db.Scopes(OwnedBy(userID)).
 		Where("is_wishlist = ? AND reference_url = ?", true, referenceURL).
-		First(&coin).Error
-	if err != nil {
-		return nil, err
-	}
-	return &coin, nil
-}
-
-// FindWishlistBySourceAlertCandidateID returns an owned wishlist coin converted from a candidate.
-func (r *CoinRepository) FindWishlistBySourceAlertCandidateID(userID uint, candidateID uint) (*models.Coin, error) {
-	var coin models.Coin
-	err := r.db.Scopes(OwnedBy(userID)).
-		Where("is_wishlist = ? AND source_alert_candidate_id = ?", true, candidateID).
 		First(&coin).Error
 	if err != nil {
 		return nil, err
@@ -997,12 +865,24 @@ type WishlistFilters struct {
 	Total     int64          `json:"total" example:"12"`
 	Countries []CountryCount `json:"countries"`
 	Years     []YearCount    `json:"years"`
+	// Coins and Banknotes are how many of each the whole wishlist has,
+	// whichever kind the rest is of.
+	Coins     int64 `json:"coins" example:"9"`
+	Banknotes int64 `json:"banknotes" example:"3"`
 }
 
-// WishlistFilters lists the countries and years of the user's wishlist items.
-func (r *CoinRepository) WishlistFilters(userID uint) (WishlistFilters, error) {
+// WishlistFilters lists the countries and years of the user's wishlist items
+// of a kind (every item when kind is ""), and how many coins and banknotes it has.
+func (r *CoinRepository) WishlistFilters(userID uint, kind string) (WishlistFilters, error) {
 	filters := WishlistFilters{Countries: []CountryCount{}, Years: []YearCount{}}
-	wishlist := r.db.Model(&models.Coin{}).Scopes(OwnedBy(userID)).Where("is_wishlist = ?", true)
+	everything := r.db.Model(&models.Coin{}).Scopes(OwnedBy(userID)).Where("is_wishlist = ?", true)
+	if err := everything.Session(&gorm.Session{}).Scopes(OfKind(models.CoinKindCoin)).Count(&filters.Coins).Error; err != nil {
+		return filters, err
+	}
+	if err := everything.Session(&gorm.Session{}).Scopes(OfKind(models.CoinKindBanknote)).Count(&filters.Banknotes).Error; err != nil {
+		return filters, err
+	}
+	wishlist := everything.Session(&gorm.Session{}).Scopes(OfKind(kind))
 	if err := wishlist.Session(&gorm.Session{}).Count(&filters.Total).Error; err != nil {
 		return filters, err
 	}
@@ -1054,6 +934,18 @@ func (r *CoinRepository) DenominationCounts(userID uint, kind string) ([]Denomin
 	return counts, err
 }
 
+// EraCounts lists the eras of the user's collection coins (not the
+// wishlist's) of one kind (every item when kind is ""), with how many each
+// has, the most first.
+func (r *CoinRepository) EraCounts(userID uint, kind string) ([]EraCount, error) {
+	var counts []EraCount
+	err := r.db.Model(&models.Coin{}).Scopes(OwnedBy(userID), OfKind(kind)).
+		Select("era, COUNT(*) AS count").
+		Where("COALESCE(era, '') <> '' AND is_wishlist = ?", false).
+		Group("era").Order("count DESC, era").Scan(&counts).Error
+	return counts, err
+}
+
 // CoinNumistaType is a collection coin with its country and the Numista type
 // it is linked to ("" when none).
 type CoinNumistaType struct {
@@ -1063,6 +955,8 @@ type CoinNumistaType struct {
 	NumistaTypeID string
 	// Circulation is the coin's circulation set by hand, if any.
 	Circulation string
+	// NoteVariant is a banknote's variant (a souvenir note, …), if any.
+	NoteVariant string
 }
 
 // CollectionNumistaTypes lists the user's collection coins (not the
@@ -1071,6 +965,7 @@ func (r *CoinRepository) CollectionNumistaTypes(userID uint) ([]CoinNumistaType,
 	var refs []CoinNumistaType
 	err := r.db.Model(&models.Coin{}).Scopes(ActiveCollection(userID)).
 		Select(`coins.id AS coin_id, COALESCE(coins.country, '') AS country, coins.year AS year, COALESCE(coins.circulation, '') AS circulation,
+			COALESCE(coins.note_variant, '') AS note_variant,
 			COALESCE((SELECT TRIM(r.number) FROM coin_references r
 				WHERE r.coin_id = coins.id AND LOWER(r.catalog) = 'numista' ORDER BY r.id LIMIT 1), '') AS numista_type_id`).
 		Order("coins.id").Scan(&refs).Error
@@ -1087,6 +982,8 @@ type CoinFaceValueRow struct {
 	Denomination   string
 	MonetarySystem string
 	NumistaTypeID  string
+	// NoteVariant is a banknote's variant: a souvenir note's face value is nil.
+	NoteVariant string
 }
 
 // CollectionFaceValueRows lists the user's collection coins (not the
@@ -1096,6 +993,7 @@ func (r *CoinRepository) CollectionFaceValueRows(userID uint, kind string) ([]Co
 	err := r.db.Model(&models.Coin{}).Scopes(ActiveCollection(userID), OfKind(kind)).
 		Select(`coins.id AS coin_id, ` + coinQuantitySQL + ` AS quantity, current_value,
 			COALESCE(denomination, '') AS denomination, COALESCE(monetary_system, '') AS monetary_system,
+			COALESCE(note_variant, '') AS note_variant,
 			COALESCE((SELECT TRIM(r.number) FROM coin_references r
 				WHERE r.coin_id = coins.id AND LOWER(r.catalog) = 'numista' ORDER BY r.id LIMIT 1), '') AS numista_type_id`).
 		Order("coins.id").Scan(&rows).Error
@@ -1321,4 +1219,62 @@ func newCoinHighlight(coin *models.Coin) *CoinHighlight {
 		highlight.ImagePath = first
 	}
 	return highlight
+}
+
+// CoinSimilarRow is what tells one of the user's items from another being added.
+type CoinSimilarRow struct {
+	CoinID         uint
+	Name           string
+	Kind           string
+	Year           *int
+	Country        string
+	Denomination   string
+	Quantity       int64
+	IsWishlist     bool
+	SerialNumber   string
+	NumistaIssueID int
+	NumistaTypeID  string
+	// ImagePath is the item's main photo, or its first.
+	ImagePath string
+}
+
+// SimilarCandidates lists the user's items of a kind, in the collection and
+// on the wishlist, with what tells them apart.
+func (r *CoinRepository) SimilarCandidates(userID uint, kind string) ([]CoinSimilarRow, error) {
+	var rows []CoinSimilarRow
+	err := r.db.Model(&models.Coin{}).Scopes(OwnedBy(userID), OfKind(kind)).
+		Select(`coins.id AS coin_id, coins.name AS name, COALESCE(coins.kind, 'coin') AS kind, coins.year AS year,
+			COALESCE(coins.country, '') AS country, COALESCE(coins.denomination, '') AS denomination,
+			` + coinQuantitySQL + ` AS quantity, coins.is_wishlist AS is_wishlist,
+			COALESCE(coins.serial_number, '') AS serial_number, COALESCE(coins.numista_issue_id, 0) AS numista_issue_id,
+			COALESCE((SELECT TRIM(r.number) FROM coin_references r
+				WHERE r.coin_id = coins.id AND LOWER(r.catalog) = 'numista' ORDER BY r.id LIMIT 1), '') AS numista_type_id,
+			COALESCE((SELECT i.file_path FROM coin_images i
+				WHERE i.coin_id = coins.id ORDER BY i.is_primary DESC, i.id LIMIT 1), '') AS image_path`).
+		Order("coins.id").Scan(&rows).Error
+	return rows, err
+}
+
+// NumistaTypeCount is how many of a Numista type the user holds and wishes for.
+type NumistaTypeCount struct {
+	NumistaTypeID string
+	IsWishlist    bool
+	Quantity      int64
+	// Items is how many records there are; CoinID the first of them.
+	Items  int64
+	CoinID uint
+}
+
+// NumistaTypeCounts counts the user's items of a kind by their Numista type
+// (the first Numista reference of each), apart in the collection and on the wishlist.
+func (r *CoinRepository) NumistaTypeCounts(userID uint, kind string) ([]NumistaTypeCount, error) {
+	var rows []NumistaTypeCount
+	err := r.db.Table("(?) AS typed", r.db.Model(&models.Coin{}).Scopes(OwnedBy(userID), OfKind(kind)).
+		Select(`coins.id AS id, coins.is_wishlist AS is_wishlist, `+coinQuantitySQL+` AS quantity,
+			(SELECT TRIM(r.number) FROM coin_references r
+				WHERE r.coin_id = coins.id AND LOWER(r.catalog) = 'numista' ORDER BY r.id LIMIT 1) AS numista_type_id`)).
+		Select("numista_type_id, is_wishlist, SUM(quantity) AS quantity, COUNT(*) AS items, MIN(id) AS coin_id").
+		Where("numista_type_id IS NOT NULL AND numista_type_id <> ''").
+		Group("numista_type_id, is_wishlist").Scan(&rows).Error
+	return rows, err
 }

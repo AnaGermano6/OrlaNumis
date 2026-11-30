@@ -2,7 +2,6 @@ package services
 
 import (
 	"errors"
-	"fmt"
 	"strings"
 	"time"
 
@@ -18,7 +17,7 @@ var (
 	ErrCoinInvalidRarity          = errors.New("rarity is not supported")
 	ErrCoinInvalidCirculation     = errors.New("circulation is not supported")
 	ErrCoinInvalidKind            = errors.New("kind must be coin or banknote")
-	ErrCoinInvalidNoteVariant     = errors.New("note variant must be replacement or specimen")
+	ErrCoinInvalidNoteVariant     = errors.New("note variant must be replacement, specimen or souvenir")
 	ErrCoinInvalidQuantity        = errors.New("quantity must be between 1 and 9999")
 	ErrWishlistReferenceDuplicate = errors.New("a wishlist coin already uses this source URL")
 )
@@ -78,19 +77,6 @@ type CoinService struct {
 	settingsSvc         *SettingsService
 }
 
-type preparedCoinCreator struct {
-	service                       *CoinService
-	coin                          *models.Coin
-	allowAcknowledgedURLDuplicate bool
-}
-
-func (c preparedCoinCreator) CreateCoinInTransaction(tx *gorm.DB) (uint, error) {
-	if err := c.service.createPreparedCoinInTx(tx, c.coin, c.allowAcknowledgedURLDuplicate); err != nil {
-		return 0, err
-	}
-	return c.coin.ID, nil
-}
-
 // NewCoinService creates a new CoinService.
 func NewCoinService(repo *repository.CoinRepository) *CoinService {
 	return &CoinService{repo: repo}
@@ -130,20 +116,12 @@ func (s *CoinService) WithSettingsSupport(settingsSvc *SettingsService) *CoinSer
 	return s
 }
 
-func (s *CoinService) PreparedCoinCreator(coin *models.Coin) repository.TransactionalCoinCreator {
-	return preparedCoinCreator{service: s, coin: coin}
-}
-
-func (s *CoinService) PreparedCoinCreatorWithAcknowledgedURLDuplicate(coin *models.Coin) repository.TransactionalCoinCreator {
-	return preparedCoinCreator{service: s, coin: coin, allowAcknowledgedURLDuplicate: true}
-}
-
 // CreateCoin creates a coin and records a value snapshot in a single transaction.
 func (s *CoinService) CreateCoin(coin *models.Coin) error {
 	if err := s.prepareCoinForCreate(coin); err != nil {
 		return err
 	}
-	return s.createPreparedCoinInTx(nil, coin, false)
+	return s.createPreparedCoinInTx(nil, coin)
 }
 
 // CreateCoinInTx creates a coin using the same validation path as CreateCoin.
@@ -152,7 +130,7 @@ func (s *CoinService) CreateCoinInTx(tx *gorm.DB, coin *models.Coin) error {
 	if err := s.prepareCoinForCreate(coin); err != nil {
 		return err
 	}
-	return s.createPreparedCoinInTx(tx, coin, false)
+	return s.createPreparedCoinInTx(tx, coin)
 }
 
 func (s *CoinService) prepareCoinForCreate(coin *models.Coin) error {
@@ -224,10 +202,10 @@ func normalizeCoinAttributes(coin *models.Coin) error {
 	return nil
 }
 
-func (s *CoinService) createPreparedCoinInTx(tx *gorm.DB, coin *models.Coin, allowAcknowledgedURLDuplicate bool) error {
+func (s *CoinService) createPreparedCoinInTx(tx *gorm.DB, coin *models.Coin) error {
 	create := func(tx *gorm.DB) error {
 		txRepo := s.repo.WithTx(tx)
-		if coin.IsWishlist && coin.ReferenceURL != "" && !allowAcknowledgedURLDuplicate {
+		if coin.IsWishlist && coin.ReferenceURL != "" {
 			if existing, err := txRepo.FindWishlistByReferenceURL(coin.UserID, coin.ReferenceURL); err == nil {
 				return &WishlistDuplicateError{CoinID: existing.ID}
 			} else if !repository.IsRecordNotFound(err) {
@@ -391,13 +369,6 @@ func (s *CoinService) updateCoin(existing *models.Coin, updates *models.Coin, up
 					}); err != nil {
 						return err
 					}
-					if err := txRepo.CreateJournalEntry(&models.CoinJournal{
-						CoinID: existing.ID,
-						UserID: userID,
-						Entry:  fmt.Sprintf("Current value updated manually: $%.2f", newVal),
-					}); err != nil {
-						return err
-					}
 				}
 			}
 		}
@@ -431,21 +402,6 @@ func (s *CoinService) DeleteCoin(id, userID uint) (int64, error) {
 		return err
 	})
 	return rows, err
-}
-
-// DuplicateCoin clones an owned coin without carrying over image/card-related rows.
-func (s *CoinService) DuplicateCoin(id, userID uint) (*models.Coin, error) {
-	var duplicate *models.Coin
-	err := s.repo.DB().Transaction(func(tx *gorm.DB) error {
-		txRepo := s.repo.WithTx(tx)
-		created, err := txRepo.Duplicate(id, userID)
-		if err != nil {
-			return err
-		}
-		duplicate = created
-		return nil
-	})
-	return duplicate, err
 }
 
 // PurchaseCoin marks a wishlist coin as purchased and records a value snapshot.

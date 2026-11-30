@@ -1,17 +1,14 @@
 export default {
-  checkAvailability: 'Check Availability',
   share: 'Share List',
-  searchAlerts: 'Search Alerts',
-  runHistory: 'Run History',
   addTo: 'Add to wishlist',
-  finderAgent: 'Add Wish List Finder Agent',
-  check: {
-    available: '{count} available',
-    unavailable: '{count} unavailable',
-    unknown: '{count} unknown',
-    checked: '{count} checked',
+  tabs: {
+    label: 'Coins or banknotes',
+    coins: { one: 'Coins ({count})', other: 'Coins ({count})' },
+    banknotes: { one: 'Banknotes ({count})', other: 'Banknotes ({count})' },
   },
   empty: {
+    banknotesTitle: 'No banknote on the wishlist yet',
+    banknotesBody: 'In the banknote catalogue search (Add banknote › Catalogue), the heart saves a banknote here.',
     title: 'Your wishlist is empty',
     body: 'Add coins to your wishlist to track what you\'re looking for',
     searchAi: 'Search for Coins with AI',

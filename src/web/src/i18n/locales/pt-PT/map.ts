@@ -1,7 +1,27 @@
 import type { Messages } from '../../types'
 
 const messages: Messages['map'] = {
-  title: 'Mapa das moedas',
+  title: 'Mapa da coleção',
+  tabs: {
+    label: 'Moedas ou notas',
+    coins: 'Moedas',
+    banknotes: 'Notas',
+  },
+  banknote: {
+    items: { one: '{count} nota', other: '{count} notas' },
+    empty: 'Ainda nenhuma nota da coleção tem país.',
+    choose: 'Escolha um país no mapa ou na lista para ver as notas que já tem dele.',
+    showInList: 'Ver nas notas',
+    metricItems: 'Número de notas',
+    filtered: '{shown} de {total} notas com estes filtros',
+    targetProgress: '{target}: notas de {have} de {total}',
+    targetComplete: 'Já tem notas de todos.',
+    legendItems: 'Notas por país',
+    extinctTooltip: { one: '{country} (já não existe): {count} nota', other: '{country} (já não existe): {count} notas' },
+    noItems: 'Ainda não tem notas de {country}.',
+    placesEmpty: 'Nenhuma nota passa estes filtros.',
+    countryItems: { one: '{country}: {count} nota', other: '{country}: {count} notas' },
+  },
   country: {
     loading: 'A carregar os países da coleção...',
     failed: 'Não foi possível carregar os países da coleção. Verifique a ligação e tente novamente.',

@@ -50,9 +50,12 @@
         v-model:group-by="groupBy"
         v-model:country="country"
         v-model:classification="classification"
+        :era="era"
+        @update:era="chooseEra"
         v-model:layout="layout"
         :country-choices="countryChoices"
         :classifications="classifications"
+        :era-options="eraOptions"
         stacked
       />
       <button type="button" class="btn btn-secondary btn-sm w-full justify-center" @click="showExport = true">
@@ -80,9 +83,12 @@
           v-model:group-by="groupBy"
           v-model:country="country"
           v-model:classification="classification"
+          :era="era"
+          @update:era="chooseEra"
           v-model:layout="layout"
           :country-choices="countryChoices"
           :classifications="classifications"
+          :era-options="eraOptions"
           :show-layout="false"
         />
       </div>
@@ -186,7 +192,7 @@
 // adds a banknote.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { bulkAction, getCoinCountries, getCoins, getCollectionSummary, getSets, type CoinCountryCount, type CollectionClassification } from '@/api/client'
+import { bulkAction, getCoinCountries, getCoinEras, getCoins, getCollectionSummary, getSets, type CoinCountryCount, type CoinEraCount, type CollectionClassification } from '@/api/client'
 import { normalizeCoinSetType, type Coin, type CollectionSetOption } from '@/types'
 import { CheckSquare, FileSpreadsheet, LayoutGrid, List, X } from 'lucide-vue-next'
 import BulkActionBar from '@/components/BulkActionBar.vue'
@@ -232,8 +238,11 @@ const { isMobile } = useLayout()
 const menuOpen = ref(false)
 
 const search = ref('')
-// A country, or one that no longer exists, from the extinct countries' page: "?extinct=ussr".
-const country = ref(typeof route.query.extinct === 'string' && route.query.extinct ? extinctCountryFilter(route.query.extinct) : '')
+// A country, from the collection's map ("?country=Portugal"), or one that no
+// longer exists, from the extinct countries' page ("?extinct=ussr").
+const country = ref(typeof route.query.extinct === 'string' && route.query.extinct
+  ? extinctCountryFilter(route.query.extinct)
+  : typeof route.query.country === 'string' ? route.query.country : '')
 // Only the banknotes held more than once: "?repeated=true".
 const repeated = ref(route.query.repeated === 'true')
 // Only those still legal tender, or no longer: "?circulation=current" or "demonetized".
@@ -242,6 +251,9 @@ const circulation = ref<'' | 'current' | 'demonetized'>(route.query.circulation 
 const ungraded = ref(route.query.ungraded === 'true')
 const circulationLabel = computed(() => (circulation.value === 'demonetized' ? t('banknotes.demonetizedOnly') : t('banknotes.currentOnly')))
 const classification = ref('')
+// One era, from the filters or the statistics' eras: "?era=modern".
+const era = ref(typeof route.query.era === 'string' ? route.query.era : '')
+const eraOptions = ref<CoinEraCount[]>([])
 const classifications = ref<CollectionClassification[]>([])
 const groupBy = ref<BanknoteGrouping>(readGroupBy())
 const sortKey = ref('updated_at_desc')
@@ -258,9 +270,9 @@ const countryChoices = computed((): CountrySelectOption[] => [
   ...(extinctQuery(country.value) ? [{ value: country.value, label: extinctCountryName(extinctQuery(country.value)) }] : []),
   ...countries.value.map((option) => ({ value: option.country, label: `${option.country} (${option.count})`, country: option.country })),
 ])
-const filtered = computed(() => Boolean(search.value.trim() || country.value || repeated.value || circulation.value || ungraded.value || classification.value))
+const filtered = computed(() => Boolean(search.value.trim() || country.value || repeated.value || circulation.value || ungraded.value || classification.value || era.value))
 // How many filters are on (not the search), shown on the phone's filter button.
-const activeFilterCount = computed(() => [country.value, repeated.value, circulation.value, ungraded.value, classification.value].filter(Boolean).length)
+const activeFilterCount = computed(() => [country.value, repeated.value, circulation.value, ungraded.value, classification.value, era.value].filter(Boolean).length)
 // The spreadsheet of the banknotes shown, or of the whole collection.
 const showExport = ref(false)
 // By country (by name), year (oldest first) or rarity, as the coin gallery; those without one last.
@@ -327,6 +339,7 @@ async function deleteSelected() {
     void load()
     void loadCountries()
     void loadClassifications()
+    void loadEras()
   } catch {
     await showAlert(t('banknotes.bulk.deleteFailed'), { title: t('common.error') })
   }
@@ -363,10 +376,20 @@ function clearRepeated() {
   void router.replace({ query })
 }
 
+// Another era chosen: the address no longer keeps the one the statistics opened it with.
+function chooseEra(value: string) {
+  era.value = value
+  if (route.query.era === undefined) return
+  const query = { ...route.query }
+  delete query.era
+  void router.replace({ query })
+}
+
 /** Every filter off, those the address brought too; the search and the order stay. */
 function clearFilters() {
   country.value = ''
   classification.value = ''
+  era.value = ''
   repeated.value = false
   circulation.value = ''
   ungraded.value = false
@@ -375,6 +398,8 @@ function clearFilters() {
   delete query.circulation
   delete query.ungraded
   delete query.extinct
+  delete query.country
+  delete query.era
   void router.replace({ query })
 }
 
@@ -424,6 +449,7 @@ function listParams() {
     circulation: circulation.value || undefined,
     ungraded: ungraded.value ? 'true' : undefined,
     classification: classification.value || undefined,
+    era: era.value || undefined,
     sort,
     order,
   }
@@ -467,6 +493,15 @@ async function loadCountries() {
   }
 }
 
+// The banknotes' eras, for their filter.
+async function loadEras() {
+  try {
+    eraOptions.value = (await getCoinEras('banknote')).data ?? []
+  } catch {
+    eraOptions.value = []
+  }
+}
+
 // Numista's kinds of banknote in the collection, from its cached types.
 async function loadClassifications() {
   try {
@@ -481,12 +516,16 @@ watch(search, () => {
   clearTimeout(searchTimer)
   searchTimer = setTimeout(() => void load(), 300)
 })
-watch([country, sortKey, repeated, circulation, ungraded, classification], () => void load())
-// Another country chosen: the address no longer keeps the extinct one.
+watch([country, sortKey, repeated, circulation, ungraded, classification, era], () => void load())
+
+// Another country chosen: the address no longer keeps the one it opened with.
 watch(country, (value) => {
-  if (route.query.extinct && !isExtinctFilter(value)) {
+  const staleExtinct = Boolean(route.query.extinct) && !isExtinctFilter(value)
+  const staleCountry = typeof route.query.country === 'string' && route.query.country !== value
+  if (staleExtinct || staleCountry) {
     const query = { ...route.query }
-    delete query.extinct
+    if (staleExtinct) delete query.extinct
+    if (staleCountry) delete query.country
     void router.replace({ query })
   }
 })
@@ -495,6 +534,7 @@ onMounted(() => {
   void load()
   void loadCountries()
   void loadClassifications()
+  void loadEras()
 })
 onBeforeUnmount(() => {
   clearTimeout(searchTimer)

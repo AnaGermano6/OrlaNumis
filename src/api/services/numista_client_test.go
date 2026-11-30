@@ -575,4 +575,12 @@ func TestHTTPNumistaClientSearchTypesSendsCatalogueReference(t *testing.T) {
 	if query := sent.URL.Query(); query.Get("category") != "banknote" {
 		t.Fatalf("unexpected banknote search request: %s", sent.URL)
 	}
+
+	// The 0 euro notes are searched among Numista's exonumia.
+	if _, err := client.SearchTypes(context.Background(), NumistaTypeSearch{Query: "0 euro", Count: 20, Lang: "pt", Category: "exonumia"}); err != nil {
+		t.Fatal(err)
+	}
+	if query := sent.URL.Query(); query.Get("category") != "exonumia" || query.Get("q") != "0 euro" {
+		t.Fatalf("unexpected exonumia search request: %s", sent.URL)
+	}
 }

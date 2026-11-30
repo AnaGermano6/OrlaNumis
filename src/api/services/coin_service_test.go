@@ -162,131 +162,6 @@ func TestCreateCoin_ConcurrentWishlistReferenceURLCreatesAtMostOne(t *testing.T)
 	}
 }
 
-func TestDuplicateCoin_CopiesFieldsAssociationsAndExcludesMediaAndCardState(t *testing.T) {
-	db := setupTestDB(t)
-	svc := newTestCoinService(db)
-
-	purchasePrice := 250.0
-	currentValue := 375.0
-	weight := 3.42
-	diameter := 19.5
-	now := time.Now().UTC().Truncate(time.Second)
-	source := models.Coin{
-		Name:                  "Augustus Denarius",
-		Category:              models.CategoryModern,
-		Denomination:          "Denarius",
-		Ruler:                 "Augustus",
-		Era:                   models.EraAncient,
-		Mint:                  "Lugdunum",
-		Material:              models.MaterialSilver,
-		WeightGrams:           &weight,
-		DiameterMm:            &diameter,
-		Grade:                 "VF",
-		ObverseInscription:    "CAESAR AVGVSTVS",
-		ReverseInscription:    "DIVI F",
-		ObverseDescription:    "Laureate head right",
-		ReverseDescription:    "Bull butting right",
-		RarityRating:          "RIC I 167a",
-		PurchasePrice:         &purchasePrice,
-		CurrentValue:          &currentValue,
-		CurrentValueUpdatedAt: &now,
-		PurchaseDate:          &now,
-		PurchaseLocation:      "Dealer",
-		Notes:                 "Important provenance",
-		AIAnalysis:            "Combined analysis",
-		ObverseAnalysis:       "Obverse analysis",
-		ReverseAnalysis:       "Reverse analysis",
-		ReferenceURL:          "https://example.test/ref",
-		ReferenceText:         "Reference text",
-		ListingStatus:         "available",
-		ListingCheckedAt:      &now,
-		ListingCheckReason:    "checked",
-		UserID:                1,
-	}
-	if err := db.Create(&source).Error; err != nil {
-		t.Fatalf("failed to seed source coin: %v", err)
-	}
-	if err := db.Create(&models.CoinImage{CoinID: source.ID, FilePath: "coins/source-obverse.jpg", ImageType: models.ImageTypeObverse, IsPrimary: true}).Error; err != nil {
-		t.Fatalf("failed to seed image: %v", err)
-	}
-	if err := db.Create(&models.CoinReference{CoinID: source.ID, Catalog: "RIC", Volume: "I", Number: "167a", URI: "https://example.test/ric"}).Error; err != nil {
-		t.Fatalf("failed to seed reference: %v", err)
-	}
-	set := models.CoinSet{UserID: 1, Name: "Twelve Caesars", SetType: models.CoinSetTypeOpen}
-	if err := db.Create(&set).Error; err != nil {
-		t.Fatalf("failed to seed set: %v", err)
-	}
-	if err := db.Create(&models.CoinSetMembership{CoinID: source.ID, SetID: set.ID, AddedAt: now, SortOrder: 7, Notes: "set note"}).Error; err != nil {
-		t.Fatalf("failed to seed set membership: %v", err)
-	}
-
-	duplicate, err := svc.DuplicateCoin(source.ID, 1)
-	if err != nil {
-		t.Fatalf("DuplicateCoin failed: %v", err)
-	}
-
-	if duplicate.ID == source.ID {
-		t.Fatal("expected duplicate to receive a new ID")
-	}
-	if duplicate.Name != "Augustus Denarius (duplicate)" {
-		t.Fatalf("unexpected duplicate name: %q", duplicate.Name)
-	}
-	if duplicate.UserID != source.UserID || duplicate.Category != source.Category || duplicate.Material != source.Material || duplicate.Era != source.Era {
-		t.Fatalf("duplicate did not preserve owner/category/material/era: %#v", duplicate)
-	}
-	if duplicate.AIAnalysis != source.AIAnalysis || duplicate.ObverseAnalysis != source.ObverseAnalysis || duplicate.ReverseAnalysis != source.ReverseAnalysis {
-		t.Fatalf("duplicate did not preserve analysis fields")
-	}
-	if duplicate.CurrentValue == nil || *duplicate.CurrentValue != currentValue || duplicate.PurchasePrice == nil || *duplicate.PurchasePrice != purchasePrice {
-		t.Fatalf("duplicate did not preserve value fields")
-	}
-	if len(duplicate.Images) != 0 {
-		t.Fatalf("expected images to be excluded, got %#v", duplicate.Images)
-	}
-	if len(duplicate.References) != 1 || duplicate.References[0].CoinID != duplicate.ID || duplicate.References[0].Catalog != "RIC" {
-		t.Fatalf("expected copied reference for duplicate, got %#v", duplicate.References)
-	}
-	if len(duplicate.Sets) != 1 || duplicate.Sets[0].ID != set.ID {
-		t.Fatalf("expected copied set association, got %#v", duplicate.Sets)
-	}
-	var copiedMembership models.CoinSetMembership
-	if err := db.Where("coin_id = ? AND set_id = ?", duplicate.ID, set.ID).First(&copiedMembership).Error; err != nil {
-		t.Fatalf("expected copied set membership: %v", err)
-	}
-	if copiedMembership.SortOrder != 7 || copiedMembership.Notes != "set note" || !copiedMembership.AddedAt.Equal(now) {
-		t.Fatalf("membership metadata was not copied correctly: %#v", copiedMembership)
-	}
-	var imageCount int64
-	if err := db.Model(&models.CoinImage{}).Where("coin_id = ?", duplicate.ID).Count(&imageCount).Error; err != nil {
-		t.Fatalf("failed to count duplicate images: %v", err)
-	}
-	if imageCount != 0 {
-		t.Fatalf("expected media to be excluded, got images=%d", imageCount)
-	}
-}
-
-func TestDuplicateCoin_RejectsOtherUsersCoin(t *testing.T) {
-	db := setupTestDB(t)
-	svc := newTestCoinService(db)
-
-	source := models.Coin{Name: "Private Coin", Category: models.CategoryOther, UserID: 1}
-	if err := db.Create(&source).Error; err != nil {
-		t.Fatalf("failed to seed source coin: %v", err)
-	}
-
-	duplicate, err := svc.DuplicateCoin(source.ID, 2)
-	if !repository.IsRecordNotFound(err) {
-		t.Fatalf("expected not found for another user's coin, duplicate=%#v err=%v", duplicate, err)
-	}
-	var count int64
-	if err := db.Model(&models.Coin{}).Where("name = ?", "Private Coin (duplicate)").Count(&count).Error; err != nil {
-		t.Fatalf("failed to count duplicate coins: %v", err)
-	}
-	if count != 0 {
-		t.Fatalf("expected no duplicate to be created, got %d", count)
-	}
-}
-
 func TestUpdateCoin_RecordsValueHistory(t *testing.T) {
 	db := setupTestDB(t)
 	svc := newTestCoinService(db)
@@ -321,15 +196,15 @@ func TestUpdateCoin_RecordsValueHistory(t *testing.T) {
 		t.Errorf("expected confidence 'manual', got %q", history[0].Confidence)
 	}
 
-	// Verify journal entry was created
 	if history[0].Source != models.ValueHistorySourceManual {
 		t.Errorf("expected source %q, got %q", models.ValueHistorySourceManual, history[0].Source)
 	}
 
+	// The activity journal is gone: a value set by hand writes no entry.
 	var journals []models.CoinJournal
 	db.Where("coin_id = ?", coin.ID).Find(&journals)
-	if len(journals) != 1 {
-		t.Fatalf("expected 1 journal entry, got %d", len(journals))
+	if len(journals) != 0 {
+		t.Fatalf("expected no journal entry, got %d", len(journals))
 	}
 }
 

@@ -298,4 +298,52 @@ describe('CollectionMapPage', () => {
     expect(wrapper.get('[data-testid="map-country-panel"]').text()).toContain('Mónaco')
     expect(lastMap().selectedKey).toBe('MC')
   })
+
+  it('shows the coins in one tab and the banknotes in the other, each in its own words', async () => {
+    const notes = [
+      coin(11, { name: '1000 escudos 1996', kind: 'banknote', country: 'Portugal', year: 1996, currentValue: 8 }),
+      coin(12, { name: '100 francs 1997', kind: 'banknote', country: 'França', year: 1997 }),
+    ]
+    mocks.getCoins.mockImplementation(async ({ page }: { page: number }) => ({ data: { coins: page === 1 ? [...COINS.slice(0, 3), ...notes] : COINS.slice(3), total: 105 } }))
+    const wrapper = await mountPage()
+
+    // The coins' tab first: the banknotes left out.
+    expect(wrapper.get('h1').text()).toBe('Mapa da coleção')
+    expect(wrapper.get('[data-testid="map-tab-coins"]').attributes('aria-selected')).toBe('true')
+    expect(wrapper.get('[data-testid="map-summary"]').text()).toContain('5 moedas')
+    expect((lastMap().describe as (key: string, label: string) => string)('PT', 'Portugal')).toBe('Portugal: 2 moedas')
+    expect(wrapper.find('[data-testid="map-layer-mints"]').exists()).toBe(true)
+
+    await wrapper.get('[data-testid="map-tab-banknotes"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="map-summary"]').text()).toContain('2 países')
+    expect(wrapper.get('[data-testid="map-summary"]').text()).toContain('2 notas')
+    expect(Object.fromEntries(lastMap().shades as Map<string, number>)).toEqual({ PT: 1, FR: 1 })
+    expect((lastMap().describe as (key: string, label: string) => string)('FR', 'França')).toBe('França: 1 nota')
+    // Mints strike coins: no layer of them here.
+    expect(wrapper.find('[data-testid="map-layer-mints"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="map-country-panel"]').text()).toContain('ver as notas que já tem dele')
+    expect(mocks.replace).toHaveBeenLastCalledWith({ query: { tab: 'banknotes' } })
+
+    // A country's banknotes, opened on the banknotes' page.
+    await wrapper.findAll('[data-testid="map-country-list"] button').find((button) => button.text().startsWith('Portugal'))!.trigger('click')
+    const panel = wrapper.get('[data-testid="map-country-panel"]')
+    expect(panel.findAll('li').map((item) => item.text())).toEqual(['1000 escudos 1996'])
+    expect(mocks.replace).toHaveBeenLastCalledWith({ query: { tab: 'banknotes', country: 'PT' } })
+    await panel.findAll('button').find((button) => button.text() === 'Ver nas notas')!.trigger('click')
+    expect(mocks.push).toHaveBeenCalledWith({ path: '/banknotes', query: { country: 'Portugal' } })
+  })
+
+  it('opens on the banknotes kept in the address, and says when none has a country', async () => {
+    mocks.query.tab = 'banknotes'
+    const wrapper = await mountPage()
+
+    expect(wrapper.get('[data-testid="map-tab-banknotes"]').attributes('aria-selected')).toBe('true')
+    expect(wrapper.get('[data-testid="map-empty"]').text()).toBe('Ainda nenhuma nota da coleção tem país.')
+    // The coins' tab is still there.
+    await wrapper.get('[data-testid="map-tab-coins"]').trigger('click')
+    expect(wrapper.find('[data-testid="map-empty"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="map-summary"]').text()).toContain('5 moedas')
+  })
 })
+
