@@ -43,9 +43,12 @@ const props = withDefaults(defineProps<{
   coinId: number
   showShare?: boolean
   sharing?: boolean
+  /** The page it is shown on: a section does not list itself. */
+  exceptPath?: string
 }>(), {
   showShare: false,
   sharing: false,
+  exceptPath: undefined,
 })
 
 const emit = defineEmits<{
@@ -54,7 +57,7 @@ const emit = defineEmits<{
 
 // The AI analysis only when the AI the admin set up can be used, as the agent.
 const { aiAvailable } = useAiAvailability()
-const sections = computed(() => shownSections(aiAvailable.value))
+const sections = computed(() => shownSections(aiAvailable.value).filter((section) => section.route(props.coinId) !== props.exceptPath))
 
 function handleShare(close: () => void) {
   if (props.sharing) return

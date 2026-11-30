@@ -33,4 +33,15 @@ describe('CoinDetailOverflowMenu', () => {
     const withAi = await openMenu()
     expect(withAi.findAll('a').map((link) => link.attributes('href'))).toEqual(['/coin/7/health', '/coin/7/analysis'])
   })
+
+  it('does not list the section it is shown on', async () => {
+    ai.available = true
+    const wrapper = mount(CoinDetailOverflowMenu, {
+      props: { coinId: 7, exceptPath: '/coin/7/health' },
+      global: { stubs: { RouterLink: RouterLinkStub, 'router-link': RouterLinkStub, teleport: true } },
+    })
+    await wrapper.get('button[aria-label]').trigger('click')
+    expect(wrapper.findAll('a').map((link) => link.attributes('href'))).toEqual(['/coin/7/analysis'])
+  })
 })
+

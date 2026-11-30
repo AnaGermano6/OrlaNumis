@@ -125,14 +125,18 @@ describe('BanknotesPage', () => {
     expect(localStorage.getItem('banknotes:layout')).toBe('list')
   })
 
-  it('keeps the search and filters in sight under the top bar while the banknotes scroll, as the coin gallery', async () => {
+  it('keeps the search and filters in a column beside the banknotes, in sight while they scroll, as the coin gallery', async () => {
     const wrapper = mountPage()
     await flushPromises()
 
+    expect(wrapper.get('[data-testid="banknotes-layout-columns"]').classes()).toContain('grid')
     const card = wrapper.get('[data-testid="banknotes-search-card"]')
-    expect(card.classes()).toEqual(expect.arrayContaining(['sticky', 'top-[60px]', 'bg-surface']))
+    expect(card.element.tagName).toBe('ASIDE')
+    expect(card.classes()).toEqual(expect.arrayContaining(['sticky', 'top-[76px]', 'flex-col', 'overflow-y-auto']))
     expect(card.find('input[type="text"]').exists()).toBe(true)
     expect(card.find('[data-testid="banknotes-country"]').exists()).toBe(true)
+    // The filters one under another.
+    expect(card.get('[data-testid="banknotes-filters"]').classes()).toContain('flex-col')
   })
 
   it("shows only those without a grade when opened from the statistics', until the filter is removed", async () => {

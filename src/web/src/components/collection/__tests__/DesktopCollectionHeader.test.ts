@@ -31,11 +31,12 @@ describe('DesktopCollectionHeader', () => {
     expect(source).toContain("$emit('update:gridSide'")
   })
 
-  it('lays the usual filters out in equal columns, the others a click away', () => {
+  it('lays every filter out in a column beside the coins, kept in sight while they scroll', () => {
     const source = fs.readFileSync(headerPath, 'utf8')
 
-    expect(source).toContain('grid grid-cols-2 items-end gap-3 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto]')
-    expect(source).toContain('data-testid="collection-more-filters"')
-    expect(source).not.toContain('flex flex-nowrap items-center gap-3')
+    expect(source).toContain('<aside')
+    expect(source).toContain('sticky top-[76px]')
+    expect(source).toContain('data-testid="collection-filters"')
+    expect(source).not.toContain('collection-more-toggle')
   })
 })

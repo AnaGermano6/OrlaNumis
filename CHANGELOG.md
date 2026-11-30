@@ -37,8 +37,17 @@ Versions follow [Semantic Versioning](https://semver.org).
   how many there are and its own countries and years to filter by.
 
 ### Changed
+- On a computer, the coin gallery's and the banknotes' search and filters
+  are in a column beside the list, kept in sight while it scrolls, every
+  filter shown (no "Mais filtros"); a phone keeps its sheet. The two
+  galleries are wider on a computer and their list fits beside the filters
+  without scrolling sideways (the rarity and presentation columns from
+  1280 px up).
 - A coin's sections (Metadata Health, AI Analysis) show the coin small at
-  the top, beside its name; the health's checklist is two to a row.
+  the top, beside its name; the health's checklist is two to a row, and its
+  menu leaves out the section it is on (none without the AI).
+- The trade list's copy and share are icons in the top bar, as the
+  wishlist's share, and its coins and banknotes are tabs, as the wishlist's.
 - The health's "Avaliar" is "Definir valor" and opens the coin's edit page.
 
 ### Removed

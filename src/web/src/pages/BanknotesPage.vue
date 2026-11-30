@@ -1,5 +1,6 @@
 <template>
-  <div class="container">
+  <!-- Wider on a computer: the filters' column beside the banknotes takes room. -->
+  <div class="container" :class="{ '!max-w-[1440px]': !isMobile }">
     <DesktopPageContext :title="t('banknotes.title')">
       <template #actions>
         <AppIconButton :title="selectLabel" :active="selectMode" @click="toggleSelectMode">
@@ -63,21 +64,24 @@
       </button>
     </MobileFilterBar>
 
-    <!-- As the coin gallery's: the search with grid or list, then the filters,
-         kept in sight under the top bar while the banknotes scroll. -->
-    <div v-else class="container-bleed sticky top-[60px] z-(--z-sticky) bg-surface pb-2" data-testid="banknotes-search-card">
-      <div class="mb-4 flex flex-col gap-4 rounded-md border border-border-subtle bg-card p-4 shadow-card">
-        <div class="flex flex-wrap items-center gap-3">
-          <SearchBar v-model="search" class="!max-w-none min-w-64 flex-1" box :placeholder="t('banknotes.searchPlaceholder')" />
-          <ViewToggle
-            :model-value="layout"
-            :options="layoutOptions"
-            :label="t('collection.view.layout')"
-            test-id-prefix="banknotes-layout"
-            @update:model-value="layout = $event ?? 'grid'"
-          />
-          <ClearFiltersButton v-if="activeFilterCount" @clear="clearFilters" />
-        </div>
+    <!-- On a wider screen, as the coin gallery's: the search, grid or list and
+         the filters in a column beside the banknotes, kept in sight while they scroll. -->
+    <div :class="isMobile ? '' : 'grid grid-cols-[15rem_minmax(0,1fr)] items-start gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]'" data-testid="banknotes-layout-columns">
+      <aside
+        v-if="!isMobile"
+        class="sticky top-[76px] flex max-h-[calc(100dvh-92px)] min-w-0 flex-col gap-4 overflow-y-auto rounded-md border border-border-subtle bg-card p-4 shadow-card"
+        :aria-label="t('collection.menu.filters')"
+        data-testid="banknotes-search-card"
+      >
+        <SearchBar v-model="search" class="!max-w-none w-full" box :placeholder="t('banknotes.searchPlaceholder')" />
+        <ViewToggle
+          :model-value="layout"
+          :options="layoutOptions"
+          :label="t('collection.view.layout')"
+          test-id-prefix="banknotes-layout"
+          @update:model-value="layout = $event ?? 'grid'"
+        />
+        <ClearFiltersButton v-if="activeFilterCount" class="self-start" @clear="clearFilters" />
         <BanknoteFilters
           v-model:sort-key="sortKey"
           v-model:group-by="groupBy"
@@ -90,92 +94,95 @@
           :classifications="classifications"
           :era-options="eraOptions"
           :show-layout="false"
+          stacked
         />
-      </div>
-    </div>
+      </aside>
 
-    <!-- Opened from the Collection page's duplicates to trade, its banknotes by
+      <div class="min-w-0">
+        <!-- Opened from the Collection page's duplicates to trade, its banknotes by
          circulation, or the statistics' banknotes without a grade. -->
-    <div v-if="repeated || circulation || ungraded" class="mb-3 flex flex-wrap items-center gap-2">
-      <button
-        v-if="circulation"
-        type="button"
-        class="chip active inline-flex items-center gap-1"
-        :aria-label="t('collection.activeFilters.remove', { filter: circulationLabel })"
-        data-testid="banknotes-filter-circulation"
-        @click="clearCirculation"
-      >
-        {{ circulationLabel }} <X :size="12" aria-hidden="true" />
-      </button>
-      <button
-        v-if="repeated"
-        type="button"
-        class="chip active inline-flex items-center gap-1"
-        :aria-label="t('collection.activeFilters.remove', { filter: t('banknotes.repeatedOnly') })"
-        data-testid="banknotes-filter-repeated"
-        @click="clearRepeated"
-      >
-        {{ t('banknotes.repeatedOnly') }} <X :size="12" aria-hidden="true" />
-      </button>
-      <button
-        v-if="ungraded"
-        type="button"
-        class="chip active inline-flex items-center gap-1"
-        :aria-label="t('collection.activeFilters.remove', { filter: t('collection.activeFilters.ungraded') })"
-        data-testid="banknotes-filter-ungraded"
-        @click="clearUngraded"
-      >
-        {{ t('collection.activeFilters.ungraded') }} <X :size="12" aria-hidden="true" />
-      </button>
-    </div>
-
-    <div v-if="loading" class="loading-overlay">
-      <div class="spinner"></div>
-      <p>{{ t('collection.loading') }}</p>
-    </div>
-    <p v-else-if="failed" class="text-body text-text-secondary" role="alert">{{ t('banknotes.failed') }}</p>
-    <template v-else-if="banknotes.length">
-      <!-- Select mode: every banknote shown, or none, at once. -->
-      <div v-if="selectMode" class="mb-3 flex items-center gap-2" data-testid="banknotes-select-bar">
-        <button type="button" class="btn btn-sm btn-secondary" @click="selectAll">{{ t('collection.selectAll') }}</button>
-        <button type="button" class="btn btn-sm btn-secondary" @click="deselectAll">{{ t('collection.deselectAll') }}</button>
-        <span class="ml-2 text-body text-text-secondary" data-testid="banknotes-selected-count">{{ t('collection.selectedCount', { count: selectedIds.size }) }}</span>
-      </div>
-      <!-- All in one list, or by country, monetary system, year or rarity, as the coin gallery. -->
-      <section v-for="group in groups" :key="group.key" class="mb-8 last:mb-0" :aria-label="groupBy === 'none' ? t('banknotes.groupNone') : group.label" data-testid="banknotes-group">
-        <h2 v-if="groupBy !== 'none'" class="mb-3 flex items-baseline gap-2 border-b border-border-subtle pb-1 font-display text-lg font-medium text-heading">
-          <span v-if="groupBy === 'country' && hasCountryFlag(group.label)" class="font-sans" aria-hidden="true" data-testid="group-flag"><CountryFlag :country="group.label" /></span>
-          {{ group.label }}
-          <span class="font-sans text-chip font-normal text-text-muted">{{ t('banknotes.groupCount', { count: group.coins.length }) }}</span>
-        </h2>
-        <CoinListTable
-          v-if="layout === 'list'"
-          :coins="group.coins"
-          :show-presentation="false"
-          :selectable="selectMode"
-          :selected-ids="selectedIds"
-          @toggle-select="toggleSelect"
-        />
-        <div v-else class="coins-grid" data-testid="banknotes-grid">
-          <CoinCard
-            v-for="banknote in group.coins"
-            :key="banknote.id"
-            :coin="banknote"
-            :selectable="selectMode"
-            :selected="selectedIds.has(banknote.id)"
-            @toggle-select="toggleSelect"
-          />
+        <div v-if="repeated || circulation || ungraded" class="mb-3 flex flex-wrap items-center gap-2">
+          <button
+            v-if="circulation"
+            type="button"
+            class="chip active inline-flex items-center gap-1"
+            :aria-label="t('collection.activeFilters.remove', { filter: circulationLabel })"
+            data-testid="banknotes-filter-circulation"
+            @click="clearCirculation"
+          >
+            {{ circulationLabel }} <X :size="12" aria-hidden="true" />
+          </button>
+          <button
+            v-if="repeated"
+            type="button"
+            class="chip active inline-flex items-center gap-1"
+            :aria-label="t('collection.activeFilters.remove', { filter: t('banknotes.repeatedOnly') })"
+            data-testid="banknotes-filter-repeated"
+            @click="clearRepeated"
+          >
+            {{ t('banknotes.repeatedOnly') }} <X :size="12" aria-hidden="true" />
+          </button>
+          <button
+            v-if="ungraded"
+            type="button"
+            class="chip active inline-flex items-center gap-1"
+            :aria-label="t('collection.activeFilters.remove', { filter: t('collection.activeFilters.ungraded') })"
+            data-testid="banknotes-filter-ungraded"
+            @click="clearUngraded"
+          >
+            {{ t('collection.activeFilters.ungraded') }} <X :size="12" aria-hidden="true" />
+          </button>
         </div>
-      </section>
-      <p v-if="banknotes.length < total" class="mt-4 text-body text-text-secondary" role="status">{{ t('collection.groups.truncated', { shown: banknotes.length, total }) }}</p>
-    </template>
-    <div v-else class="empty-state" data-testid="banknotes-empty">
-      <h3>{{ filtered ? t('banknotes.empty.noMatchTitle') : t('banknotes.empty.title') }}</h3>
-      <p>{{ filtered ? t('banknotes.empty.noMatchBody') : t('banknotes.empty.body') }}</p>
-    </div>
 
-    <!-- Room at the end: on a phone, above the floating buttons. -->
-    <div :class="isMobile ? 'h-32' : 'h-16'" aria-hidden="true"></div>
+        <div v-if="loading" class="loading-overlay">
+          <div class="spinner"></div>
+          <p>{{ t('collection.loading') }}</p>
+        </div>
+        <p v-else-if="failed" class="text-body text-text-secondary" role="alert">{{ t('banknotes.failed') }}</p>
+        <template v-else-if="banknotes.length">
+          <!-- Select mode: every banknote shown, or none, at once. -->
+          <div v-if="selectMode" class="mb-3 flex items-center gap-2" data-testid="banknotes-select-bar">
+            <button type="button" class="btn btn-sm btn-secondary" @click="selectAll">{{ t('collection.selectAll') }}</button>
+            <button type="button" class="btn btn-sm btn-secondary" @click="deselectAll">{{ t('collection.deselectAll') }}</button>
+            <span class="ml-2 text-body text-text-secondary" data-testid="banknotes-selected-count">{{ t('collection.selectedCount', { count: selectedIds.size }) }}</span>
+          </div>
+          <!-- All in one list, or by country, monetary system, year or rarity, as the coin gallery. -->
+          <section v-for="group in groups" :key="group.key" class="mb-8 last:mb-0" :aria-label="groupBy === 'none' ? t('banknotes.groupNone') : group.label" data-testid="banknotes-group">
+            <h2 v-if="groupBy !== 'none'" class="mb-3 flex items-baseline gap-2 border-b border-border-subtle pb-1 font-display text-lg font-medium text-heading">
+              <span v-if="groupBy === 'country' && hasCountryFlag(group.label)" class="font-sans" aria-hidden="true" data-testid="group-flag"><CountryFlag :country="group.label" /></span>
+              {{ group.label }}
+              <span class="font-sans text-chip font-normal text-text-muted">{{ t('banknotes.groupCount', { count: group.coins.length }) }}</span>
+            </h2>
+            <CoinListTable
+              v-if="layout === 'list'"
+              :coins="group.coins"
+              :show-presentation="false"
+              :selectable="selectMode"
+              :selected-ids="selectedIds"
+              @toggle-select="toggleSelect"
+            />
+            <div v-else class="coins-grid" data-testid="banknotes-grid">
+              <CoinCard
+                v-for="banknote in group.coins"
+                :key="banknote.id"
+                :coin="banknote"
+                :selectable="selectMode"
+                :selected="selectedIds.has(banknote.id)"
+                @toggle-select="toggleSelect"
+              />
+            </div>
+          </section>
+          <p v-if="banknotes.length < total" class="mt-4 text-body text-text-secondary" role="status">{{ t('collection.groups.truncated', { shown: banknotes.length, total }) }}</p>
+        </template>
+        <div v-else class="empty-state" data-testid="banknotes-empty">
+          <h3>{{ filtered ? t('banknotes.empty.noMatchTitle') : t('banknotes.empty.title') }}</h3>
+          <p>{{ filtered ? t('banknotes.empty.noMatchBody') : t('banknotes.empty.body') }}</p>
+        </div>
+
+        <!-- Room at the end: on a phone, above the floating buttons. -->
+        <div :class="isMobile ? 'h-32' : 'h-16'" aria-hidden="true"></div>
+      </div>
+    </div>
 
     <BulkActionBar kind="banknote" :visible="selectMode && selectedIds.size > 0" :selected-count="selectedIds.size" @set="showSetPicker = true" @delete="deleteSelected" />
     <BulkSetPickerModal :open="showSetPicker" :sets="standardSets" @select="addSelectedToSet" @close="showSetPicker = false" />

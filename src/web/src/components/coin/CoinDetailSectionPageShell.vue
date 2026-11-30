@@ -31,7 +31,8 @@
           <h1 class="m-0 text-lg font-medium leading-snug text-heading [overflow-wrap:anywhere] sm:text-xl">{{ coin.name }}</h1>
           <p v-if="coin.ruler" class="m-0 text-body text-text-secondary">{{ coin.ruler }}</p>
         </div>
-        <CoinDetailOverflowMenu :coin-id="coin.id" class="shrink-0 self-start" />
+        <!-- The coin's other sections; none, no menu (it would only name this one). -->
+        <CoinDetailOverflowMenu v-if="otherSections.length" :coin-id="coin.id" :except-path="route.path" class="shrink-0 self-start" />
       </header>
 
       <!-- Content slot -->
@@ -44,7 +45,10 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { useCoinDetailSwipeNav } from '@/composables/useCoinDetailSwipeNav'
+import { useAiAvailability } from '@/composables/useAiAvailability'
+import { shownSections } from '@/constants/coinDetailSections'
 import { useBackFallback } from '@/composables/useBackNavigation'
 import { useCoinDetailContext } from '@/composables/useCoinDetailContext'
 import AuthenticatedImage from '@/components/AuthenticatedImage.vue'
@@ -56,6 +60,12 @@ defineProps<{
 }>()
 
 const { coin, coinId, loading, refreshCoin } = useCoinDetailContext()
+const route = useRoute()
+const { aiAvailable } = useAiAvailability()
+// The sections the menu offers: every other one of the coin's.
+const otherSections = computed(() => (coin.value
+  ? shownSections(aiAvailable.value).filter((section) => section.route(coin.value!.id) !== route.path)
+  : []))
 // The top bar's arrow, when the section was opened otherwise than from a page: back to the coin's overview.
 useBackFallback(() => `/coin/${coinId.value}`, () => t('coinDetail.backToOverview'))
 const SIDES = ['obverse', 'reverse'] as const
