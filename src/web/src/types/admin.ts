@@ -20,8 +20,6 @@ export interface AppSettings extends Partial<NumistaSettings> {
   DealerSearchSources?: string
   AuctionSearchSources?: string
   RegistrationMode?: string
-  WishlistSearchAlertsCheckEnabled?: string
-  WishlistSearchAlertsCheckStartTime?: string
   BackupEnabled?: string
   BackupStartTime?: string
   BackupKeep?: string

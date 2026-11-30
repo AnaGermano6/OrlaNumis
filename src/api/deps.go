@@ -68,7 +68,6 @@ type appDeps struct {
 	coinCopilotSvc         *services.CoinCopilotService
 	deepAnalysisHandoffSvc *services.DeepAnalysisHandoffService
 	healthSvc              *services.HealthService
-	wishlistSearchAlertSvc *services.WishlistSearchAlertService
 	schedulerRegistry      *SchedulerRegistry
 	numistaClient          *services.HTTPNumistaClient
 	deepProviderBudgets    *services.DeepProviderBudgetTracker
@@ -146,13 +145,9 @@ func buildDeps(cfg *config.Config) (*appDeps, context.CancelFunc) {
 	availCycleRepo := repository.NewAvailabilityCycleRepository(database.DB)
 	availRepo.WithCycleRepo(availCycleRepo)
 	coinRepo := repository.NewCoinRepository(database.DB)
-	wishlistSearchAlertRepo := repository.NewWishlistSearchAlertRepository(database.DB)
 	valRepo := repository.NewValuationRepository(database.DB)
 	userRepoForVal := repository.NewUserRepository(database.DB)
 	availSvc := services.NewAvailabilityService(coinRepo, availRepo, agentProxy, settingsSvc, logger).WithCycleRepo(availCycleRepo)
-	wishlistSearchAlertSvc := services.NewWishlistSearchAlertService(wishlistSearchAlertRepo).WithDiscovery(agentProxy, settingsSvc)
-	wishlistSearchAlertSvc.StartWorkers(1)
-	wishlistSearchAlertScheduler := services.NewWishlistSearchAlertScheduler(wishlistSearchAlertSvc, wishlistSearchAlertRepo, settingsSvc, logger)
 	valSvc := services.NewValuationService(coinRepo, valRepo, agentProxy, userRepoForVal, settingsSvc, logger)
 	aiJobRepo := repository.NewAIJobRepository(database.DB)
 	aiJobSvc := services.NewAIJobService(aiJobRepo, agentProxy, userRepoForVal, settingsSvc, logger)
@@ -181,7 +176,6 @@ func buildDeps(cfg *config.Config) (*appDeps, context.CancelFunc) {
 	schedulerRegistry := &SchedulerRegistry{}
 	schedulerRegistry.Register(availScheduler)
 	schedulerRegistry.Register(valScheduler)
-	schedulerRegistry.Register(wishlistSearchAlertScheduler)
 	// The full backups: every day, and on demand from the admin pages.
 	backupSvc := services.NewBackupService(repository.NewBackupRepository(database.DB), cfg.DBPath, cfg.UploadDir, cfg.BackupDir, docs.SwaggerInfo.Version, settingsSvc, logger, database.CheckBackupDatabase)
 	backupScheduler := services.NewBackupScheduler(backupSvc, settingsSvc, logger)
@@ -250,7 +244,6 @@ func buildDeps(cfg *config.Config) (*appDeps, context.CancelFunc) {
 		coinCopilotSvc:         coinCopilotSvc,
 		deepAnalysisHandoffSvc: deepAnalysisHandoffSvc,
 		healthSvc:              healthSvc,
-		wishlistSearchAlertSvc: wishlistSearchAlertSvc,
 		schedulerRegistry:      schedulerRegistry,
 		numistaClient:          numistaClient,
 		deepProviderBudgets:    deepProviderBudgets,

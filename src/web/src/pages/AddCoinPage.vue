@@ -1,6 +1,7 @@
 <template>
   <div class="container">
-    <div class="mx-auto min-w-0 max-w-[900px]">
+    <!-- The catalogue's filters beside its results need the page's whole width. -->
+    <div class="mx-auto min-w-0" :class="entryMode === 'catalog' ? 'max-w-[1280px]' : 'max-w-[900px]'">
       <fieldset :disabled="formDisabled" class="min-w-0 border-0 p-0">
         <DesktopPageContext :title="t('nav.addCoin')">
           <template #actions>
@@ -152,6 +153,7 @@
               </label>
             </div>
 
+            <SimilarCoinsNotice class="mt-4" :matches="draftSimilarCoins" :adding="reviewForm.isWishlist ? 'wishlist' : 'collection'" />
             <p v-if="draft.unresolvedFields.length > 0" class="mt-[0.6rem] text-chip text-text-secondary">
               {{ t('addCoin.needsReview', { fields: draft.unresolvedFields.join(', ') }) }}
             </p>
@@ -227,6 +229,8 @@
               <p v-else class="m-0 text-chip text-text-secondary" role="alert">{{ releaseNumista.message }}</p>
             </div>
           </div>
+          <!-- The coin is in the collection or on the wishlist already. -->
+          <SimilarCoinsNotice :matches="manualSimilarCoins" :adding="form.isWishlist ? 'wishlist' : 'collection'" />
           <CoinForm
             ref="coinFormRef"
             :form="form"
@@ -252,7 +256,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import type { CatalogRegistry, Category, Coin, CoinLookupImageRole, CoinMutationPayload, CoinReferenceInput, IntakeDraft, Material } from '@/types'
+import type { CatalogRegistry, Category, Coin, CoinLookupImageRole, CoinMutationPayload, CoinReference, CoinReferenceInput, IntakeDraft, Material } from '@/types'
 import {
   addOfficialCoinPhotos,
   commitIntakeDraft,
@@ -268,8 +272,11 @@ import {
   type NumistaCatalogSearchItem,
   type NumistaCatalogType,
 } from '@/api/client'
+import type { SimilarCoinsQuery } from '@/api/client'
 import { useCoinsStore } from '@/stores/coins'
 import CoinForm from '@/components/CoinForm.vue'
+import SimilarCoinsNotice from '@/components/collection/SimilarCoinsNotice.vue'
+import { numistaTypeOf, useSimilarCoins } from '@/composables/useSimilarCoins'
 import I18nT from '@/components/I18nT.vue'
 import NumistaCatalogBrowser from '@/components/catalog/NumistaCatalogBrowser.vue'
 import CatalogPhoto from '@/components/catalog/CatalogPhoto.vue'
@@ -623,6 +630,7 @@ async function generateDraft() {
 
 async function confirmDraft() {
   if (!draft.value || committingDraft.value || savedCoinId.value !== null) return
+  if (!(await confirmDraftNotDuplicate(reviewForm.isWishlist ? 'wishlist' : 'collection'))) return
   committingDraft.value = true
   try {
     const response = await commitIntakeDraft({
@@ -795,8 +803,28 @@ function useReleaseOnly() {
   releaseNumista.value = { state: 'choose', candidates: releaseCandidates }
 }
 
+// The user's coins like the one being added: told about as it is filled in,
+// and asked about before it is saved (see SimilarCoinsNotice).
+function similarQuery(source: Partial<Coin>, references: Array<CoinReference | CoinReferenceInput>): SimilarCoinsQuery {
+  return {
+    kind: 'coin',
+    name: source.name?.trim() || undefined,
+    country: source.country?.trim() || undefined,
+    denomination: source.denomination?.trim() || undefined,
+    year: source.year ?? undefined,
+    numistaTypeId: numistaTypeOf(references),
+  }
+}
+const { matches: manualSimilarCoins, confirmNotDuplicate: confirmManualNotDuplicate } = useSimilarCoins(() => (entryMode.value === 'manual'
+  ? similarQuery(form, [...catalogReferences.value, ...releaseReferences.value, ...(form.references ?? [])])
+  : null))
+const { matches: draftSimilarCoins, confirmNotDuplicate: confirmDraftNotDuplicate } = useSimilarCoins(() => (entryMode.value === 'agentic' && draft.value
+  ? similarQuery(reviewForm, reviewForm.references ?? [])
+  : null))
+
 async function handleManualSubmit() {
   if (saving.value || savedCoinId.value !== null) return
+  if (!(await confirmManualNotDuplicate(form.isWishlist ? 'wishlist' : 'collection'))) return
   saving.value = true
   try {
     const payload = buildCoinPayload(form)

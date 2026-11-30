@@ -104,7 +104,7 @@ type Coin struct {
 	WidthMm                *float64        `json:"widthMm"`
 	HeightMm               *float64        `json:"heightMm"`
 	Watermark              string          `gorm:"type:varchar(500);default:''" json:"watermark" binding:"max=500"`
-	NoteVariant            string          `gorm:"type:varchar(20);default:''" json:"noteVariant" enums:",replacement,specimen"`
+	NoteVariant            string          `gorm:"type:varchar(20);default:''" json:"noteVariant" enums:",replacement,specimen,souvenir"`
 	CertifiedGrade         string          `gorm:"type:varchar(60);default:''" json:"certifiedGrade" binding:"max=60"`
 	CertificationNumber    string          `gorm:"type:varchar(60);default:''" json:"certificationNumber" binding:"max=60"`
 	NumistaIssueID         int             `gorm:"default:0" json:"numistaIssueId"`

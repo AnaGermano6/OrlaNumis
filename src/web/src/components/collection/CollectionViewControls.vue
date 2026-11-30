@@ -31,6 +31,15 @@
       </select>
     </label>
 
+    <!-- The collection's eras, when it has more than one (or one is chosen, from the statistics). -->
+    <label v-if="shows('more') && (eraOptions.length > 1 || era)" class="flex min-w-0 flex-col gap-1">
+      <span class="section-label mb-0">{{ t('coinFields.era') }}</span>
+      <select class="form-select h-10 w-full bg-card py-0 text-body" :value="era" data-testid="era-filter" @change="$emit('update:era', ($event.target as HTMLSelectElement).value)">
+        <option value="">{{ t('collection.view.allEras') }}</option>
+        <option v-for="option in eraChoices" :key="option.era" :value="option.era">{{ eraLabel(option.era) }}<template v-if="option.count"> ({{ option.count }})</template></option>
+      </select>
+    </label>
+
     <label v-if="shows('more')" class="flex min-w-0 flex-col gap-1">
       <span class="section-label mb-0">{{ t('coinFields.presentation') }}</span>
       <select class="form-select h-10 w-full bg-card py-0 text-body" :value="presentation" @change="$emit('update:presentation', ($event.target as HTMLSelectElement).value)">
@@ -77,7 +86,8 @@ import { computed } from 'vue'
 import { EXTINCT_COUNTRIES, extinctQuery } from '@/utils/countryFilter'
 import { extinctCountryName } from '@/utils/setAlbum'
 import CountrySelect, { type CountrySelectOption } from '@/components/CountrySelect.vue'
-import type { CoinCountryCount, CoinPeriodCount, CollectionClassification } from '@/api/client'
+import type { CoinCountryCount, CoinEraCount, CoinPeriodCount, CollectionClassification } from '@/api/client'
+import { eraLabel } from '@/i18n/coinVocabulary'
 import { periodYears } from '@/utils/coinPeriods'
 import { formatNumistaYear } from '@/utils/numistaCatalog'
 import { t, type MessageKey } from '@/i18n'
@@ -123,6 +133,10 @@ const props = withDefaults(defineProps<{
   classifications?: CollectionClassification[]
   /** '' or the chosen kind's key. */
   classification?: string
+  /** '' or one era (modern, ancient…). */
+  era?: string
+  /** The eras of the collection's coins, with their counts. */
+  eraOptions?: CoinEraCount[]
   showLayout?: boolean
   /** One control per line, for the PWA menu. */
   stacked?: boolean
@@ -131,7 +145,7 @@ const props = withDefaults(defineProps<{
   extinctCountries?: number
   /** Only the usual controls (grouping, country) or only the others; every one when not given. */
   only?: 'main' | 'more'
-}>(), { showLayout: true, stacked: false, fillingCountries: false, extinctCountries: 0, classifications: () => [], classification: '', period: '', periodOptions: () => [], only: undefined })
+}>(), { showLayout: true, stacked: false, fillingCountries: false, extinctCountries: 0, classifications: () => [], classification: '', era: '', eraOptions: () => [], period: '', periodOptions: () => [], only: undefined })
 
 function shows(part: 'main' | 'more'): boolean {
   return !props.only || props.only === part
@@ -143,6 +157,7 @@ defineEmits<{
   'update:country': [value: string]
   'update:period': [value: string]
   'update:classification': [value: string]
+  'update:era': [value: string]
   'update:presentation': [value: string]
   'update:rarity': [value: string]
 }>()
@@ -163,6 +178,13 @@ const countryChoices = computed((): CountrySelectOption[] => [
   ...(props.country !== EXTINCT_COUNTRIES && extinctQuery(props.country) ? [{ value: props.country, label: extinctCountryName(extinctQuery(props.country)) }] : []),
   ...props.countryOptions.map((option) => ({ value: option.country, label: `${option.country} (${option.count})`, country: option.country })),
 ])
+
+// The eras with their counts, and the one chosen elsewhere (the statistics') when the coins have none of it.
+const eraChoices = computed((): CoinEraCount[] =>
+  props.era && !props.eraOptions.some((option) => option.era === props.era)
+    ? [...props.eraOptions, { era: props.era, count: 0 }]
+    : props.eraOptions,
+)
 
 function groupingLabel(grouping: CoinGroupBy): string {
   return t(GROUPING_KEYS[grouping])

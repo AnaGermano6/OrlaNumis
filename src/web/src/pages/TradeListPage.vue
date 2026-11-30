@@ -1,16 +1,14 @@
 <template>
   <div class="container">
     <DesktopPageContext :title="t('wishlist.trades.title')">
-      <!-- Copying the list as text, or sharing it as a file. -->
+      <!-- Copying the list as text, or sharing it as a file: icons, as the wishlist's share. -->
       <template #actions>
-        <span class="flex flex-wrap items-center gap-2">
-          <button type="button" class="btn btn-secondary" :disabled="!list?.canCopy" data-testid="trade-copy" @click="list?.copy()">
-            <Copy :size="16" aria-hidden="true" /> {{ t('collectionOverview.repeated.copy') }}
-          </button>
-          <button type="button" class="btn btn-primary" data-testid="trade-share" @click="showShare = true">
-            <Share2 :size="16" aria-hidden="true" /> {{ t('collectionOverview.repeated.share') }}
-          </button>
-        </span>
+        <AppIconButton :title="t('collectionOverview.repeated.copy')" :disabled="!list?.canCopy" data-testid="trade-copy" @click="list?.copy()">
+          <Copy :size="20" />
+        </AppIconButton>
+        <AppIconButton :title="t('collectionOverview.repeated.share')" data-testid="trade-share" @click="showShare = true">
+          <Share2 :size="20" />
+        </AppIconButton>
       </template>
       <header class="page-header">
         <h1>{{ t('wishlist.trades.title') }}</h1>
@@ -39,6 +37,7 @@ import { Copy, Share2 } from 'lucide-vue-next'
 import CollectionRepeated from '@/components/collection/CollectionRepeated.vue'
 import ShareListDialog from '@/components/collection/ShareListDialog.vue'
 import DesktopPageContext from '@/components/DesktopPageContext.vue'
+import AppIconButton from '@/components/ui/AppIconButton.vue'
 import { t } from '@/i18n'
 
 const list = ref<InstanceType<typeof CollectionRepeated> | null>(null)

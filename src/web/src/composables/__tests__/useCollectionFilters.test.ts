@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { defineComponent, h } from 'vue'
 import { mount } from '@vue/test-utils'
-import { getCoinDenominations, getCoinOptions, getCoinPeriods, getCoins, getSets } from '@/api/client'
+import { getCoinDenominations, getCoinEras, getCoinOptions, getCoinPeriods, getCoins, getSets } from '@/api/client'
+import { useCoinsStore } from '@/stores/coins'
 import { EXTINCT_COUNTRIES, extinctCountryFilter } from '@/utils/countryFilter'
 import { resetCoinVocabulary } from '@/i18n/coinVocabulary'
 import { useCollectionFilters } from '../useCollectionFilters'
@@ -10,6 +11,7 @@ import { useCollectionFilters } from '../useCollectionFilters'
 vi.mock('@/api/client', () => ({
   getCoins: vi.fn(),
   getCoinDenominations: vi.fn(),
+  getCoinEras: vi.fn(),
   getCoinOptions: vi.fn(),
   getCoinPeriods: vi.fn(),
   getSets: vi.fn(),
@@ -167,7 +169,8 @@ describe('useCollectionFilters', () => {
     filters.selectedClassification.value = 'circulating'
     filters.selectedRepeated.value = true
     filters.selectedUngraded.value = true
-    await vi.waitFor(() => expect(vi.mocked(getCoins).mock.lastCall?.[0]).toMatchObject({ search: 'euro', country: 'Portugal', set: '2', ungraded: 'true' }))
+    filters.selectedEra.value = 'modern'
+    await vi.waitFor(() => expect(vi.mocked(getCoins).mock.lastCall?.[0]).toMatchObject({ search: 'euro', country: 'Portugal', set: '2', ungraded: 'true', era: 'modern' }))
     await new Promise((resolve) => setTimeout(resolve, 0))
     vi.mocked(getCoins).mockClear()
 
@@ -178,8 +181,36 @@ describe('useCollectionFilters', () => {
     expect(vi.mocked(getCoins).mock.lastCall?.[0]).toMatchObject({
       search: 'euro', sort: 'year', order: 'asc',
       denomination: undefined, set: undefined, country: undefined, period: undefined, presentation: undefined, rarity: undefined,
-      circulation: undefined, commemorative: undefined, classification: undefined, repeated: undefined, ungraded: undefined,
+      circulation: undefined, commemorative: undefined, classification: undefined, repeated: undefined, ungraded: undefined, era: undefined,
     })
+    wrapper.unmount()
+  })
+
+  it("offers the coins' eras, filters by one, and starts with the one the statistics chose", async () => {
+    vi.mocked(getSets).mockResolvedValue({ data: { sets: [] } } as unknown as Awaited<ReturnType<typeof getSets>>)
+    vi.mocked(getCoins).mockResolvedValue({ data: { coins: [], total: 0 } } as unknown as Awaited<ReturnType<typeof getCoins>>)
+    vi.mocked(getCoinEras).mockResolvedValue({
+      data: [{ era: 'modern', count: 480 }, { era: 'ancient', count: 2 }],
+    } as unknown as Awaited<ReturnType<typeof getCoinEras>>)
+    useCoinsStore().selectedEra = 'ancient'
+
+    let filters!: ReturnType<typeof useCollectionFilters>
+    const wrapper = mount(defineComponent({
+      setup() {
+        filters = useCollectionFilters()
+        return () => h('div')
+      },
+    }))
+    expect(filters.selectedEra.value).toBe('ancient')
+    filters.loadCoins()
+    expect(vi.mocked(getCoins).mock.lastCall?.[0]).toMatchObject({ era: 'ancient', kind: 'coin' })
+    await filters.fetchUserSets()
+
+    expect(getCoinEras).toHaveBeenCalledWith('coin')
+    expect(filters.eraOptions.value.map((option) => option.era)).toEqual(['modern', 'ancient'])
+    filters.selectedEra.value = 'modern'
+    await vi.waitFor(() => expect(vi.mocked(getCoins).mock.lastCall?.[0]).toMatchObject({ era: 'modern', kind: 'coin' }))
+    expect(useCoinsStore().selectedEra).toBe('modern')
     wrapper.unmount()
   })
 })

@@ -22,13 +22,14 @@ export interface ReleasePrefill {
   references: CoinReferenceInput[]
 }
 
-const SOURCES = ['ecb', 'incm', 'mdp', 'moe', 'numista'] as const
+const SOURCES = ['ecb', 'incm', 'mdp', 'moe', 'cfn', 'numista'] as const
 
 const SOURCE_NAMES: Record<CoinRelease['source'], string> = {
   ecb: '',
   incm: 'INCM',
   mdp: 'Monnaie de Paris',
   moe: 'Münze Österreich',
+  cfn: 'CFN (Vaticano)',
   numista: 'Numista',
 }
 
@@ -107,7 +108,7 @@ export function buildReleasePrefill(release: CoinRelease, options: ReleasePrefil
 // A shop's product page is the coin's own, where it is bought. The ECB's
 // year page lists every coin of the year, and a wishlist coin's source page
 // is one of a kind (and checked for availability): those go in the notes.
-const SHOPS: Array<CoinRelease['source']> = ['incm', 'mdp', 'moe']
+const SHOPS: Array<CoinRelease['source']> = ['incm', 'mdp', 'moe', 'cfn']
 
 /** The wishlist coin of a release, as saved at once: its source page in the notes unless it is a shop's. */
 export function buildReleaseWishlistCoin(release: CoinRelease, options: ReleasePrefillOptions, mint?: string): CoinMutationPayload {

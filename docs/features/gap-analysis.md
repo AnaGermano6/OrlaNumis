@@ -10,7 +10,7 @@ Ask the agent to compare your collection against a collecting goal, theme, ruler
 
 - **Goal-driven prompts** — Ask about missing rulers, denominations, mints, years, or set goals.
 - **Collection-aware suggestions** — Agent prompts can use your collection context where available.
-- **Acquisition handoff** — Suggested targets can lead into AI coin search, wishlist entries, or search alerts.
+- **Acquisition handoff** — Suggested targets can lead into AI coin search or wishlist entries.
 - **Checklist sets** — Sets made from the commemorative catalogue already show what is missing from a series.
 
 ## Related Features

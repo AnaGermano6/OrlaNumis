@@ -47,33 +47,6 @@ func (h *AIJobHandler) Analyze(c *gin.Context) {
 	c.JSON(http.StatusAccepted, services.AIJobSubmissionResponse{Job: *job})
 }
 
-// EstimateValue enqueues an AI value estimate for a coin.
-//
-//	@Summary		Queue coin value estimate
-//	@Description	Queues asynchronous AI-powered current value estimation for a coin owned by the authenticated user.
-//	@Tags			Agent
-//	@Produce		json
-//	@Param			id	path		int	true	"Coin ID"
-//	@Success		202	{object}	services.AIJobSubmissionResponse
-//	@Failure		400	{object}	ErrorResponse
-//	@Failure		401	{object}	ErrorResponse
-//	@Failure		404	{object}	ErrorResponse
-//	@Failure		500	{object}	ErrorResponse
-//	@Security		BearerAuth
-//	@Router			/coins/{id}/estimate-value [post]
-func (h *AIJobHandler) EstimateValue(c *gin.Context) {
-	coinID, ok := parseUintParam(c, "id")
-	if !ok {
-		return
-	}
-	job, _, err := h.service.EnqueueValueEstimate(c.GetUint("userId"), coinID)
-	if err != nil {
-		h.respondJobError(c, err)
-		return
-	}
-	c.JSON(http.StatusAccepted, services.AIJobSubmissionResponse{Job: *job})
-}
-
 // Grade enqueues AI coin grading for a coin.
 //
 //	@Summary		Queue coin grading

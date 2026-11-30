@@ -15,7 +15,7 @@
         >
           <span class="font-medium text-text-primary">{{ t(CONTINENT_LABEL_KEYS[row.continent]) }}</span>
           <span class="text-chip text-text-secondary">
-            {{ t('map.country.countries', { count: row.places }) }} · {{ t('map.country.coins', { count: row.coins }) }}<template v-if="row.value > 0"> · {{ formatCurrency(row.value) }}</template>
+            {{ t('map.country.countries', { count: row.places }) }} · {{ mapT(kind, 'map.country.coins', { count: row.coins }) }}<template v-if="row.value > 0"> · {{ formatCurrency(row.value) }}</template>
           </span>
         </button>
       </li>
@@ -27,15 +27,18 @@
 // Places, coins and value by continent; choosing a continent narrows the
 // list of countries to it and zooms the map there.
 import { t } from '@/i18n'
+import { mapT, type MapKind } from '@/utils/mapText'
 import { CONTINENT_LABEL_KEYS, type ContinentTotals } from '@/utils/collectionMap'
 import type { Continent } from '@/utils/mapGeography'
 import { formatCurrency } from '@/utils/format'
 
-defineProps<{
+withDefaults(defineProps<{
   totals: ContinentTotals[]
   /** The chosen continent, or ''. */
   selected: Continent | 'other' | ''
-}>()
+  /** Coins or banknotes: says "notas" for banknotes. */
+  kind?: MapKind
+}>(), { kind: 'coin' })
 
 const emit = defineEmits<{ select: [continent: Continent | 'other' | ''] }>()
 </script>

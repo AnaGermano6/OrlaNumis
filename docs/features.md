@@ -9,7 +9,7 @@ The interface is in English and European Portuguese (pt-PT). Every value is kept
 - **Coin gallery** — search, and filters of the same size in equal columns: face value, sort, view by (country, year, rarity, presentation), country (including extinct countries), coin type, presentation, rarity, set, grid or list, obverse or reverse. → [Collection Management](features/collection-management.md)
 - **Banknotes** — their own form and gallery.
 - **Collection overview** — totals, highlights, the releases and the duplicates to trade.
-- **Coin details** — numismatic fields, quantity, images, catalog references, Numista market value, sets, activity journal and timeline. → [Coin Details](features/coin-details.md)
+- **Coin details** — numismatic fields, quantity, images, catalog references, Numista market value, sets and timeline. → [Coin Details](features/coin-details.md)
 - **Select mode** — add several coins to a set, or delete them. → [Bulk Operations](features/bulk-operations.md)
 
 ## Adding coins
@@ -22,7 +22,7 @@ The interface is in English and European Portuguese (pt-PT). Every value is kept
 
 ## Wish list
 
-Coins you want to buy, a link to a dealer page turned into a wishlist coin, availability checks, saved search alerts with a review queue, and **Mark as purchased** to move a coin into the collection. → [Wish List](features/wish-list.md)
+Coins you want to buy, a link to a dealer page turned into a wishlist coin, scheduled availability checks of their listings, and **Mark as purchased** to move a coin into the collection. → [Wish List](features/wish-list.md)
 
 ## Sets
 

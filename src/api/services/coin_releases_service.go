@@ -62,7 +62,7 @@ type MintReleaseSource interface {
 
 // CoinRelease is a coin the ECB lists or a mint sells, issued lately or to come.
 type CoinRelease struct {
-	Source string `json:"source" enums:"ecb,incm,mdp,moe,numista"`
+	Source string `json:"source" enums:"ecb,incm,mdp,moe,cfn,numista"`
 	Kind   string `json:"kind" enums:"commemorative,collector"`
 	// Country is the issuing country's ISO code ("PT"); "" for a joint issue
 	// of the euro area countries.
@@ -615,6 +615,9 @@ func withNumistaTwoEuroCoins(coins, numista []CoinRelease) []CoinRelease {
 	for _, coin := range numista {
 		if !listed[coin.Country+coin.From[:4]] {
 			coins = append(coins, coin)
+		} else {
+			// A mint's €2 coin that is one of Numista's is known by its type as well.
+			knownToMint(coins, coin)
 		}
 	}
 	return coins
@@ -622,7 +625,8 @@ func withNumistaTwoEuroCoins(coins, numista []CoinRelease) []CoinRelease {
 
 // withNumistaCollectorCoins adds to coins Numista's collector coins of the
 // countries whose mint the app does not read (the mints' have theirs, with
-// their pictures).
+// their pictures); a mint's coin that is one of Numista's is known by its
+// type as well, so that the collection's coin linked to it is found.
 func (s *CoinReleasesService) withNumistaCollectorCoins(coins, numista []CoinRelease) []CoinRelease {
 	read := map[string]bool{}
 	for _, mint := range s.mints {
@@ -631,6 +635,8 @@ func (s *CoinReleasesService) withNumistaCollectorCoins(coins, numista []CoinRel
 	for _, coin := range numista {
 		if !read[coin.Country] {
 			coins = append(coins, coin)
+		} else {
+			knownToMint(coins, coin)
 		}
 	}
 	return coins
@@ -884,19 +890,30 @@ func knownToMintBy(coins []CoinRelease, coin CoinRelease, nameWords func(string)
 	if len(words) == 0 {
 		return false
 	}
+	// Of the mint's coins that share enough words, the one sharing most, and
+	// then naming least besides: "Superman" is "DC COMICS – Superman", not
+	// "DC COMICS – Superman Logo".
+	best, bestOverlap, bestOthers := -1, 0, 0
 	for i := range coins {
-		mint := &coins[i]
-		if !sameMintIssue(*mint, coin) {
+		if !sameMintIssue(coins[i], coin) {
 			continue
 		}
-		mintNameWords := nameWords(mint.Title)
+		mintNameWords := nameWords(coins[i].Title)
 		shorter := min(len(words), len(mintNameWords))
-		if shorter > 0 && wordOverlap(words, mintNameWords, similar) >= (shorter+1)/2 {
-			mint.Keys = append(mint.Keys, coin.Keys...)
-			return true
+		overlap := wordOverlap(words, mintNameWords, similar)
+		if shorter == 0 || overlap < (shorter+1)/2 {
+			continue
+		}
+		others := len(mintNameWords) - overlap
+		if best < 0 || overlap > bestOverlap || (overlap == bestOverlap && others < bestOthers) {
+			best, bestOverlap, bestOthers = i, overlap, others
 		}
 	}
-	return false
+	if best < 0 {
+		return false
+	}
+	coins[best].Keys = append(coins[best].Keys, coin.Keys...)
+	return true
 }
 
 // wordOverlap counts the words of other found among words.
@@ -942,7 +959,7 @@ func topicWords(name string) []string {
 }
 
 // mintReleaseSources are the mints whose catalogues the releases come from.
-var mintReleaseSources = map[string]bool{models.CoinPhotoSourceINCM: true, models.CoinPhotoSourceMDP: true, models.CoinPhotoSourceMOE: true}
+var mintReleaseSources = map[string]bool{models.CoinPhotoSourceINCM: true, models.CoinPhotoSourceMDP: true, models.CoinPhotoSourceMOE: true, models.CoinPhotoSourceCFN: true}
 
 func releaseHasFaceValue(release CoinRelease, value float64) bool {
 	if release.FaceValue == value {
@@ -1474,6 +1491,7 @@ func mintReleases(coins []mintCoin, mint MintReleaseSource, now time.Time, recen
 	since := now.AddDate(0, -mintReleaseWindowMonths, 0).Format("2006-01")
 	current := now.Format("2006-01")
 	releases := []CoinRelease{}
+	designs := []mintReleaseDesign{}
 	byDesign := map[string]int{}
 	for _, coin := range coins {
 		from, to := coin.Released, coin.Released
@@ -1491,17 +1509,20 @@ func mintReleases(coins []mintCoin, mint MintReleaseSource, now time.Time, recen
 			variant = strings.TrimSpace(title[match[2]:match[3]])
 			title = strings.TrimSpace(title[:match[0]])
 		}
-		// The design by its name and year: a mint can file its gold and silver
-		// versions apart, under the same name.
-		design := mintDesignKey(title)
+		// The design and its year: the design as the mint names it (the
+		// Monnaie de Paris files Superman, Batman and Wonder Woman under
+		// "DC COMICS"), else by its name, under which a mint can file its gold
+		// and silver versions apart.
+		design := mintReleaseDesignKey(coin.DesignKey)
 		if design == "" {
-			design = coin.DesignKey
+			design = mintDesignKey(title)
 		}
 		key := fmt.Sprintf("%s|%d", design, coin.Year)
 		at, seen := byDesign[key]
 		if !seen {
 			at = len(releases)
 			byDesign[key] = at
+			designs = append(designs, mintReleaseDesign{design: design, title: title, coinPhoto: coin.CoinPhoto})
 			releases = append(releases, CoinRelease{
 				Source:        mint.Source(),
 				Kind:          CoinReleaseKindCollector,
@@ -1519,9 +1540,17 @@ func mintReleases(coins []mintCoin, mint MintReleaseSource, now time.Time, recen
 		release.SpecialFinish = release.SpecialFinish && isSpecialFinishCoin(coin)
 		if variant != "" {
 			release.Variants = append(release.Variants, variant)
-		} else {
-			// The plain edition is the one to show and open.
+		}
+		switch {
+		case variant == "" && (coin.CoinPhoto || !designs[at].coinPhoto):
+			// The plain edition is the one to show and open, unless only
+			// another version's photo shows the coin itself.
 			release.Title, release.ImageURL, release.PageURL = title, mint.Thumbnail(releasePicture(mint, coin)), coin.PageURL
+			designs[at].coinPhoto = coin.CoinPhoto
+		case coin.CoinPhoto && !designs[at].coinPhoto:
+			// A photo of the coin rather than of its card or box.
+			release.ImageURL = mint.Thumbnail(releasePicture(mint, coin))
+			designs[at].coinPhoto = true
 		}
 		if from < release.From {
 			release.From, release.To = from, to
@@ -1533,6 +1562,7 @@ func mintReleases(coins []mintCoin, mint MintReleaseSource, now time.Time, recen
 			release.Metals = append(release.Metals, metal)
 		}
 	}
+	withDesignNames(releases, designs)
 	for i := range releases {
 		releases[i].Upcoming = releaseUpcoming(releases[i].From, releases[i].To, current)
 		releases[i].Variants = uniqueStrings(releases[i].Variants)
@@ -1545,6 +1575,82 @@ func mintReleases(coins []mintCoin, mint MintReleaseSource, now time.Time, recen
 	}
 	sortReleases(releases)
 	return releases
+}
+
+// mintReleaseDesignKey is a mint's key of a design without its metal: the
+// design's gold and silver versions are one design.
+func mintReleaseDesignKey(key string) string {
+	var words []string
+	for _, word := range uniqueStrings(strings.Fields(key)) {
+		if !releaseGold.MatchString(word) && !releaseSilver.MatchString(word) {
+			words = append(words, word)
+		}
+	}
+	return strings.Join(words, " ")
+}
+
+// mintReleaseDesign is what mintReleases knows of a release's design: its
+// key and title, and whether its photo shows the coin itself.
+type mintReleaseDesign struct {
+	design, title string
+	coinPhoto     bool
+}
+
+// withDesignNames tells apart the designs a mint sells under one title in a
+// year: each is named by its own words besides the title's ("DC COMICS –
+// Superman and Lex Luthor", "Notre-Dame de Paris – Commemorative"); the
+// one with none keeps the title alone.
+func withDesignNames(releases []CoinRelease, designs []mintReleaseDesign) {
+	count := map[string]int{}
+	key := func(i int) string {
+		return strings.ToLower(designs[i].title) + "|" + releases[i].From[:4]
+	}
+	for i := range releases {
+		count[key(i)]++
+	}
+	for i := range releases {
+		if count[key(i)] < 2 {
+			continue
+		}
+		if extra := designExtraWords(designs[i].title, designs[i].design); len(extra) > 0 {
+			releases[i].Title = designs[i].title + " – " + designTitleCase(extra)
+		}
+	}
+}
+
+// designExtraWords are the words of a design's key its title does not have;
+// a face value in the key ("2 holy year") is on the coin's card already.
+func designExtraWords(title, design string) []string {
+	inTitle := map[string]bool{}
+	for _, word := range strings.FieldsFunc(foldASCII(title), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
+		inTitle[word] = true
+	}
+	var extra []string
+	for _, word := range strings.Fields(design) {
+		if _, err := strconv.ParseFloat(word, 64); err != nil && !inTitle[word] {
+			extra = append(extra, word)
+		}
+	}
+	return extra
+}
+
+// designSmallWords stay in lower case inside a design's name.
+var designSmallWords = map[string]bool{"and": true, "with": true, "of": true, "the": true, "on": true, "to": true, "in": true, "de": true, "du": true, "des": true, "la": true, "le": true, "et": true, "en": true}
+
+// designTitleCase writes a design's words as a name: "superman and lex
+// luthor" is "Superman and Lex Luthor".
+func designTitleCase(words []string) string {
+	named := make([]string, len(words))
+	for i, word := range words {
+		if i > 0 && designSmallWords[word] {
+			named[i] = word
+			continue
+		}
+		runes := []rune(word)
+		runes[0] = unicode.ToUpper(runes[0])
+		named[i] = string(runes)
+	}
+	return strings.Join(named, " ")
 }
 
 // The kinds of metal of a release (see CoinRelease.Metals).

@@ -1,5 +1,6 @@
 <template>
-  <div class="container">
+  <!-- Wider on a computer: the filters' column beside the banknotes takes room. -->
+  <div class="container" :class="{ '!max-w-[1440px]': !isMobile }">
     <DesktopPageContext :title="t('banknotes.title')">
       <template #actions>
         <AppIconButton :title="selectLabel" :active="selectMode" @click="toggleSelectMode">
@@ -50,9 +51,12 @@
         v-model:group-by="groupBy"
         v-model:country="country"
         v-model:classification="classification"
+        :era="era"
+        @update:era="chooseEra"
         v-model:layout="layout"
         :country-choices="countryChoices"
         :classifications="classifications"
+        :era-options="eraOptions"
         stacked
       />
       <button type="button" class="btn btn-secondary btn-sm w-full justify-center" @click="showExport = true">
@@ -60,116 +64,125 @@
       </button>
     </MobileFilterBar>
 
-    <!-- As the coin gallery's: the search with grid or list, then the filters,
-         kept in sight under the top bar while the banknotes scroll. -->
-    <div v-else class="container-bleed sticky top-[60px] z-(--z-sticky) bg-surface pb-2" data-testid="banknotes-search-card">
-      <div class="mb-4 flex flex-col gap-4 rounded-md border border-border-subtle bg-card p-4 shadow-card">
-        <div class="flex flex-wrap items-center gap-3">
-          <SearchBar v-model="search" class="!max-w-none min-w-64 flex-1" box :placeholder="t('banknotes.searchPlaceholder')" />
-          <ViewToggle
-            :model-value="layout"
-            :options="layoutOptions"
-            :label="t('collection.view.layout')"
-            test-id-prefix="banknotes-layout"
-            @update:model-value="layout = $event ?? 'grid'"
-          />
-          <ClearFiltersButton v-if="activeFilterCount" @clear="clearFilters" />
-        </div>
+    <!-- On a wider screen, as the coin gallery's: the search, grid or list and
+         the filters in a column beside the banknotes, kept in sight while they scroll. -->
+    <div :class="isMobile ? '' : 'grid grid-cols-[15rem_minmax(0,1fr)] items-start gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]'" data-testid="banknotes-layout-columns">
+      <aside
+        v-if="!isMobile"
+        class="sticky top-[76px] flex max-h-[calc(100dvh-92px)] min-w-0 flex-col gap-4 overflow-y-auto rounded-md border border-border-subtle bg-card p-4 shadow-card"
+        :aria-label="t('collection.menu.filters')"
+        data-testid="banknotes-search-card"
+      >
+        <SearchBar v-model="search" class="!max-w-none w-full" box :placeholder="t('banknotes.searchPlaceholder')" />
+        <ViewToggle
+          :model-value="layout"
+          :options="layoutOptions"
+          :label="t('collection.view.layout')"
+          test-id-prefix="banknotes-layout"
+          @update:model-value="layout = $event ?? 'grid'"
+        />
+        <ClearFiltersButton v-if="activeFilterCount" class="self-start" @clear="clearFilters" />
         <BanknoteFilters
           v-model:sort-key="sortKey"
           v-model:group-by="groupBy"
           v-model:country="country"
           v-model:classification="classification"
+          :era="era"
+          @update:era="chooseEra"
           v-model:layout="layout"
           :country-choices="countryChoices"
           :classifications="classifications"
+          :era-options="eraOptions"
           :show-layout="false"
+          stacked
         />
-      </div>
-    </div>
+      </aside>
 
-    <!-- Opened from the Collection page's duplicates to trade, its banknotes by
+      <div class="min-w-0">
+        <!-- Opened from the Collection page's duplicates to trade, its banknotes by
          circulation, or the statistics' banknotes without a grade. -->
-    <div v-if="repeated || circulation || ungraded" class="mb-3 flex flex-wrap items-center gap-2">
-      <button
-        v-if="circulation"
-        type="button"
-        class="chip active inline-flex items-center gap-1"
-        :aria-label="t('collection.activeFilters.remove', { filter: circulationLabel })"
-        data-testid="banknotes-filter-circulation"
-        @click="clearCirculation"
-      >
-        {{ circulationLabel }} <X :size="12" aria-hidden="true" />
-      </button>
-      <button
-        v-if="repeated"
-        type="button"
-        class="chip active inline-flex items-center gap-1"
-        :aria-label="t('collection.activeFilters.remove', { filter: t('banknotes.repeatedOnly') })"
-        data-testid="banknotes-filter-repeated"
-        @click="clearRepeated"
-      >
-        {{ t('banknotes.repeatedOnly') }} <X :size="12" aria-hidden="true" />
-      </button>
-      <button
-        v-if="ungraded"
-        type="button"
-        class="chip active inline-flex items-center gap-1"
-        :aria-label="t('collection.activeFilters.remove', { filter: t('collection.activeFilters.ungraded') })"
-        data-testid="banknotes-filter-ungraded"
-        @click="clearUngraded"
-      >
-        {{ t('collection.activeFilters.ungraded') }} <X :size="12" aria-hidden="true" />
-      </button>
-    </div>
-
-    <div v-if="loading" class="loading-overlay">
-      <div class="spinner"></div>
-      <p>{{ t('collection.loading') }}</p>
-    </div>
-    <p v-else-if="failed" class="text-body text-text-secondary" role="alert">{{ t('banknotes.failed') }}</p>
-    <template v-else-if="banknotes.length">
-      <!-- Select mode: every banknote shown, or none, at once. -->
-      <div v-if="selectMode" class="mb-3 flex items-center gap-2" data-testid="banknotes-select-bar">
-        <button type="button" class="btn btn-sm btn-secondary" @click="selectAll">{{ t('collection.selectAll') }}</button>
-        <button type="button" class="btn btn-sm btn-secondary" @click="deselectAll">{{ t('collection.deselectAll') }}</button>
-        <span class="ml-2 text-body text-text-secondary" data-testid="banknotes-selected-count">{{ t('collection.selectedCount', { count: selectedIds.size }) }}</span>
-      </div>
-      <!-- All in one list, or by country, monetary system, year or rarity, as the coin gallery. -->
-      <section v-for="group in groups" :key="group.key" class="mb-8 last:mb-0" :aria-label="groupBy === 'none' ? t('banknotes.groupNone') : group.label" data-testid="banknotes-group">
-        <h2 v-if="groupBy !== 'none'" class="mb-3 flex items-baseline gap-2 border-b border-border-subtle pb-1 font-display text-lg font-medium text-heading">
-          <span v-if="groupBy === 'country' && hasCountryFlag(group.label)" class="font-sans" aria-hidden="true" data-testid="group-flag"><CountryFlag :country="group.label" /></span>
-          {{ group.label }}
-          <span class="font-sans text-chip font-normal text-text-muted">{{ t('banknotes.groupCount', { count: group.coins.length }) }}</span>
-        </h2>
-        <CoinListTable
-          v-if="layout === 'list'"
-          :coins="group.coins"
-          :show-presentation="false"
-          :selectable="selectMode"
-          :selected-ids="selectedIds"
-          @toggle-select="toggleSelect"
-        />
-        <div v-else class="coins-grid" data-testid="banknotes-grid">
-          <CoinCard
-            v-for="banknote in group.coins"
-            :key="banknote.id"
-            :coin="banknote"
-            :selectable="selectMode"
-            :selected="selectedIds.has(banknote.id)"
-            @toggle-select="toggleSelect"
-          />
+        <div v-if="repeated || circulation || ungraded" class="mb-3 flex flex-wrap items-center gap-2">
+          <button
+            v-if="circulation"
+            type="button"
+            class="chip active inline-flex items-center gap-1"
+            :aria-label="t('collection.activeFilters.remove', { filter: circulationLabel })"
+            data-testid="banknotes-filter-circulation"
+            @click="clearCirculation"
+          >
+            {{ circulationLabel }} <X :size="12" aria-hidden="true" />
+          </button>
+          <button
+            v-if="repeated"
+            type="button"
+            class="chip active inline-flex items-center gap-1"
+            :aria-label="t('collection.activeFilters.remove', { filter: t('banknotes.repeatedOnly') })"
+            data-testid="banknotes-filter-repeated"
+            @click="clearRepeated"
+          >
+            {{ t('banknotes.repeatedOnly') }} <X :size="12" aria-hidden="true" />
+          </button>
+          <button
+            v-if="ungraded"
+            type="button"
+            class="chip active inline-flex items-center gap-1"
+            :aria-label="t('collection.activeFilters.remove', { filter: t('collection.activeFilters.ungraded') })"
+            data-testid="banknotes-filter-ungraded"
+            @click="clearUngraded"
+          >
+            {{ t('collection.activeFilters.ungraded') }} <X :size="12" aria-hidden="true" />
+          </button>
         </div>
-      </section>
-      <p v-if="banknotes.length < total" class="mt-4 text-body text-text-secondary" role="status">{{ t('collection.groups.truncated', { shown: banknotes.length, total }) }}</p>
-    </template>
-    <div v-else class="empty-state" data-testid="banknotes-empty">
-      <h3>{{ filtered ? t('banknotes.empty.noMatchTitle') : t('banknotes.empty.title') }}</h3>
-      <p>{{ filtered ? t('banknotes.empty.noMatchBody') : t('banknotes.empty.body') }}</p>
-    </div>
 
-    <!-- Room at the end: on a phone, above the floating buttons. -->
-    <div :class="isMobile ? 'h-32' : 'h-16'" aria-hidden="true"></div>
+        <div v-if="loading" class="loading-overlay">
+          <div class="spinner"></div>
+          <p>{{ t('collection.loading') }}</p>
+        </div>
+        <p v-else-if="failed" class="text-body text-text-secondary" role="alert">{{ t('banknotes.failed') }}</p>
+        <template v-else-if="banknotes.length">
+          <!-- Select mode: every banknote shown, or none, at once. -->
+          <div v-if="selectMode" class="mb-3 flex items-center gap-2" data-testid="banknotes-select-bar">
+            <button type="button" class="btn btn-sm btn-secondary" @click="selectAll">{{ t('collection.selectAll') }}</button>
+            <button type="button" class="btn btn-sm btn-secondary" @click="deselectAll">{{ t('collection.deselectAll') }}</button>
+            <span class="ml-2 text-body text-text-secondary" data-testid="banknotes-selected-count">{{ t('collection.selectedCount', { count: selectedIds.size }) }}</span>
+          </div>
+          <!-- All in one list, or by country, monetary system, year or rarity, as the coin gallery. -->
+          <section v-for="group in groups" :key="group.key" class="mb-8 last:mb-0" :aria-label="groupBy === 'none' ? t('banknotes.groupNone') : group.label" data-testid="banknotes-group">
+            <h2 v-if="groupBy !== 'none'" class="mb-3 flex items-baseline gap-2 border-b border-border-subtle pb-1 font-display text-lg font-medium text-heading">
+              <span v-if="groupBy === 'country' && hasCountryFlag(group.label)" class="font-sans" aria-hidden="true" data-testid="group-flag"><CountryFlag :country="group.label" /></span>
+              {{ group.label }}
+              <span class="font-sans text-chip font-normal text-text-muted">{{ t('banknotes.groupCount', { count: group.coins.length }) }}</span>
+            </h2>
+            <CoinListTable
+              v-if="layout === 'list'"
+              :coins="group.coins"
+              :show-presentation="false"
+              :selectable="selectMode"
+              :selected-ids="selectedIds"
+              @toggle-select="toggleSelect"
+            />
+            <div v-else class="coins-grid" data-testid="banknotes-grid">
+              <CoinCard
+                v-for="banknote in group.coins"
+                :key="banknote.id"
+                :coin="banknote"
+                :selectable="selectMode"
+                :selected="selectedIds.has(banknote.id)"
+                @toggle-select="toggleSelect"
+              />
+            </div>
+          </section>
+          <p v-if="banknotes.length < total" class="mt-4 text-body text-text-secondary" role="status">{{ t('collection.groups.truncated', { shown: banknotes.length, total }) }}</p>
+        </template>
+        <div v-else class="empty-state" data-testid="banknotes-empty">
+          <h3>{{ filtered ? t('banknotes.empty.noMatchTitle') : t('banknotes.empty.title') }}</h3>
+          <p>{{ filtered ? t('banknotes.empty.noMatchBody') : t('banknotes.empty.body') }}</p>
+        </div>
+
+        <!-- Room at the end: on a phone, above the floating buttons. -->
+        <div :class="isMobile ? 'h-32' : 'h-16'" aria-hidden="true"></div>
+      </div>
+    </div>
 
     <BulkActionBar kind="banknote" :visible="selectMode && selectedIds.size > 0" :selected-count="selectedIds.size" @set="showSetPicker = true" @delete="deleteSelected" />
     <BulkSetPickerModal :open="showSetPicker" :sets="standardSets" @select="addSelectedToSet" @close="showSetPicker = false" />
@@ -186,7 +199,7 @@
 // adds a banknote.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { bulkAction, getCoinCountries, getCoins, getCollectionSummary, getSets, type CoinCountryCount, type CollectionClassification } from '@/api/client'
+import { bulkAction, getCoinCountries, getCoinEras, getCoins, getCollectionSummary, getSets, type CoinCountryCount, type CoinEraCount, type CollectionClassification } from '@/api/client'
 import { normalizeCoinSetType, type Coin, type CollectionSetOption } from '@/types'
 import { CheckSquare, FileSpreadsheet, LayoutGrid, List, X } from 'lucide-vue-next'
 import BulkActionBar from '@/components/BulkActionBar.vue'
@@ -232,8 +245,11 @@ const { isMobile } = useLayout()
 const menuOpen = ref(false)
 
 const search = ref('')
-// A country, or one that no longer exists, from the extinct countries' page: "?extinct=ussr".
-const country = ref(typeof route.query.extinct === 'string' && route.query.extinct ? extinctCountryFilter(route.query.extinct) : '')
+// A country, from the collection's map ("?country=Portugal"), or one that no
+// longer exists, from the extinct countries' page ("?extinct=ussr").
+const country = ref(typeof route.query.extinct === 'string' && route.query.extinct
+  ? extinctCountryFilter(route.query.extinct)
+  : typeof route.query.country === 'string' ? route.query.country : '')
 // Only the banknotes held more than once: "?repeated=true".
 const repeated = ref(route.query.repeated === 'true')
 // Only those still legal tender, or no longer: "?circulation=current" or "demonetized".
@@ -242,6 +258,9 @@ const circulation = ref<'' | 'current' | 'demonetized'>(route.query.circulation 
 const ungraded = ref(route.query.ungraded === 'true')
 const circulationLabel = computed(() => (circulation.value === 'demonetized' ? t('banknotes.demonetizedOnly') : t('banknotes.currentOnly')))
 const classification = ref('')
+// One era, from the filters or the statistics' eras: "?era=modern".
+const era = ref(typeof route.query.era === 'string' ? route.query.era : '')
+const eraOptions = ref<CoinEraCount[]>([])
 const classifications = ref<CollectionClassification[]>([])
 const groupBy = ref<BanknoteGrouping>(readGroupBy())
 const sortKey = ref('updated_at_desc')
@@ -258,9 +277,9 @@ const countryChoices = computed((): CountrySelectOption[] => [
   ...(extinctQuery(country.value) ? [{ value: country.value, label: extinctCountryName(extinctQuery(country.value)) }] : []),
   ...countries.value.map((option) => ({ value: option.country, label: `${option.country} (${option.count})`, country: option.country })),
 ])
-const filtered = computed(() => Boolean(search.value.trim() || country.value || repeated.value || circulation.value || ungraded.value || classification.value))
+const filtered = computed(() => Boolean(search.value.trim() || country.value || repeated.value || circulation.value || ungraded.value || classification.value || era.value))
 // How many filters are on (not the search), shown on the phone's filter button.
-const activeFilterCount = computed(() => [country.value, repeated.value, circulation.value, ungraded.value, classification.value].filter(Boolean).length)
+const activeFilterCount = computed(() => [country.value, repeated.value, circulation.value, ungraded.value, classification.value, era.value].filter(Boolean).length)
 // The spreadsheet of the banknotes shown, or of the whole collection.
 const showExport = ref(false)
 // By country (by name), year (oldest first) or rarity, as the coin gallery; those without one last.
@@ -327,6 +346,7 @@ async function deleteSelected() {
     void load()
     void loadCountries()
     void loadClassifications()
+    void loadEras()
   } catch {
     await showAlert(t('banknotes.bulk.deleteFailed'), { title: t('common.error') })
   }
@@ -363,10 +383,20 @@ function clearRepeated() {
   void router.replace({ query })
 }
 
+// Another era chosen: the address no longer keeps the one the statistics opened it with.
+function chooseEra(value: string) {
+  era.value = value
+  if (route.query.era === undefined) return
+  const query = { ...route.query }
+  delete query.era
+  void router.replace({ query })
+}
+
 /** Every filter off, those the address brought too; the search and the order stay. */
 function clearFilters() {
   country.value = ''
   classification.value = ''
+  era.value = ''
   repeated.value = false
   circulation.value = ''
   ungraded.value = false
@@ -375,6 +405,8 @@ function clearFilters() {
   delete query.circulation
   delete query.ungraded
   delete query.extinct
+  delete query.country
+  delete query.era
   void router.replace({ query })
 }
 
@@ -424,6 +456,7 @@ function listParams() {
     circulation: circulation.value || undefined,
     ungraded: ungraded.value ? 'true' : undefined,
     classification: classification.value || undefined,
+    era: era.value || undefined,
     sort,
     order,
   }
@@ -467,6 +500,15 @@ async function loadCountries() {
   }
 }
 
+// The banknotes' eras, for their filter.
+async function loadEras() {
+  try {
+    eraOptions.value = (await getCoinEras('banknote')).data ?? []
+  } catch {
+    eraOptions.value = []
+  }
+}
+
 // Numista's kinds of banknote in the collection, from its cached types.
 async function loadClassifications() {
   try {
@@ -481,12 +523,16 @@ watch(search, () => {
   clearTimeout(searchTimer)
   searchTimer = setTimeout(() => void load(), 300)
 })
-watch([country, sortKey, repeated, circulation, ungraded, classification], () => void load())
-// Another country chosen: the address no longer keeps the extinct one.
+watch([country, sortKey, repeated, circulation, ungraded, classification, era], () => void load())
+
+// Another country chosen: the address no longer keeps the one it opened with.
 watch(country, (value) => {
-  if (route.query.extinct && !isExtinctFilter(value)) {
+  const staleExtinct = Boolean(route.query.extinct) && !isExtinctFilter(value)
+  const staleCountry = typeof route.query.country === 'string' && route.query.country !== value
+  if (staleExtinct || staleCountry) {
     const query = { ...route.query }
-    delete query.extinct
+    if (staleExtinct) delete query.extinct
+    if (staleCountry) delete query.country
     void router.replace({ query })
   }
 })
@@ -495,6 +541,7 @@ onMounted(() => {
   void load()
   void loadCountries()
   void loadClassifications()
+  void loadEras()
 })
 onBeforeUnmount(() => {
   clearTimeout(searchTimer)

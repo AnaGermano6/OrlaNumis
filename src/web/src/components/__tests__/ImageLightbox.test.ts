@@ -23,6 +23,17 @@ vi.mock('@/api/client', () => ({
 }))
 
 describe('ImageLightbox', () => {
+  it('asks the page to remove the photo, only when the page offers it', async () => {
+    expect(mountLightbox().find('[data-testid="lightbox-remove"]').exists()).toBe(false)
+
+    const wrapper = mountLightbox(true)
+    expect(wrapper.get('[data-testid="lightbox-remove"]').text()).toBe('Remove')
+    await wrapper.get('[data-testid="lightbox-remove"]').trigger('click')
+    expect(wrapper.emitted('remove')).toHaveLength(1)
+    // The page removes it, not the viewer.
+    expect(mocks.deleteImage).not.toHaveBeenCalled()
+  })
+
   beforeEach(() => {
     mocks.fetchPrivateMediaBlob.mockReset()
     mocks.removeCoinBackground.mockReset()
@@ -105,13 +116,14 @@ describe('ImageLightbox', () => {
   })
 })
 
-function mountLightbox() {
+function mountLightbox(removable = false) {
   return mount(ImageLightbox, {
     props: {
       coinId: 1,
       imageId: 100,
       imagePath: '/media/test.jpg',
       imageType: 'obverse',
+      removable,
     },
     global: {
       stubs: {

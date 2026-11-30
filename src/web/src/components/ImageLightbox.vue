@@ -35,6 +35,18 @@
         </div>
 
         <div class="flex justify-end gap-2 border-t border-border-subtle bg-card px-5 py-4 max-md:flex-wrap">
+          <!-- A wrong photo is removed from the item, once the page asks. -->
+          <button
+            v-if="removable && !processedImageUrl"
+            type="button"
+            class="btn btn-ghost btn-sm mr-auto inline-flex items-center gap-1.5 hover:border-loss hover:text-loss max-md:mr-0 max-md:min-w-0 max-md:flex-1"
+            :disabled="processing"
+            data-testid="lightbox-remove"
+            @click="emit('remove')"
+          >
+            <Trash2 :size="16" />
+            {{ t('photos.remove') }}
+          </button>
           <button
             v-if="!processedImageUrl"
             class="btn btn-primary btn-sm inline-flex items-center gap-1.5 max-md:min-w-0 max-md:flex-1"
@@ -70,7 +82,7 @@
 
 <script setup lang="ts">
 import { ref, onUnmounted } from 'vue'
-import { X, Eraser, RotateCcw, Save } from 'lucide-vue-next'
+import { X, Eraser, RotateCcw, Save, Trash2 } from 'lucide-vue-next'
 import { uploadImage, deleteImage } from '@/api/client'
 import AuthenticatedImage from '@/components/AuthenticatedImage.vue'
 import { removeCoinBackground } from '@/utils/backgroundRemoval'
@@ -84,11 +96,15 @@ const props = defineProps<{
   imageId: number
   imagePath: string
   imageType: string
+  /** Offers to remove the photo; the page removes it (see the remove event). */
+  removable?: boolean
 }>()
 
 const emit = defineEmits<{
   close: []
   saved: []
+  /** The user wants the photo removed. */
+  remove: []
 }>()
 
 const processing = ref(false)

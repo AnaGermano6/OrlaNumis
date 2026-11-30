@@ -26,6 +26,7 @@ const messages: Messages['banknoteForm'] = {
     normal: 'Normal',
     replacement: 'Nota de substituição (estrela)',
     specimen: 'Espécime',
+    souvenir: 'Nota souvenir (0 euro)',
   },
   signatures: 'Assinaturas',
   signaturesPlaceholder: 'Os signatários, como na nota',

@@ -56,7 +56,7 @@ func (s *CoinCirculationService) Classify(userID uint) (CoinCirculation, error) 
 	result := CoinCirculation{Current: []uint{}, Demonetized: []uint{}, NonCirculating: []uint{}, Unknown: []uint{}, Commemorative: []uint{}, Regular: []uint{}, CommemorativeUnknown: []uint{}, Classifications: map[string]*CoinClassification{}}
 	for _, ref := range refs {
 		facts, typeKnown := s.typeFacts(ref.NumistaTypeID)
-		known := coinFacts(facts, typeKnown, ref.Country, ref.Year, ref.Circulation)
+		known := coinFacts(facts, typeKnown, ref.Country, ref.Year, ref.Circulation, ref.NoteVariant)
 		switch {
 		case !known.commemorativeKnown:
 			result.CommemorativeUnknown = append(result.CommemorativeUnknown, ref.CoinID)
@@ -101,8 +101,9 @@ type knownFacts struct {
 // coinFacts tells whether a coin is demonetized and whether it is
 // commemorative: as set by hand on the coin, else as Numista says of its type;
 // coins of countries that no longer exist are not legal tender (a colony's
-// by its year).
-func coinFacts(facts NumistaTypeFacts, typeKnown bool, country string, year *int, circulation string) knownFacts {
+// by its year). A souvenir note (a 0 euro note) was printed for collectors
+// and was never legal tender: neither current nor demonetized.
+func coinFacts(facts NumistaTypeFacts, typeKnown bool, country string, year *int, circulation, noteVariant string) knownFacts {
 	if setting, ok := models.CoinCirculationFacts(circulation); ok {
 		return knownFacts{
 			demonetized: setting.Demonetized, legalTenderKnown: true, nonCirculating: setting.NonCirculating,
@@ -113,6 +114,10 @@ func coinFacts(facts NumistaTypeFacts, typeKnown bool, country string, year *int
 		commemorative: facts.Commemorative, commemorativeKnown: typeKnown,
 		// Numista's "non-circulating coins": issued for collectors.
 		nonCirculating: typeKnown && NumistaClassificationKey(facts.Classification) == ClassificationNonCirculating,
+	}
+	if noteVariant == models.NoteVariantSouvenir {
+		known.nonCirculating = true
+		return known
 	}
 	switch {
 	case typeKnown && facts.Demonetized != nil:
@@ -157,9 +162,9 @@ func (s *CoinCirculationService) Status(coin *models.Coin) CoinStatus {
 		}
 	}
 	facts, typeKnown := s.typeFacts(numistaTypeID)
-	known := coinFacts(facts, typeKnown, coin.Country, coin.Year, coin.Circulation)
+	known := coinFacts(facts, typeKnown, coin.Country, coin.Year, coin.Circulation, coin.NoteVariant)
 	status := CoinStatus{Manual: known.manual}
-	if known.manual || typeKnown {
+	if known.manual || typeKnown || coin.NoteVariant == models.NoteVariantSouvenir {
 		nonCirculating := known.nonCirculating
 		status.NonCirculating = &nonCirculating
 	}

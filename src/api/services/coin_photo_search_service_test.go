@@ -241,3 +241,101 @@ const ukraineCommonsResponse = `{"query": {"pages": [
 	{"title": "File:Ukraine 5 kopiyok 1992.jpg", "index": 4, "imageinfo": [{"mime": "image/jpeg", "url": "https://upload.wikimedia.org/wikipedia/commons/d/d1/K5-1992.jpg",
 		"extmetadata": {"Categories": {"value": "Coins of Ukraine|1992 coins"}}}]}
 ]}}`
+
+// fakeMintSource is a mint whose whole catalogue the photo search reads.
+type fakeMintSource struct {
+	fakeMint
+	credit string
+}
+
+func (m fakeMintSource) Credit() string { return m.credit }
+func (m fakeMintSource) Match(_ context.Context, query MintPhotoQuery) (*MintPhoto, error) {
+	coin := matchMintCoin(m.coins, query)
+	if coin == nil {
+		return nil, nil
+	}
+	return &MintPhoto{Title: coin.Title, Obverse: coin.Obverse, Reverse: coin.Reverse, PageURL: coin.PageURL}, nil
+}
+func (m fakeMintSource) Confirm(_ context.Context, photo *MintPhoto) *MintPhoto { return photo }
+
+// The Monnaie de Paris's €10 coins of 2025: six of Superman, others besides.
+var dcComicsCoins = []mintCoin{
+	{Title: "DC COMICS", DesignKey: "dc comics superman", OtherTitles: []string{"dc comics superman"}, Value: 10, Metal: "silver", Variant: "Prata", Year: 2025, PageURL: "https://mdp/superman", Obverse: "https://mdp/superman.jpg"},
+	{Title: "DC COMICS", DesignKey: "dc comics superman logo", OtherTitles: []string{"dc comics superman logo"}, Value: 10, Metal: "silver", Variant: "Prata", Year: 2025, PageURL: "https://mdp/superman-logo", Obverse: "https://mdp/superman-logo.jpg"},
+	{Title: "DC COMICS", DesignKey: "dc comics batman logo", OtherTitles: []string{"dc comics batman logo"}, Value: 10, Metal: "silver", Variant: "Prata", Year: 2025, PageURL: "https://mdp/batman-logo", Obverse: "https://mdp/batman-logo.jpg"},
+	{Title: "DC COMICS", DesignKey: "dc comics superman man steel", OtherTitles: []string{"dc comics superman man steel"}, Value: 10, Metal: "silver", Variant: "Prata", Year: 2025, PageURL: "https://mdp/man-of-steel", Obverse: "https://mdp/man-of-steel.jpg"},
+	{Title: "Disney animation classics", DesignKey: "disney animation classics pinocchio", Value: 10, Metal: "silver", Variant: "Prata", Year: 2025, PageURL: "https://mdp/pinocchio", Obverse: "https://mdp/pinocchio.jpg"},
+	{Title: "DC COMICS", DesignKey: "dc comics superman honor", Value: 500, Metal: "gold", Variant: "Ouro", Year: 2025, PageURL: "https://mdp/honor", Obverse: "https://mdp/honor.jpg"},
+}
+
+// "Superman" and "logo" are each on several designs, both on one alone: that is the coin.
+func TestMatchMintCoin_WordsThatNameOneDesignTogether(t *testing.T) {
+	coin := matchMintCoin(dcComicsCoins, MintPhotoQuery{Year: 2025, Value: 10, Topic: "DC Comics, Superman logo"})
+	if coin == nil || coin.PageURL != "https://mdp/superman-logo" {
+		t.Fatalf("Superman logo = %+v", coin)
+	}
+	// Notre-Dame's coin of the year, not the one of the year before.
+	notreDame := append([]mintCoin{
+		{Title: "Notre-Dame de Paris", DesignKey: "notre dame paris", Value: 10, Year: 2025, PageURL: "https://mdp/nd-2025", Obverse: "https://mdp/nd-2025.jpg"},
+		{Title: "French Excellence - Notre-Dame de Paris", DesignKey: "french excellence notre dame paris", Value: 10, Year: 2024, PageURL: "https://mdp/nd-2024", Obverse: "https://mdp/nd-2024.jpg"},
+	}, dcComicsCoins...)
+	if coin := matchMintCoin(notreDame, MintPhotoQuery{Year: 2025, Value: 10, Topic: "Notre-Dame de Paris"}); coin == nil || coin.PageURL != "https://mdp/nd-2025" {
+		t.Fatalf("Notre-Dame = %+v", coin)
+	}
+	// "Superman" alone is on four designs: none is clearly the coin.
+	if coin := matchMintCoin(dcComicsCoins, MintPhotoQuery{Year: 2025, Value: 10, Topic: "Superman"}); coin != nil {
+		t.Fatalf("Superman = %+v", coin)
+	}
+}
+
+// The mint's coins of the face value and year are offered to choose from,
+// the closest first, one version each, named by their design.
+func TestMintChoices(t *testing.T) {
+	choices := mintChoices(dcComicsCoins, MintPhotoQuery{Year: 2025, Value: 10, Topic: "Superman"})
+	var names []string
+	for _, coin := range choices {
+		names = append(names, mintDesignName(coin))
+	}
+	if strings.Join(names, " | ") != "DC COMICS – Superman | DC COMICS – Superman Logo | DC COMICS – Superman Man Steel | DC COMICS – Batman Logo | Disney animation classics – Pinocchio" {
+		t.Fatalf("choices = %v", names)
+	}
+	if mintChoices(dcComicsCoins, MintPhotoQuery{Year: 2025}) != nil {
+		t.Fatal("choices without a face value")
+	}
+}
+
+// A euro coin's photos: the mint's coin clearly it, chosen already, then the
+// mint's other coins of its face value and year; Commons' photos of other
+// coins of the face value and country (Asterix's) are left out.
+func TestCoinPhotoSearch_MintChoicesAndCommonsOfTheSubject(t *testing.T) {
+	_, _, _, clock := newMarketValueFixture()
+	catalog, _, _, store := newCatalogFixture()
+	commons := &fakeCommonsClient{responses: map[string]string{}}
+	asterix := `{"query": {"pages": [
+		{"title": "File:France 10 euro coin 2025 Asterix.jpg", "index": 1, "imageinfo": [{"mime": "image/jpeg", "url": "https://upload.wikimedia.org/wikipedia/commons/a/aa/Asterix.jpg", "descriptionurl": "https://commons.wikimedia.org/wiki/File:Asterix.jpg"}]},
+		{"title": "File:France 10 euro coin 2025 Superman logo.jpg", "index": 2, "imageinfo": [{"mime": "image/jpeg", "url": "https://upload.wikimedia.org/wikipedia/commons/b/bb/Superman.jpg", "descriptionurl": "https://commons.wikimedia.org/wiki/File:Superman.jpg"}]}
+	]}}`
+	coin := CoinPhotoQuery{Query: "10 Euros (DC Comics, Superman logo) 2025 – França", Year: 2025, Country: "France", Denomination: "10 euro", Lang: "en"}
+	for _, query := range commonsPhotoQueries(coin) {
+		commons.responses[query] = asterix
+	}
+	svc := NewCoinPhotoSearchService(catalog, commons, NewNumistaResponseCache(store, clock, nil)).
+		WithMint(fakeMintSource{fakeMint: fakeMint{country: "France", source: models.CoinPhotoSourceMDP, coins: dcComicsCoins}, credit: "Monnaie de Paris"})
+
+	got := svc.SearchCoin(context.Background(), coin)
+	var urls []string
+	for _, photo := range got.Photos {
+		urls = append(urls, photo.ImageURL)
+	}
+	// Superman's and Batman's other designs share two of the coin's words, Pinocchio none.
+	want := []string{"https://mdp/superman-logo.jpg", "https://mdp/superman.jpg", "https://mdp/batman-logo.jpg", "https://mdp/man-of-steel.jpg", "https://mdp/pinocchio.jpg", "https://upload.wikimedia.org/wikipedia/commons/b/bb/Superman.jpg"}
+	if strings.Join(urls, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("photos:\n%s\nwant:\n%s", strings.Join(urls, "\n"), strings.Join(want, "\n"))
+	}
+	if exact := got.Photos[0]; exact.Match != models.CoinPhotoMatchExact || exact.Source != models.CoinPhotoSourceMDP {
+		t.Fatalf("the coin = %+v", exact)
+	}
+	if choice := got.Photos[1]; choice.Match != "" || choice.Title != "DC COMICS – Superman (Prata)" || choice.Author != "Monnaie de Paris" || choice.Thumbnail != "https://mdp/superman.jpg?width=400" {
+		t.Fatalf("a choice = %+v", choice)
+	}
+}

@@ -58,19 +58,21 @@ and update the tables below from `docs/openapi.json`.
 | `GET` | `/coins/countries` | List collection countries |
 | `POST` | `/coins/country-from-numista` | Fill coin countries from Numista |
 | `GET` | `/coins/denominations` | List collection face values |
+| `GET` | `/coins/eras` | List collection eras |
 | `POST` | `/coins/intake/commit` | Commit coin intake draft |
 | `POST` | `/coins/intake/draft` | Create coin intake draft |
 | `POST` | `/coins/lookup` | Coin lookup from images |
 | `POST` | `/coins/match-category-era` | Match a category/era candidate against known values |
+| `GET` | `/coins/numista-types` | Count the user's coins by Numista type |
 | `GET` | `/coins/numista-fill` | Preview a fill of coin records from Numista |
 | `POST` | `/coins/numista-fill` | Fill coin records from Numista |
 | `POST` | `/coins/share-list` | Download a list to share |
+| `GET` | `/coins/similar` | Find coins like one being added |
 | `GET` | `/coins/statuses` | List coins by legal tender and commemorative status |
 | `GET` | `/coins/summary` | Get collection summary |
 | `GET` | `/coins/{id}` | Get a coin |
 | `PUT` | `/coins/{id}` | Update a coin |
 | `DELETE` | `/coins/{id}` | Delete a coin |
-| `POST` | `/coins/{id}/duplicate` | Duplicate a coin |
 | `POST` | `/coins/{id}/images/import` | Import a real coin photo |
 | `GET` | `/coins/{id}/market-value` | Get a coin's Numista market value |
 | `POST` | `/coins/{id}/official-photos` | Add a coin's official images |
@@ -79,7 +81,6 @@ and update the tables below from `docs/openapi.json`.
 | `POST` | `/coins/{id}/recommendations/{recommendationId}/accept` | Accept recommendation |
 | `POST` | `/coins/{id}/recommendations/{recommendationId}/reject` | Reject recommendation |
 | `GET` | `/coins/{id}/status` | Get a coin's legal tender and commemorative status |
-| `GET` | `/coins/{id}/value-history` | Get coin value history |
 | `GET` | `/coins/{id}/wishlist-matches` | Find a collection coin on the wishlist |
 | `GET` | `/exchange-rates` | Get exchange rates |
 | `GET` | `/stats` | Get collection statistics |
@@ -106,14 +107,6 @@ and update the tables below from `docs/openapi.json`.
 | `DELETE` | `/coins/{id}/references/{referenceId}` | Delete coin reference |
 | `POST` | `/references/migrate-legacy` | Migrate legacy references |
 
-## Journal
-
-| Method | Path | Summary |
-|---|---|---|
-| `GET` | `/coins/{id}/journal` | List journal entries |
-| `POST` | `/coins/{id}/journal` | Add journal entry |
-| `DELETE` | `/coins/{id}/journal/{entryId}` | Delete journal entry |
-
 ## Analysis
 
 | Method | Path | Summary |
@@ -137,27 +130,7 @@ and update the tables below from `docs/openapi.json`.
 | Method | Path | Summary |
 |---|---|---|
 | `PUT` | `/coins/{id}/listing-status` | Update coin listing status |
-| `GET` | `/wishlist/availability-runs` | List my wishlist availability runs |
-| `GET` | `/wishlist/availability-runs/{id}` | Get my wishlist availability run detail |
-| `POST` | `/wishlist/check-availability` | Check wishlist availability |
 | `POST` | `/wishlist/url-intake/analyze` | Analyze wishlist listing URL |
-
-## Wishlist Search Alerts
-
-| Method | Path | Summary |
-|---|---|---|
-| `GET` | `/wishlist/search-alerts` | List wishlist search alerts |
-| `POST` | `/wishlist/search-alerts` | Create wishlist search alert |
-| `PUT` | `/wishlist/search-alerts/{alertId}` | Update wishlist search alert |
-| `DELETE` | `/wishlist/search-alerts/{alertId}` | Delete wishlist search alert |
-| `GET` | `/wishlist/search-alerts/{alertId}/candidates` | List wishlist search alert candidates |
-| `POST` | `/wishlist/search-alerts/{alertId}/candidates/{candidateId}/convert` | Convert wishlist search alert candidate |
-| `POST` | `/wishlist/search-alerts/{alertId}/candidates/{candidateId}/dismiss` | Dismiss wishlist search alert candidate |
-| `POST` | `/wishlist/search-alerts/{alertId}/candidates/{candidateId}/restore` | Restore wishlist search alert candidate |
-| `POST` | `/wishlist/search-alerts/{alertId}/criteria-adjustments` | Adjust wishlist search alert criteria |
-| `POST` | `/wishlist/search-alerts/{alertId}/run` | Run wishlist search alert |
-| `GET` | `/wishlist/search-alerts/{alertId}/runs` | List wishlist search alert runs |
-| `GET` | `/wishlist/search-alerts/{alertId}/runs/{runId}` | Get wishlist search alert run |
 
 ## Quick Capture
 
@@ -176,6 +149,9 @@ and update the tables below from `docs/openapi.json`.
 |---|---|---|
 | `GET` | `/numista/catalog/issuers` | Search Numista issuers |
 | `GET` | `/numista/catalog/search` | Search the Numista coin catalogue |
+| `GET` | `/numista/catalog/saved-searches` | List saved catalogue searches |
+| `POST` | `/numista/catalog/saved-searches` | Save a catalogue search |
+| `DELETE` | `/numista/catalog/saved-searches/{id}` | Delete a saved catalogue search |
 | `GET` | `/numista/catalog/types/{id}` | Get a Numista coin type |
 | `GET` | `/numista/catalog/types/{id}/issues` | List a Numista type's issues |
 | `GET` | `/numista/catalog/types/{id}/market-value` | Get a Numista type's market value |
@@ -266,7 +242,6 @@ and update the tables below from `docs/openapi.json`.
 | `GET` | `/agent/portfolio-summary` | Get portfolio summary for AI analysis |
 | `GET` | `/agent/status` | Get agent status |
 | `GET` | `/agent/valuation-prompt` | Get valuation prompt |
-| `POST` | `/coins/{id}/estimate-value` | Queue coin value estimate |
 
 ## Coin Copilot
 
@@ -323,7 +298,6 @@ and update the tables below from `docs/openapi.json`.
 | `POST` | `/admin/valuation-runs/trigger` | Trigger manual valuation |
 | `GET` | `/admin/valuation-runs/{id}` | Get valuation run detail |
 | `POST` | `/admin/valuation-runs/{id}/cancel` | Cancel a valuation run |
-| `GET` | `/admin/wishlist-search-alert-runs` | List all wishlist search alert runs |
 
 ## Admin Security
 

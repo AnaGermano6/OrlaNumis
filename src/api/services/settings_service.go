@@ -73,29 +73,27 @@ const (
 	// SettingCollectionCurrency is the currency coin prices and values are
 	// kept in (see CollectionCurrencies). Change it with
 	// CollectionCurrencyService, which converts the stored values too.
-	SettingCollectionCurrency                 = "CollectionCurrency"
-	SettingSearXNGURL                         = "SearXNGURL"
-	SettingWishlistCheckEnabled               = "WishlistCheckEnabled"
-	SettingWishlistCheckInterval              = "WishlistCheckInterval"
-	SettingWishlistCheckStartTime             = "WishlistCheckStartTime"
-	SettingWishlistSearchAlertsCheckEnabled   = "WishlistSearchAlertsCheckEnabled"
-	SettingWishlistSearchAlertsCheckStartTime = "WishlistSearchAlertsCheckStartTime"
-	SettingValuationCheckEnabled              = "ValuationCheckEnabled"
-	SettingValuationCheckInterval             = "ValuationCheckIntervalDays"
-	SettingValuationCheckStartTime            = "ValuationCheckStartTime"
-	SettingValuationMaxCoins                  = "ValuationMaxCoins"
-	SettingScheduleTimezone                   = "ScheduleTimezone"
-	SettingRegistrationMode                   = "RegistrationMode"
-	SettingBackupStatus                       = "BackupStatus"
-	SettingBackupEnabled                      = "BackupEnabled"   // the automatic full backup is on
-	SettingBackupStartTime                    = "BackupStartTime" // its daily start time, HH:MM
-	SettingBackupKeep                         = "BackupKeep"      // how many automatic backups are kept
-	SettingSetSnapshotEnabled                 = "SetSnapshotEnabled"
-	SettingSetSnapshotStartTime               = "SetSnapshotStartTime"
-	SettingCoinCategories                     = "CoinCategories"
-	SettingCoinEras                           = "CoinEras"
-	SettingCoinCategoryLabelsPtPT             = "CoinCategoryLabelsPtPT"
-	SettingCoinEraLabelsPtPT                  = "CoinEraLabelsPtPT"
+	SettingCollectionCurrency      = "CollectionCurrency"
+	SettingSearXNGURL              = "SearXNGURL"
+	SettingWishlistCheckEnabled    = "WishlistCheckEnabled"
+	SettingWishlistCheckInterval   = "WishlistCheckInterval"
+	SettingWishlistCheckStartTime  = "WishlistCheckStartTime"
+	SettingValuationCheckEnabled   = "ValuationCheckEnabled"
+	SettingValuationCheckInterval  = "ValuationCheckIntervalDays"
+	SettingValuationCheckStartTime = "ValuationCheckStartTime"
+	SettingValuationMaxCoins       = "ValuationMaxCoins"
+	SettingScheduleTimezone        = "ScheduleTimezone"
+	SettingRegistrationMode        = "RegistrationMode"
+	SettingBackupStatus            = "BackupStatus"
+	SettingBackupEnabled           = "BackupEnabled"   // the automatic full backup is on
+	SettingBackupStartTime         = "BackupStartTime" // its daily start time, HH:MM
+	SettingBackupKeep              = "BackupKeep"      // how many automatic backups are kept
+	SettingSetSnapshotEnabled      = "SetSnapshotEnabled"
+	SettingSetSnapshotStartTime    = "SetSnapshotStartTime"
+	SettingCoinCategories          = "CoinCategories"
+	SettingCoinEras                = "CoinEras"
+	SettingCoinCategoryLabelsPtPT  = "CoinCategoryLabelsPtPT"
+	SettingCoinEraLabelsPtPT       = "CoinEraLabelsPtPT"
 
 	// 344-deep-agentic-coin-identification settings (data-model.md §8).
 	SettingDeepIdentificationEnabled            = "DeepIdentificationEnabled"
@@ -157,61 +155,59 @@ Inclui o nome da loja ou da casa da moeda, a descrição da peça, o preço, o e
 Devolve APENAS o texto extraído, sem comentários.`
 
 var settingDefaults = map[string]string{
-	SettingAIProvider:                         "",
-	SettingOllamaURL:                          "http://localhost:11434",
-	SettingOllamaModel:                        "llava",
-	SettingObversePrompt:                      DefaultObversePrompt,
-	SettingReversePrompt:                      DefaultReversePrompt,
-	SettingTextExtractionPrompt:               DefaultTextExtractionPrompt,
-	SettingOllamaTimeout:                      "300",
-	SettingLogLevel:                           "info",
-	SettingPublicAppURL:                       "",
-	SettingNumistaAPIKey:                      "",
-	SettingNumistaReserveAPIKey:               "",
-	SettingNumistaCatalogueDailyRequests:      "50",
-	SettingNumistaMonthlyLimit:                "2000",
-	SettingNumistaSearchTTLHours:              "24",
-	SettingNumistaDetailTTLHours:              "168",
-	SettingNumistaEnrichmentLimit:             "5",
-	SettingNumistaSearchResultLimit:           "20",
-	SettingNumistaSearchTimeoutSeconds:        "4",
-	SettingNumistaDetailTimeoutSeconds:        "3",
-	SettingAnthropicAPIKey:                    "",
-	SettingAnthropicModel:                     "claude-sonnet-5",
-	SettingCoinSearchPrompt:                   "",
-	SettingDealerSearchSources:                "ma-shops.com\ncgb.fr\ndelcampe.net\ncatawiki.com\nvcoins.com",
-	SettingAuctionSearchSources:               "numisbids.com\nsixbid.com\nbiddr.com\ntauleryfau.com\nibercoin.com",
-	SettingCoinShowsPrompt:                    "",
-	SettingValuationPrompt:                    "",
-	SettingCollectionCurrency:                 "USD",
-	SettingSearXNGURL:                         "",
-	SettingWishlistCheckEnabled:               "false",
-	SettingWishlistCheckInterval:              "120",
-	SettingWishlistCheckStartTime:             "02:00",
-	SettingWishlistSearchAlertsCheckEnabled:   "false",
-	SettingWishlistSearchAlertsCheckStartTime: "03:00",
-	SettingValuationCheckEnabled:              "false",
-	SettingValuationCheckInterval:             "7",
-	SettingValuationCheckStartTime:            "03:00",
-	SettingValuationMaxCoins:                  "50",
-	SettingNumistaValuesEnabled:               "false",
-	SettingNumistaValuesStartTime:             "05:00",
-	SettingNumistaValuesDailyRequests:         "40",
-	SettingUpdateCheckEnabled:                 "true",
-	SettingWatchtowerURL:                      "",
-	SettingWatchtowerToken:                    "",
-	SettingScheduleTimezone:                   "", // empty = server local time
-	SettingRegistrationMode:                   "closed",
-	SettingBackupStatus:                       "not_configured",
-	SettingBackupEnabled:                      "true",
-	SettingBackupStartTime:                    "03:00",
-	SettingBackupKeep:                         "7",
-	SettingSetSnapshotEnabled:                 "false",
-	SettingSetSnapshotStartTime:               "04:00",
-	SettingCoinCategories:                     "Modern\nOther",
-	SettingCoinEras:                           "ancient\nmedieval\nmodern",
-	SettingCoinCategoryLabelsPtPT:             "",
-	SettingCoinEraLabelsPtPT:                  "",
+	SettingAIProvider:                    "",
+	SettingOllamaURL:                     "http://localhost:11434",
+	SettingOllamaModel:                   "llava",
+	SettingObversePrompt:                 DefaultObversePrompt,
+	SettingReversePrompt:                 DefaultReversePrompt,
+	SettingTextExtractionPrompt:          DefaultTextExtractionPrompt,
+	SettingOllamaTimeout:                 "300",
+	SettingLogLevel:                      "info",
+	SettingPublicAppURL:                  "",
+	SettingNumistaAPIKey:                 "",
+	SettingNumistaReserveAPIKey:          "",
+	SettingNumistaCatalogueDailyRequests: "50",
+	SettingNumistaMonthlyLimit:           "2000",
+	SettingNumistaSearchTTLHours:         "24",
+	SettingNumistaDetailTTLHours:         "168",
+	SettingNumistaEnrichmentLimit:        "5",
+	SettingNumistaSearchResultLimit:      "20",
+	SettingNumistaSearchTimeoutSeconds:   "4",
+	SettingNumistaDetailTimeoutSeconds:   "3",
+	SettingAnthropicAPIKey:               "",
+	SettingAnthropicModel:                "claude-sonnet-5",
+	SettingCoinSearchPrompt:              "",
+	SettingDealerSearchSources:           "ma-shops.com\ncgb.fr\ndelcampe.net\ncatawiki.com\nvcoins.com",
+	SettingAuctionSearchSources:          "numisbids.com\nsixbid.com\nbiddr.com\ntauleryfau.com\nibercoin.com",
+	SettingCoinShowsPrompt:               "",
+	SettingValuationPrompt:               "",
+	SettingCollectionCurrency:            "USD",
+	SettingSearXNGURL:                    "",
+	SettingWishlistCheckEnabled:          "false",
+	SettingWishlistCheckInterval:         "120",
+	SettingWishlistCheckStartTime:        "02:00",
+	SettingValuationCheckEnabled:         "false",
+	SettingValuationCheckInterval:        "7",
+	SettingValuationCheckStartTime:       "03:00",
+	SettingValuationMaxCoins:             "50",
+	SettingNumistaValuesEnabled:          "false",
+	SettingNumistaValuesStartTime:        "05:00",
+	SettingNumistaValuesDailyRequests:    "40",
+	SettingUpdateCheckEnabled:            "true",
+	SettingWatchtowerURL:                 "",
+	SettingWatchtowerToken:               "",
+	SettingScheduleTimezone:              "", // empty = server local time
+	SettingRegistrationMode:              "closed",
+	SettingBackupStatus:                  "not_configured",
+	SettingBackupEnabled:                 "true",
+	SettingBackupStartTime:               "03:00",
+	SettingBackupKeep:                    "7",
+	SettingSetSnapshotEnabled:            "false",
+	SettingSetSnapshotStartTime:          "04:00",
+	SettingCoinCategories:                "Modern\nOther",
+	SettingCoinEras:                      "ancient\nmedieval\nmodern",
+	SettingCoinCategoryLabelsPtPT:        "",
+	SettingCoinEraLabelsPtPT:             "",
 
 	// 344-deep-agentic-coin-identification defaults (data-model.md §8).
 	// Enabled defaults to false: this is a feature-flagged, safe-by-default

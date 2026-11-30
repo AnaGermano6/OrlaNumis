@@ -18,6 +18,8 @@ export interface NumistaCatalogSearchItem {
   maxYear?: number
   obverseThumbnail?: string
   reverseThumbnail?: string
+  /** Whose the thumbnails are: the ECB's, a mint's, or Numista's (which the browser may be refused). */
+  photoSource?: 'ecb' | 'incm' | 'mdp' | 'moe' | 'cfn' | 'numista'
 }
 
 export interface NumistaCatalogSearchResult {
@@ -96,12 +98,38 @@ export interface NumistaCatalogSearchParams {
   /** Types per page, 1–50 (default 20). */
   count?: number
   lang: string
-  /** Banknotes instead of coins. */
-  category?: 'coin' | 'banknote'
+  /** Banknotes instead of coins, or the exonumia, where the 0 euro souvenir notes are. */
+  category?: 'coin' | 'banknote' | 'exonumia'
 }
 
 export const searchNumistaCatalog = (params: NumistaCatalogSearchParams) =>
   api.get<NumistaCatalogSearchResult>('/numista/catalog/search', { params })
+
+/** A catalogue search the user saved, to run again. */
+export interface CatalogSavedSearch {
+  id: number
+  category: 'coin' | 'banknote'
+  issuerCode?: string
+  issuerName?: string
+  query?: string
+  yearFrom?: number
+  yearTo?: number
+  /** The 0 euro notes (banknotes only). */
+  souvenir?: boolean
+  createdAt: string
+}
+
+export type CatalogSavedSearchInput = Omit<CatalogSavedSearch, 'id' | 'createdAt'>
+
+/** The user's saved searches of coins or of banknotes, the latest first. */
+export const listCatalogSavedSearches = (category: 'coin' | 'banknote') =>
+  api.get<{ searches: CatalogSavedSearch[] }>('/numista/catalog/saved-searches', { params: { category } })
+
+/** Saves a search; one saved before comes back with status 200 instead of 201. */
+export const saveCatalogSearch = (search: CatalogSavedSearchInput) =>
+  api.post<CatalogSavedSearch>('/numista/catalog/saved-searches', search)
+
+export const deleteCatalogSavedSearch = (id: number) => api.delete(`/numista/catalog/saved-searches/${id}`)
 
 export const getNumistaCatalogType = (typeId: number, lang: string) =>
   api.get<NumistaCatalogTypeResult>(`/numista/catalog/types/${typeId}`, { params: { lang } })

@@ -33,6 +33,10 @@ const MdpPhotoPath = "https://www.monnaiedeparis.fr/media/catalog/product/"
 // MoePhotoPath serves the Münze Österreich's catalogue and shop photos.
 const MoePhotoPath = "https://www.muenzeoesterreich.at/var/storage/images/"
 
+// CfnPhotoPath serves the photos of the Vatican's numismatic office's (CFN)
+// shop, at its root ("/5844-home_default/25-euro-….jpg").
+const CfnPhotoPath = "https://www.cfn.va/"
+
 // appCSP is the policy for the SPA and the API.
 //
 // Notes on the non-obvious directives:
@@ -61,7 +65,7 @@ var appCSP = strings.Join([]string{
 	"form-action 'self'",
 	"script-src 'self' 'wasm-unsafe-eval' blob:",
 	"style-src 'self' 'unsafe-inline'",
-	"img-src 'self' data: blob: " + OSMTileHost + " " + NumistaPhotoHost + " " + EcbPhotoHost + " " + IncmPhotoPath + " " + MdpPhotoPath + " " + MoePhotoPath,
+	"img-src 'self' data: blob: " + OSMTileHost + " " + NumistaPhotoHost + " " + EcbPhotoHost + " " + IncmPhotoPath + " " + MdpPhotoPath + " " + MoePhotoPath + " " + CfnPhotoPath,
 	"font-src 'self' data:",
 	"connect-src 'self' blob:",
 	"worker-src 'self' blob:",

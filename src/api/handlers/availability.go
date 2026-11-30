@@ -6,7 +6,6 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/briandenicola/ancient-coins-api/models"
 	"github.com/briandenicola/ancient-coins-api/repository"
 	"github.com/briandenicola/ancient-coins-api/services"
 	"github.com/gin-gonic/gin"
@@ -35,37 +34,6 @@ func NewAvailabilityHandler(
 func (h *AvailabilityHandler) WithCycleRepo(availCycleRepo *repository.AvailabilityCycleRepository) *AvailabilityHandler {
 	h.availCycleRepo = availCycleRepo
 	return h
-}
-
-// CheckAvailability triggers a wishlist availability check for the authenticated user.
-//
-//	@Summary		Check wishlist availability
-//	@Description	Checks all wishlist items with reference URLs to see if they are still available for purchase.
-//	@Tags			Wishlist
-//	@Produce		json
-//	@Success		200	{object}	map[string]interface{}
-//	@Failure		401	{object}	ErrorResponse
-//	@Failure		500	{object}	ErrorResponse
-//	@Security		BearerAuth
-//	@Router			/wishlist/check-availability [post]
-func (h *AvailabilityHandler) CheckAvailability(c *gin.Context) {
-	userID := c.GetUint("userId")
-	triggerUserID := userID
-
-	run, err := h.svc.CheckWishlistForUser(userID, models.AvailabilityRunTriggerOwner, &triggerUserID, nil)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to check availability"})
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{
-		"runId":        run.ID,
-		"coinsChecked": run.CoinsChecked,
-		"available":    run.Available,
-		"unavailable":  run.Unavailable,
-		"unknown":      run.Unknown,
-		"durationMs":   run.DurationMs,
-	})
 }
 
 // TriggerRun enqueues an asynchronous wishlist availability check cycle for all users.
@@ -209,69 +177,6 @@ func (h *AvailabilityHandler) GetRunDetail(c *gin.Context) {
 	}
 
 	run, err := h.availRepo.GetRunWithResults(uint(runID))
-	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Run not found"})
-		return
-	}
-
-	c.JSON(http.StatusOK, run)
-}
-
-// ListOwnerRuns returns the authenticated owner's own availability run history.
-//
-//	@Summary		List my wishlist availability runs
-//	@Description	Returns paginated availability check run history scoped to the authenticated user.
-//	@Tags			Wishlist
-//	@Produce		json
-//	@Param			page	query		int	false	"Page number"	default(1)
-//	@Param			limit	query		int	false	"Items per page"	default(20)
-//	@Success		200		{object}	map[string]interface{}
-//	@Failure		401		{object}	ErrorResponse
-//	@Failure		500		{object}	ErrorResponse
-//	@Security		BearerAuth
-//	@Router			/wishlist/availability-runs [get]
-func (h *AvailabilityHandler) ListOwnerRuns(c *gin.Context) {
-	userID := c.GetUint("userId")
-	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
-	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "20"))
-
-	runs, total, err := h.availRepo.ListRunsForOwner(userID, page, limit)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to list runs"})
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{
-		"runs":  runs,
-		"total": total,
-		"page":  page,
-		"limit": limit,
-	})
-}
-
-// GetOwnerRunDetail returns a single availability run (with per-coin results) owned by the
-// authenticated user. Returns 404 for runs belonging to a different owner.
-//
-//	@Summary		Get my wishlist availability run detail
-//	@Description	Returns a single availability check run with per-coin results, scoped to the authenticated user.
-//	@Tags			Wishlist
-//	@Produce		json
-//	@Param			id	path		int	true	"Run ID"
-//	@Success		200	{object}	map[string]interface{}
-//	@Failure		400	{object}	ErrorResponse
-//	@Failure		401	{object}	ErrorResponse
-//	@Failure		404	{object}	ErrorResponse
-//	@Security		BearerAuth
-//	@Router			/wishlist/availability-runs/{id} [get]
-func (h *AvailabilityHandler) GetOwnerRunDetail(c *gin.Context) {
-	userID := c.GetUint("userId")
-	runID, err := strconv.ParseUint(c.Param("id"), 10, strconv.IntSize)
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid run ID"})
-		return
-	}
-
-	run, err := h.availRepo.GetOwnedRunWithResults(userID, uint(runID))
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Run not found"})
 		return

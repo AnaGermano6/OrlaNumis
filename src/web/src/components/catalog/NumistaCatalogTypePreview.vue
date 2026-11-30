@@ -6,81 +6,106 @@
     <p v-else-if="loadFailed" class="m-0 text-body text-text-secondary" role="status">{{ text('typeFailed') }}</p>
     <p v-else-if="result && result.status !== 'ok'" class="m-0 text-body text-text-secondary" role="status">{{ numistaStatusMessage(result.status) }}</p>
 
-    <template v-else-if="type">
-      <div class="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-start">
-        <div v-if="type.photos.length" class="flex shrink-0 gap-3">
-          <CatalogPhoto
-            v-for="photo in type.photos"
-            :key="photo.side"
-            :url="photo.thumbnail"
-            :alt="t(photo.side === 'obverse' ? 'catalog.obversePhoto' : 'catalog.reversePhoto')"
-            :credit="catalogPhotoCredit(photo)"
-            size="7rem"
-          />
+    <!-- The type on the left, in columns; on the right what is chosen for the
+         user's own piece, and the buttons to add it. -->
+    <div v-else-if="type" class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+      <div class="grid min-w-0 content-start gap-5" data-testid="catalog-type-details">
+        <div class="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-start">
+          <div v-if="type.photos.length" class="flex shrink-0 gap-3">
+            <CatalogPhoto
+              v-for="photo in type.photos"
+              :key="photo.side"
+              :url="photo.thumbnail"
+              :alt="t(photo.side === 'obverse' ? 'catalog.obversePhoto' : 'catalog.reversePhoto')"
+              :credit="catalogPhotoCredit(photo)"
+              size="7rem"
+            />
+          </div>
+          <div class="min-w-0">
+            <h2 class="m-0 text-xl font-medium text-heading [overflow-wrap:anywhere]">{{ type.title }}</h2>
+            <p class="mb-1 mt-1 text-body text-text-secondary">{{ [type.issuer.name, numistaYearRange(type.minYear, type.maxYear)].filter(Boolean).join(' · ') }}</p>
+            <a :href="type.url" target="_blank" rel="noopener noreferrer" class="text-body text-gold underline">{{ t('coinDetail.marketValue.viewOnNumista') }}</a>
+          </div>
         </div>
-        <div class="min-w-0">
-          <h2 class="m-0 text-xl font-medium text-heading [overflow-wrap:anywhere]">{{ type.title }}</h2>
-          <p class="mb-1 mt-1 text-body text-text-secondary">{{ [type.issuer.name, numistaYearRange(type.minYear, type.maxYear)].filter(Boolean).join(' · ') }}</p>
-          <a :href="type.url" target="_blank" rel="noopener noreferrer" class="text-body text-gold underline">{{ t('coinDetail.marketValue.viewOnNumista') }}</a>
-        </div>
+
+        <!-- The short facts side by side, each name over its value. -->
+        <dl v-if="facts.length" class="m-0 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3" data-testid="catalog-type-facts">
+          <div v-for="row in facts" :key="row.label" class="min-w-0">
+            <dt class="text-chip text-text-muted">{{ row.label }}</dt>
+            <dd class="m-0 text-body text-text-primary [overflow-wrap:anywhere]">{{ row.value }}</dd>
+          </div>
+        </dl>
+
+        <!-- The two sides beside each other: what is shown, then what is written. -->
+        <dl v-if="sides.length" class="m-0 grid gap-x-6 gap-y-3 sm:grid-cols-2" data-testid="catalog-type-sides">
+          <div v-for="row in sides" :key="row.label" class="min-w-0">
+            <dt class="text-chip text-text-muted">{{ row.label }}</dt>
+            <dd class="m-0 text-body text-text-primary [overflow-wrap:anywhere]">
+              <span v-if="row.description" class="block">{{ row.description }}</span>
+              <span v-if="row.lettering" class="mt-0.5 block text-chip italic text-text-secondary">“{{ row.lettering }}”</span>
+            </dd>
+          </div>
+        </dl>
+
+        <dl v-if="notes.length" class="m-0 grid gap-y-2">
+          <div v-for="row in notes" :key="row.label" class="min-w-0">
+            <dt class="text-chip text-text-muted">{{ row.label }}</dt>
+            <dd class="m-0 text-body text-text-primary [overflow-wrap:anywhere]">{{ row.value }}</dd>
+          </div>
+        </dl>
       </div>
 
-      <dl class="m-0 grid grid-cols-[minmax(7rem,auto)_minmax(0,1fr)] gap-x-4 gap-y-1 text-body">
-        <template v-for="row in detailRows" :key="row.label">
-          <dt class="text-text-secondary">{{ row.label }}</dt>
-          <dd class="m-0 whitespace-pre-line text-text-primary [overflow-wrap:anywhere]">{{ row.value }}</dd>
-        </template>
-      </dl>
+      <div class="grid min-w-0 content-start gap-5 rounded-md border border-border-subtle bg-input p-4 lg:sticky lg:top-[76px]" data-testid="catalog-type-choices">
+        <label v-if="issues.length > 1" class="flex flex-col gap-1">
+          <span class="form-label">{{ t('coinDetail.marketValue.issue') }}</span>
+          <select class="form-select bg-card" :value="issueId" @change="selectIssue(Number(($event.target as HTMLSelectElement).value))">
+            <option v-for="issue in issues" :key="issue.id" :value="issue.id">{{ numistaIssueLabel(issue) }}</option>
+          </select>
+        </label>
 
-      <label v-if="issues.length > 1" class="flex flex-col gap-1">
-        <span class="form-label">{{ t('coinDetail.marketValue.issue') }}</span>
-        <select class="form-select" :value="issueId" @change="selectIssue(Number(($event.target as HTMLSelectElement).value))">
-          <option v-for="issue in issues" :key="issue.id" :value="issue.id">{{ numistaIssueLabel(issue) }}</option>
-        </select>
-      </label>
-
-      <div class="grid gap-2">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <h3 class="m-0 text-base font-medium text-text-primary">{{ text('chooseGrade') }}</h3>
-          <label class="inline-flex items-center gap-2 text-body text-text-secondary">
-            <span>{{ t('coinDetail.marketValue.currency') }}</span>
-            <select class="form-select w-auto py-1 text-body" :value="currency" @change="selectCurrency(($event.target as HTMLSelectElement).value)">
-              <option v-for="code in numistaCurrencies()" :key="code" :value="code">{{ code }}</option>
-            </select>
+        <div class="grid gap-2">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <h3 class="m-0 text-base font-medium text-text-primary">{{ text('chooseGrade') }}</h3>
+            <label class="inline-flex items-center gap-2 text-body text-text-secondary">
+              <span>{{ t('coinDetail.marketValue.currency') }}</span>
+              <select class="form-select w-auto bg-card py-1 text-body" :value="currency" @change="selectCurrency(($event.target as HTMLSelectElement).value)">
+                <option v-for="code in numistaCurrencies()" :key="code" :value="code">{{ code }}</option>
+              </select>
+            </label>
+          </div>
+          <p v-if="valueLoading && !marketValue" class="m-0 text-body text-text-secondary" role="status">{{ t('coinDetail.marketValue.loading') }}</p>
+          <template v-else-if="marketValue">
+            <template v-if="marketValue.status === 'ok'">
+              <p class="m-0 text-chip text-text-muted">{{ text('chooseGradeHint') }}</p>
+              <NumistaPriceGrid
+                :class="{ 'opacity-60': valueLoading }"
+                :prices="marketValue.prices"
+                :currency="marketValue.currency"
+                :highlight-grade="grade"
+                selectable
+                @select="grade = $event as NumistaGrade | null"
+              />
+            </template>
+            <p v-else class="m-0 text-body text-text-secondary" role="status">{{ numistaStatusMessage(marketValue.status) }}</p>
+          </template>
+          <label v-if="selectedPrice" class="mt-1 inline-flex items-center gap-2 text-body text-text-primary">
+            <input v-model="fillCurrentValue" type="checkbox" class="h-4 w-4 accent-[var(--accent-gold)]" />
+            {{ text('fillCurrentValue', { currency: currencyName(collectionCurrency) }) }}
           </label>
         </div>
-        <p v-if="valueLoading && !marketValue" class="m-0 text-body text-text-secondary" role="status">{{ t('coinDetail.marketValue.loading') }}</p>
-        <template v-else-if="marketValue">
-          <template v-if="marketValue.status === 'ok'">
-            <p class="m-0 text-chip text-text-muted">{{ text('chooseGradeHint') }}</p>
-            <NumistaPriceGrid
-              :class="{ 'opacity-60': valueLoading }"
-              :prices="marketValue.prices"
-              :currency="marketValue.currency"
-              :highlight-grade="grade"
-              selectable
-              @select="grade = $event as NumistaGrade | null"
-            />
-          </template>
-          <p v-else class="m-0 text-body text-text-secondary" role="status">{{ numistaStatusMessage(marketValue.status) }}</p>
-        </template>
-        <label v-if="selectedPrice" class="mt-1 inline-flex items-center gap-2 text-body text-text-primary">
-          <input v-model="fillCurrentValue" type="checkbox" class="h-4 w-4 accent-[var(--accent-gold)]" />
-          {{ text('fillCurrentValue', { currency: currencyName(collectionCurrency) }) }}
-        </label>
-      </div>
 
-      <div class="grid gap-2">
-        <h3 class="m-0 text-base font-medium text-text-primary" data-testid="real-photos-title">{{ category === 'banknote' ? t('photos.banknote.title') : t('photos.title') }}</h3>
-        <p class="m-0 text-chip text-text-muted">{{ category === 'banknote' ? t('photos.banknote.chooseHint') : t('photos.chooseHint') }}</p>
-        <RealPhotoPicker v-model="photos" :initial-query="photoQuery" :numista-type-id="type.id" :details="photoDetails" :kind="category" />
-      </div>
+        <div class="grid gap-2">
+          <h3 class="m-0 text-base font-medium text-text-primary" data-testid="real-photos-title">{{ category === 'banknote' ? t('photos.banknote.title') : t('photos.title') }}</h3>
+          <p class="m-0 text-chip text-text-muted">{{ category === 'banknote' ? t('photos.banknote.chooseHint') : t('photos.chooseHint') }}</p>
+          <RealPhotoPicker v-model="photos" :initial-query="photoQuery" :numista-type-id="type.id" :details="photoDetails" :kind="category" />
+        </div>
 
-      <div class="flex flex-wrap justify-end gap-2 border-t border-border-subtle pt-3">
-        <button type="button" class="btn btn-secondary" :disabled="using" @click="use(true)">{{ t('catalog.addToWishlist') }}</button>
-        <button type="button" class="btn btn-primary" :disabled="using" @click="use(false)">{{ t('catalog.addToCollection') }}</button>
+        <div class="flex flex-wrap justify-end gap-2 border-t border-border-subtle pt-4">
+          <button type="button" class="btn btn-secondary" :disabled="using" @click="use(true)">{{ t('catalog.addToWishlist') }}</button>
+          <button type="button" class="btn btn-primary" :disabled="using" @click="use(false)">{{ t('catalog.addToCollection') }}</button>
+        </div>
       </div>
-    </template>
+    </div>
   </section>
 </template>
 
@@ -166,11 +191,22 @@ function measure(value: number | undefined, unit: string): string {
   return value ? `${numberFormat({ maximumFractionDigits: 2 }).format(value)} ${unit}` : ''
 }
 
-function side(description?: string, lettering?: string): string {
-  return [description, lettering ? `“${lettering}”` : ''].filter(Boolean).join('\n')
+// What is written on a side, on one line: "MIL RÉIS / BANCO DE PORTUGAL".
+function oneLine(value?: string): string {
+  return (value ?? '').split('\n').map((line) => line.trim()).filter(Boolean).join(' / ')
 }
 
-const detailRows = computed(() => {
+interface DetailRow { label: string; value: string }
+interface SideRow { label: string; description: string; lettering: string }
+
+function sideRow(label: string, face: { description?: string; lettering?: string }): SideRow {
+  return { label, description: face.description?.trim() ?? '', lettering: oneLine(face.lettering) }
+}
+
+const references = computed(() => (type.value?.references ?? []).map((ref) => `${ref.catalogue} ${ref.number}`).join(', '))
+
+// The short facts, shown side by side.
+const facts = computed((): DetailRow[] => {
   const detail = type.value
   if (!detail) return []
   if (props.category === 'banknote') {
@@ -182,10 +218,6 @@ const detailRows = computed(() => {
       { label: t('banknoteForm.material'), value: detail.composition ?? '' },
       { label: t('banknoteForm.dimensions'), value: size },
       { label: t('banknoteForm.printer'), value: (detail.printers ?? []).join(', ') },
-      { label: t('catalog.banknote.obverse'), value: side(detail.obverse.description, detail.obverse.lettering) },
-      { label: t('catalog.banknote.reverse'), value: side(detail.reverse.description, detail.reverse.lettering) },
-      { label: t('banknoteForm.watermark'), value: detail.watermark ?? '' },
-      { label: t('catalog.references'), value: detail.references.map((ref) => `${ref.catalogue} ${ref.number}`).join(', ') },
     ].filter((row) => row.value)
   }
   return [
@@ -197,10 +229,29 @@ const detailRows = computed(() => {
     { label: t('catalog.thickness'), value: measure(detail.thicknessMm, 'mm') },
     { label: t('catalog.shape'), value: detail.shape ?? '' },
     { label: t('coinFields.mint'), value: detail.mints.join(', ') },
-    { label: t('catalog.obverse'), value: side(detail.obverse.description, detail.obverse.lettering) },
-    { label: t('catalog.reverse'), value: side(detail.reverse.description, detail.reverse.lettering) },
-    { label: t('catalog.edge'), value: detail.edge.description ?? '' },
-    { label: t('catalog.references'), value: detail.references.map((ref) => `${ref.catalogue} ${ref.number}`).join(', ') },
+  ].filter((row) => row.value)
+})
+
+// Its two sides, side by side.
+const sides = computed((): SideRow[] => {
+  const detail = type.value
+  if (!detail) return []
+  const banknote = props.category === 'banknote'
+  return [
+    sideRow(t(banknote ? 'catalog.banknote.obverse' : 'catalog.obverse'), detail.obverse),
+    sideRow(t(banknote ? 'catalog.banknote.reverse' : 'catalog.reverse'), detail.reverse),
+  ].filter((row) => row.description || row.lettering)
+})
+
+// The rest, a line each: the edge or the watermark, and the references.
+const notes = computed((): DetailRow[] => {
+  const detail = type.value
+  if (!detail) return []
+  return [
+    props.category === 'banknote'
+      ? { label: t('banknoteForm.watermark'), value: detail.watermark ?? '' }
+      : { label: t('catalog.edge'), value: detail.edge.description ?? '' },
+    { label: t('catalog.references'), value: references.value },
   ].filter((row) => row.value)
 })
 

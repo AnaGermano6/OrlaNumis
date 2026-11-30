@@ -66,7 +66,7 @@ const messages: Messages['stats'] = {
       photo: 'Adicionar foto',
       grade: 'Classificar',
       complete: 'Completar',
-      valuate: 'Avaliar',
+      setValue: 'Definir valor',
       update: 'Atualizar',
       analyze: 'Analisar',
     },
@@ -130,6 +130,12 @@ const messages: Messages['stats'] = {
     beforeShort: '<{year}',
     beforeHint: 'Antes de {year}: {count}',
     hint: '{from}–{to}: {count}',
+  },
+  eras: {
+    hint: 'Toque numa época para ver as suas moedas e notas.',
+    open: 'Ver só a época «{era}»',
+    coins: { one: 'Ver {count} moeda', other: 'Ver {count} moedas' },
+    banknotes: { one: 'Ver {count} nota', other: 'Ver {count} notas' },
   },
   rulers: {
     kind: 'Tipo de governante',

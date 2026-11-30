@@ -22,14 +22,12 @@ import copilot from './copilot'
 import deepAnalysis from './deepAnalysis'
 import editCoin from './editCoin'
 import errors from './errors'
-import estimate from './estimate'
 import extinct from './extinct'
 import health from './health'
 import imageErrors from './imageErrors'
 import imageTools from './imageTools'
 import imageTypes from './imageTypes'
 import jobs from './jobs'
-import journal from './journal'
 import language from './language'
 import lightbox from './lightbox'
 import lookup from './lookup'
@@ -54,7 +52,6 @@ import ucoinImport from './ucoinImport'
 import upload from './upload'
 import voice from './voice'
 import wishlist from './wishlist'
-import wishlistAlerts from './wishlistAlerts'
 import wishlistUrl from './wishlistUrl'
 import zoom from './zoom'
 
@@ -82,14 +79,12 @@ const messages: Messages = {
   deepAnalysis,
   editCoin,
   errors,
-  estimate,
   extinct,
   health,
   imageErrors,
   imageTools,
   imageTypes,
   jobs,
-  journal,
   language,
   lightbox,
   lookup,
@@ -114,7 +109,6 @@ const messages: Messages = {
   upload,
   voice,
   wishlist,
-  wishlistAlerts,
   wishlistUrl,
   zoom,
 }

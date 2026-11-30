@@ -4,6 +4,7 @@ import (
 	"context"
 	"math"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"unicode"
@@ -87,6 +88,10 @@ type mintCoin struct {
 	Reverse string `json:"reverse,omitempty"`
 	// ReverseGuess is a photo that probably shows the reverse, to be checked.
 	ReverseGuess string `json:"reverseGuess,omitempty"`
+	// CoinPhoto is true when Obverse was checked and shows the coin alone,
+	// on a plain background: of a design's versions, the one to show (a
+	// mint whose first photo can be the coin's card or box says it).
+	CoinPhoto bool `json:"coinPhoto,omitempty"`
 }
 
 // MintPhotoQuery describes a euro coin to find in a mint's catalogue.
@@ -333,12 +338,30 @@ func matchMintDesign(coins []mintCoin, query MintPhotoQuery) *mintCoin {
 			sharedNames[word]++
 		}
 	}
+	coverageOf := func(d *design) float64 {
+		if countWords(seen, false) == 0 {
+			return float64(len(d.topic)) / float64(max(len(topicWords), 1))
+		}
+		return float64(countWords(d.topic, false)) / float64(countWords(seen, false))
+	}
+	// Words each shared with other designs can name one design of the year
+	// together: "Superman" and "logo" are on several of the "DC COMICS"
+	// coins, both on Superman's logo alone.
+	whole := 0
+	for _, d := range designs {
+		if d.yearExact && coverageOf(d) == 1 {
+			whole++
+		}
+	}
 	for key, d := range designs {
 		distinct := 0
 		for word := range d.topic {
 			if shared[word] == 1 {
 				distinct++
 			}
+		}
+		if whole == 1 && len(topicWords) >= 2 && d.yearExact && coverageOf(d) == 1 {
+			distinct = max(distinct, 1)
 		}
 		// The coin's title must have all the topic's words, one at least its
 		// own; or, for a coin of the very year, half of them, two its own; or
@@ -348,10 +371,7 @@ func matchMintDesign(coins []mintCoin, query MintPhotoQuery) *mintCoin {
 		// A coin of the year before or after needs half the topic's words its own.
 		// Numbers ("85.º aniversário") count when the title has them, but a
 		// title without them can still name the whole topic.
-		coverage := float64(countWords(d.topic, false)) / float64(max(countWords(seen, false), 1))
-		if countWords(seen, false) == 0 {
-			coverage = float64(len(d.topic)) / float64(max(len(topicWords), 1))
-		}
+		coverage := coverageOf(d)
 		named := distinct > 0 && (coverage == 1 || (coverage >= 0.5 && d.yearExact && distinct >= 2)) &&
 			(d.yearExact || (2*distinct >= len(topicWords) && namesTopic(d.words, sharedNames, topicWords)))
 		if !named && !d.designer {
@@ -378,32 +398,114 @@ func matchMintDesign(coins []mintCoin, query MintPhotoQuery) *mintCoin {
 	if best == nil || best.score < 3 || (second != nil && best.score-second.score < 2) {
 		return nil
 	}
-	// The version closest to the coin: same metal, else the nearest-looking
-	// one, and the normal edition before proofs, shapes and special finishes.
-	wanted := mintMetalKind(query.Metal)
+	chosen := mintClosestVersion(best.coins, query.Metal)
+	return &chosen
+}
+
+// mintClosestVersion is the version of a design closest to a coin of the
+// metal: the same metal, else the nearest-looking one, and the normal edition
+// before proofs, shapes and special finishes, one whose photo shows the coin
+// before one shown in its card.
+func mintClosestVersion(coins []mintCoin, metal string) mintCoin {
+	wanted := mintMetalKind(metal)
 	rank := func(coin mintCoin) int {
 		order := map[string][]string{"base": {"base", "silver", "gold"}, "silver": {"silver", "base", "gold"}, "gold": {"gold", "silver", "base"}}[wanted]
 		r := 0
 		for i, kind := range order {
 			if kind == mintMetalKind(coin.Metal) {
-				r = 4 * i
+				r = 8 * i
 			}
 		}
 		if mintSpecialEdition.MatchString(coin.PageURL[strings.LastIndex(coin.PageURL, "/")+1:]) {
-			r += 2
+			r += 4
 		}
 		if strings.Contains(coin.Title, "(") {
+			r += 2
+		}
+		if !coin.CoinPhoto {
 			r++
 		}
 		return r
 	}
-	chosen := best.coins[0]
-	for _, coin := range best.coins[1:] {
+	chosen := coins[0]
+	for _, coin := range coins[1:] {
 		if rank(coin) < rank(chosen) {
 			chosen = coin
 		}
 	}
-	return &chosen
+	return chosen
+}
+
+// mintChoiceLimit is how many of a mint's designs are offered to choose from.
+const mintChoiceLimit = 16
+
+// mintChoices are a mint's designs of the coin's face value and year (give or
+// take one), one version each, those whose names have most of the coin's
+// words first: offered to choose from, whether or not one is clearly the coin.
+func mintChoices(coins []mintCoin, query MintPhotoQuery) []mintCoin {
+	if query.Value <= 0 || query.Year == 0 {
+		return nil
+	}
+	years := append([]int{query.Year}, query.AltYears...)
+	topic := uniqueStrings(mintWords(mintFineness.ReplaceAllString(strings.Join(append([]string{query.Topic}, query.AltTopics...), " "), " ")))
+	type design struct {
+		coins []mintCoin
+		score int
+	}
+	designs := map[string]*design{}
+	var keys []string
+	for _, coin := range coins {
+		if math.Abs(coin.Value-query.Value) > 0.001 {
+			continue
+		}
+		near, exact := false, false
+		for _, year := range years {
+			near = near || (coin.Year >= year-1 && coin.Year <= year+1)
+			exact = exact || coin.Year == year
+		}
+		if !near {
+			continue
+		}
+		key := strings.Join(uniqueStrings(strings.Fields(coin.DesignKey)), " ")
+		if key == "" {
+			key = mintDesignKey(coin.Title)
+		}
+		key += "|" + strconv.Itoa(coin.Year)
+		d := designs[key]
+		if d == nil {
+			d = &design{}
+			designs[key] = d
+			keys = append(keys, key)
+		}
+		d.coins = append(d.coins, coin)
+		score := 3 * len(mintMatchedWords(topic, coin.Title+" "+strings.Join(coin.OtherTitles, " ")))
+		if exact {
+			score++
+		}
+		d.score = max(d.score, score)
+	}
+	sort.SliceStable(keys, func(i, j int) bool { return designs[keys[i]].score > designs[keys[j]].score })
+	var choices []mintCoin
+	for _, key := range keys {
+		if len(choices) == mintChoiceLimit {
+			break
+		}
+		choices = append(choices, mintClosestVersion(designs[key].coins, query.Metal))
+	}
+	return choices
+}
+
+// mintDesignName names a mint's design: its title, and the words of its own
+// the mint gives it besides ("DC COMICS – Superman Logo").
+func mintDesignName(coin mintCoin) string {
+	title := coin.Title
+	if match := mintTitleVariant.FindStringIndex(title); match != nil {
+		title = strings.TrimSpace(title[:match[0]])
+	}
+	if extra := designExtraWords(title, mintReleaseDesignKey(coin.DesignKey)); len(extra) > 0 {
+		return title + " – " + designTitleCase(extra)
+	}
+	return title
 }
 
 var mintEuroValue = regexp.MustCompile(`(?i)^\s*(\d+)?\s*([.,]\d+|½|¼)?\s*(euros?|eur|€)(\s|\(|$)`)

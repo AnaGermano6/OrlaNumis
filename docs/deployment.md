@@ -112,7 +112,7 @@ The images built from the source run as a non-root user with UID/GID `10001:1000
 
 ### Background jobs during restart
 
-Run only one API process against a database. Before starting the AI-job, Set Builder and wishlist-search-alert workers, the process marks previous `running` jobs as failed with an interruption message, then resumes `queued` work with bounded workers. Interrupted jobs are not replayed automatically: review existing results before requesting a new run.
+Run only one API process against a database. Before starting the AI-job and Set Builder workers, the process marks previous `running` jobs as failed with an interruption message, then resumes `queued` work with bounded workers. Interrupted jobs are not replayed automatically: review existing results before requesting a new run.
 
 Shutdown drains HTTP requests, stops scheduling, then cancels and waits for the worker pools within an eight-second budget. Unclaimed rows stay queued; rows still running after a forced exit reconcile on the next startup.
 

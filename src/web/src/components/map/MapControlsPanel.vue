@@ -4,7 +4,7 @@
       <label class="flex min-w-0 flex-col gap-1">
         <span class="section-label mb-0">{{ t('map.controls.colorBy') }}</span>
         <select v-model="metric" class="form-select h-[38px] bg-card text-body" data-testid="map-metric">
-          <option value="coins">{{ t('map.controls.metricCoins') }}</option>
+          <option value="coins">{{ mapT(kind, 'map.controls.metricCoins') }}</option>
           <option value="value">{{ t('map.controls.metricValue') }}</option>
           <option value="types">{{ t('map.controls.metricTypes') }}</option>
         </select>
@@ -24,7 +24,7 @@
         <span class="section-label mb-0">{{ t('map.controls.continent') }}</span>
         <select v-model="continent" class="form-select h-[38px] bg-card text-body" data-testid="map-continent">
           <option value="">{{ t('map.continents.all') }}</option>
-          <option v-for="row in continents" :key="row.continent" :value="row.continent">{{ t(CONTINENT_LABEL_KEYS[row.continent]) }} · {{ t('map.country.coins', { count: row.coins }) }}</option>
+          <option v-for="row in continents" :key="row.continent" :value="row.continent">{{ t(CONTINENT_LABEL_KEYS[row.continent]) }} · {{ mapT(kind, 'map.country.coins', { count: row.coins }) }}</option>
         </select>
       </label>
       <label class="flex min-w-0 flex-col gap-1">
@@ -61,7 +61,8 @@
       </label>
       <fieldset class="m-0 flex min-w-0 flex-col gap-1 border-0 p-0">
         <legend class="section-label mb-1">{{ t('map.controls.layers') }}</legend>
-        <label class="flex items-center gap-2 text-body text-text-primary">
+        <!-- Mints strike coins: no layer of them for banknotes. -->
+        <label v-if="kind !== 'banknote'" class="flex items-center gap-2 text-body text-text-primary">
           <input v-model="showMints" type="checkbox" class="h-4 w-4 accent-[var(--accent-gold)]" data-testid="map-layer-mints" />
           {{ t('map.controls.mints') }}
         </label>
@@ -74,7 +75,7 @@
     <!-- How many coins the filters keep; and, beside, every filter and the
          target off at once (in a phone's sheet, its own button does it). -->
     <div v-if="hasMapFilters(filters) || (target && !bare)" class="mt-3 flex flex-wrap items-center gap-3 text-chip text-text-secondary">
-      <span v-if="hasMapFilters(filters)" role="status">{{ t('map.controls.filtered', { shown: shownCount, total: totalCount }) }}</span>
+      <span v-if="hasMapFilters(filters)" role="status">{{ mapT(kind, 'map.controls.filtered', { shown: shownCount, total: totalCount }) }}</span>
       <ClearFiltersButton v-if="!bare" @clear="clearFilters" />
     </div>
   </section>
@@ -87,6 +88,7 @@
 // countries).
 import ClearFiltersButton from '@/components/ui/ClearFiltersButton.vue'
 import { t } from '@/i18n'
+import { mapT, type MapKind } from '@/utils/mapText'
 import { eraLabel } from '@/i18n/coinVocabulary'
 import { CONTINENT_LABEL_KEYS, EMPTY_MAP_FILTERS, hasMapFilters, type ContinentTotals, type MapFilters, type MapMetric, type MapTarget } from '@/utils/collectionMap'
 import type { Continent } from '@/utils/mapGeography'
@@ -100,7 +102,9 @@ withDefaults(defineProps<{
   bare?: boolean
   /** The coins by continent, to choose one (a phone's sheet); none otherwise. */
   continents?: ContinentTotals[]
-}>(), { bare: false, continents: undefined })
+  /** Coins or banknotes: says "notas" for banknotes. */
+  kind?: MapKind
+}>(), { bare: false, continents: undefined, kind: 'coin' })
 
 const metric = defineModel<MapMetric>('metric', { required: true })
 const target = defineModel<MapTarget>('target', { required: true })

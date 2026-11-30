@@ -219,8 +219,8 @@ func (s *NumistaCatalogService) Search(ctx context.Context, search NumistaTypeSe
 
 	key := fmt.Sprintf("%s|%s|%d|%d|%s|%d|%s|%d", search.Lang, search.Issuer, search.Year, search.Page, strings.ToLower(strings.TrimSpace(search.Query)), search.Catalogue, strings.ToLower(search.Number), search.Count)
 	// Coin searches keep the key they always had, so their cache stays valid.
-	if search.Category == models.CoinKindBanknote {
-		key += "|banknote"
+	if search.Category == models.CoinKindBanknote || search.Category == models.NumistaCategoryExonumia {
+		key += "|" + search.Category
 	} else {
 		search.Category = ""
 	}
@@ -267,9 +267,11 @@ func (s *NumistaCatalogService) Search(ctx context.Context, search NumistaTypeSe
 		})
 	}
 	// Numista's photos are refused to the app; euro coins show the ECB's, and
-	// collector coins their mint's (INCM, Monnaie de Paris, Münze Österreich).
+	// collector coins their mint's (INCM, Monnaie de Paris, Münze Österreich,
+	// the Vatican's CFN).
 	for i := range result.Types {
 		item := &result.Types[i]
+		source := models.CoinPhotoSourceECB
 		obverse, reverse := s.ecbSides(ctx, item.Title, item.Issuer, item.MinYear, item.MaxYear)
 		if obverse == "" {
 			// A type looked at before is matched on its full details.
@@ -277,18 +279,27 @@ func (s *NumistaCatalogService) Search(ctx context.Context, search NumistaTypeSe
 			if detail := s.cachedTypeDetail(item.ID); detail != nil {
 				query, ok = mintQueryForType(detail)
 			}
-			if mint, photo := s.mintPhoto(ctx, item.Issuer, query, ok); photo != nil {
-				obverse, reverse = mint.Thumbnail(photo.Obverse), ""
+			mint, photo := s.mintPhoto(ctx, item.Issuer, query, ok)
+			switch {
+			case photo != nil:
+				obverse, reverse, source = mint.Thumbnail(photo.Obverse), "", mint.Source()
 				if photo.Reverse != "" {
 					reverse = mint.Thumbnail(photo.Reverse)
 				}
+			case mint != nil && ok:
+				// A photo fit for a list though not to add to a coin (both sides together).
+				if lister, lists := mint.(mintListPhotos); lists {
+					if image := lister.ListPhoto(ctx, query); image != "" {
+						obverse, source = mint.Thumbnail(image), mint.Source()
+					}
+				}
 			}
 		}
-		if obverse != "" {
-			item.ObverseThumbnail = obverse
-		}
-		if reverse != "" {
-			item.ReverseThumbnail = reverse
+		switch {
+		case obverse != "":
+			item.ObverseThumbnail, item.ReverseThumbnail, item.PhotoSource = obverse, reverse, source
+		case item.ObverseThumbnail != "" || item.ReverseThumbnail != "":
+			item.PhotoSource = models.CoinPhotoSourceNumista
 		}
 	}
 	return result

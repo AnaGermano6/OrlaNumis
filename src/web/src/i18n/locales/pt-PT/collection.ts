@@ -54,7 +54,7 @@ const messages: Messages['collection'] = {
     actions: {
       edit: 'Editar',
       upload: 'Carregar',
-      valuate: 'Avaliar',
+      setValue: 'Definir valor',
       analyze: 'Analisar',
     },
   },
@@ -76,6 +76,7 @@ const messages: Messages['collection'] = {
     groupYear: 'Ano',
     allCountries: 'Todos os países',
     allPeriods: 'Todos os períodos',
+    allEras: 'Todas as épocas',
     allPresentations: 'Todas as apresentações',
     allRarities: 'Todas as raridades',
     layout: 'Vista',
@@ -154,7 +155,7 @@ const messages: Messages['collection'] = {
   },
   worldMap: {
     countryCoins: { one: '{country}: {count} moeda', other: '{country}: {count} moedas' },
-    mapLabel: 'Mapa-mundo das moedas da coleção por país',
+    mapLabel: 'Mapa-mundo da coleção por país',
     notOnMap: 'Fora do mapa: emissores históricos ou nomes que não correspondem a um país atual.',
     loadFailed: 'Não foi possível carregar o mapa.',
     attribution: 'Dados do mapa: Natural Earth (domínio público).',

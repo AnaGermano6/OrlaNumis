@@ -485,3 +485,86 @@ func TestMarkWishlistReleases(t *testing.T) {
 		t.Fatalf("after ownership = %+v", releases)
 	}
 }
+
+// The Monnaie de Paris sells several designs under one title ("DC COMICS"):
+// each is its own release, named by its own words, with its own photo; a
+// design's version whose photo shows the coin is the one shown.
+func TestMintReleases_DesignsOfOneTitle(t *testing.T) {
+	coins := []mintCoin{
+		{Title: "DC COMICS", DesignKey: "dc comics superman", Value: 10, Metal: "silver", Variant: "Prata", Year: 2025, PageURL: "https://mdp/superman-10", Obverse: "https://mdp/superman.jpg"},
+		{Title: "DC COMICS", DesignKey: "dc comics superman", Value: 50, Metal: "silver", Variant: "Prata", Year: 2025, PageURL: "https://mdp/superman-50", Obverse: "https://mdp/superman-50.jpg"},
+		{Title: "DC COMICS", DesignKey: "dc comics superman logo", Value: 10, Metal: "silver", Variant: "Prata", Year: 2025, PageURL: "https://mdp/superman-logo", Obverse: "https://mdp/logo.jpg"},
+		{Title: "DC COMICS", DesignKey: "dc comics superman and lex luthor", Value: 10, Metal: "silver", Variant: "Prata", Year: 2025, PageURL: "https://mdp/lex", Obverse: "https://mdp/lex.jpg"},
+		{Title: "DC COMICS", DesignKey: "dc comics", Value: 200, Metal: "gold", Variant: "Ouro", Year: 2025, PageURL: "https://mdp/dc-200", Obverse: "https://mdp/dc.jpg"},
+		{Title: "Notre-Dame de Paris", DesignKey: "notre dame paris commemorative", Value: 2, Year: 2025, PageURL: "https://mdp/nd-2", Obverse: "https://mdp/nd-2.jpg"},
+		{Title: "Notre-Dame de Paris", DesignKey: "notre dame paris", Value: 10, Metal: "silver", Variant: "Prata", Year: 2025, PageURL: "https://mdp/nd-10", Obverse: "https://mdp/nd-10.jpg"},
+		// The Vatican's €2 coin in BNC is shown in its card; its proof shows the coin.
+		{Title: "Magisterium of Pope Leo XIV", DesignKey: "2 magisterium pope leo xiv", Value: 2, Year: 2026, Variant: "BNC", PageURL: "https://cfn/bu", Obverse: "https://cfn/card.jpg"},
+		{Title: "Magisterium of Pope Leo XIV", DesignKey: "2 magisterium pope leo xiv", Value: 2, Year: 2026, Variant: "Proof", PageURL: "https://cfn/proof", Obverse: "https://cfn/coin.jpg", CoinPhoto: true},
+	}
+	releases := mintReleases(coins, fakeMint{country: "France", source: "mdp"}, time.Date(2026, 10, 13, 0, 0, 0, 0, time.UTC), false)
+
+	byTitle := map[string]CoinRelease{}
+	for _, release := range releases {
+		byTitle[release.Title] = release
+	}
+	if len(releases) != 7 {
+		t.Fatalf("releases = %d: %v", len(releases), byTitle)
+	}
+	superman := byTitle["DC COMICS – Superman"]
+	if superman.ImageURL != "https://mdp/superman.jpg?width=400" || len(superman.FaceValues) != 2 {
+		t.Fatalf("Superman = %+v", superman)
+	}
+	if byTitle["DC COMICS – Superman Logo"].ImageURL != "https://mdp/logo.jpg?width=400" || byTitle["DC COMICS – Superman and Lex Luthor"].PageURL != "https://mdp/lex" {
+		t.Fatalf("the other Superman designs = %v", byTitle)
+	}
+	// The design with no words of its own keeps the title.
+	if byTitle["DC COMICS"].ImageURL != "https://mdp/dc.jpg?width=400" {
+		t.Fatalf("DC COMICS = %+v", byTitle["DC COMICS"])
+	}
+	// The €2 coin and the €10 coin of Notre-Dame are two coins, each with its photo.
+	if !isMintTwoEuroCoin(byTitle["Notre-Dame de Paris – Commemorative"]) || byTitle["Notre-Dame de Paris"].ImageURL != "https://mdp/nd-10.jpg?width=400" {
+		t.Fatalf("Notre-Dame = %v", byTitle)
+	}
+	if magisterium := byTitle["Magisterium of Pope Leo XIV"]; magisterium.ImageURL != "https://cfn/coin.jpg?width=400" || len(magisterium.Keys) != 2 {
+		t.Fatalf("the Vatican's €2 coin = %+v", magisterium)
+	}
+}
+
+// Of a mint's designs, Numista's coin is the one that names least besides
+// its words: "Superman" is "DC COMICS – Superman", known by its type.
+func TestKnownToMint_TheClosestDesign(t *testing.T) {
+	coins := []CoinRelease{
+		{Source: "mdp", Country: "FR", Title: "DC COMICS – Superman Logo", FaceValue: 10, From: "2025-01", Keys: []string{"https://mdp/logo"}},
+		{Source: "mdp", Country: "FR", Title: "DC COMICS – Superman", FaceValue: 10, FaceValues: []float64{10, 50}, From: "2025-01", Keys: []string{"https://mdp/superman"}},
+		{Source: "mdp", Country: "FR", Title: "DC COMICS – Superman and Lex Luthor", FaceValue: 10, From: "2025-01", Keys: []string{"https://mdp/lex"}},
+	}
+	numista := CoinRelease{Source: CoinReleaseSourceNumista, Country: "FR", Title: "Superman, silver 999‰", FaceValue: 10, From: "2025-01", Keys: []string{"numista:490174"}}
+	if !knownToMint(coins, numista) {
+		t.Fatal("Superman is not the mint's")
+	}
+	if strings.Join(coins[1].Keys, ",") != "https://mdp/superman,numista:490174" || len(coins[0].Keys) != 1 || len(coins[2].Keys) != 1 {
+		t.Fatalf("keys = %v / %v / %v", coins[0].Keys, coins[1].Keys, coins[2].Keys)
+	}
+	// Another year's coin is not the mint's.
+	numista.From, numista.Keys = "2024-01", []string{"numista:1"}
+	if knownToMint(coins, numista) {
+		t.Fatal("a coin of 2024 is the mint's of 2025")
+	}
+}
+
+// The new releases leave out Numista's collector coins of a country whose
+// mint the app reads, the mint's coin known by the type of the one it is.
+func TestWithNumistaCollectorCoins_KnownToTheMint(t *testing.T) {
+	releases := NewCoinReleasesService(nil, fakeMint{country: "Vatican City", source: "cfn"})
+	coins := []CoinRelease{{Source: "cfn", Country: "VA", Title: "St. Francis of Assisi", FaceValue: 5, From: "2026-01", Keys: []string{"https://cfn/francis"}}}
+	numista := []CoinRelease{
+		{Source: CoinReleaseSourceNumista, Country: "VA", Title: "St. Francis of Assisi", FaceValue: 5, From: "2026-01", Keys: []string{"numista:9"}},
+		{Source: CoinReleaseSourceNumista, Country: "VA", Title: "Christ and the Twelve Apostles", FaceValue: 50, From: "2026-01", Keys: []string{"numista:10"}},
+		{Source: CoinReleaseSourceNumista, Country: "SM", Title: "Peregrine Falcon", FaceValue: 5, From: "2026-01", Keys: []string{"numista:11"}},
+	}
+	got := releases.withNumistaCollectorCoins(coins, numista)
+	if len(got) != 2 || got[1].Country != "SM" || strings.Join(got[0].Keys, ",") != "https://cfn/francis,numista:9" {
+		t.Fatalf("releases = %+v", got)
+	}
+}

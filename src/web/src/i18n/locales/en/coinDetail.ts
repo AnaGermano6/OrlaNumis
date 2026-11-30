@@ -5,7 +5,6 @@ export default {
   },
   confirmDelete: 'Delete this coin from your collection?',
   deleteTitle: 'Delete Coin',
-  duplicateFailed: 'Failed to duplicate coin',
   backToOverview: 'Back to Overview',
   backToGallery: 'Back to the coin gallery',
   backToWishlist: 'Back to the wishlist',
@@ -16,31 +15,14 @@ export default {
     closeBackdrop: 'Close overflow menu',
     more: 'More actions',
     open: 'Open overflow actions',
-    copyingCoin: 'Copying coin...',
-    copying: 'Copying...',
-    copy: 'Copy Coin',
-    copyBanknote: 'Copy banknote',
-    copyingBanknote: 'Copying the banknote...',
   },
   listing: {
     lastChecked: 'Last checked: {date}',
   },
   sections: {
-    journal: {
-      title: 'Activity Journal',
-      description: 'Timeline of events and actions',
-    },
     health: {
       title: 'Metadata Health',
       description: 'Completeness score and quality checklist',
-    },
-    notes: {
-      title: 'Notes',
-      description: 'Personal notes and observations',
-    },
-    actions: {
-      title: 'Actions',
-      description: 'Upload images, estimate value, and more',
     },
     analysis: {
       title: 'AI Analysis',
@@ -48,7 +30,6 @@ export default {
     },
     valuation: {
       title: 'Value Trend',
-      description: 'Estimated value over time',
     },
   },
   sets: {
@@ -97,22 +78,9 @@ export default {
     deleteFailed: 'Failed to delete reference',
   },
   actions: {
-    uploadImages: 'Upload Images',
-    chooseFile: 'Choose File',
     photo: 'Photo',
     urlPlaceholder: 'Or paste an image URL...',
-    fetching: 'Fetching...',
     fetch: 'Fetch',
-    estimateTitle: 'AI Value Estimate',
-    estimating: 'Estimating...',
-    estimate: 'Estimate Value',
-    estimatingMarket: 'Estimating current market value...',
-    comparables: 'Comparable Listings',
-    applyEstimate: 'Apply as Current Value',
-    catalogLookup: 'Catalog lookup and saved references',
-    reanalyze: 'Re-analyze this coin with multiple catalog providers',
-    deepAnalysis: 'Deep Analysis',
-    deepAnalysisBusy: 'You already have an active Deep Analysis job. Wait for it to finish before starting another.',
   },
   ai: {
     analyzeObverse: 'Analyze obverse',
@@ -162,25 +130,6 @@ export default {
     activeOnly: 'Metadata health scoring is only available for active coins in your collection.',
     noData: 'No health data available for this coin yet.',
     actionUnavailable: 'Action unavailable',
-  },
-  journal: {
-    addFailed: 'Failed to add journal entry',
-    deleteFailed: 'Failed to delete journal entry',
-  },
-  notes: {
-    empty: 'No notes recorded for this coin.',
-    add: 'Add Notes',
-  },
-  valuation: {
-    activeOnly: 'Value tracking is only available for active coins in your collection.',
-    history: 'Value History',
-    notEnoughData: 'Not enough data points to chart. Run an AI estimate to start tracking.',
-    sources: {
-      aiScheduled: 'AI Scheduled',
-      aiEstimate: 'AI Estimate',
-      manual: 'Manual',
-      numista: 'Numista price',
-    },
   },
   browse: {
     label: 'Previous and next',

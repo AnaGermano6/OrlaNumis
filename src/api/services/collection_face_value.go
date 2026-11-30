@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/briandenicola/ancient-coins-api/models"
 	"github.com/briandenicola/ancient-coins-api/repository"
 )
 
@@ -72,6 +73,10 @@ func (s *CollectionFaceValueService) Summarise(userID uint, kind string) (Collec
 // its denomination's in its monetary system (a denomination in euros needs
 // none).
 func (s *CollectionFaceValueService) faceValueEUR(row repository.CoinFaceValueRow) (float64, bool) {
+	// A souvenir note (a 0 euro note) is worth nothing at face value.
+	if row.NoteVariant == models.NoteVariantSouvenir {
+		return 0, true
+	}
 	amount, system := 0.0, strings.TrimSpace(row.MonetarySystem)
 	if facts, ok := s.typeFacts(row.NumistaTypeID); ok && facts.FaceValue > 0 {
 		amount = facts.FaceValue

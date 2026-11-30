@@ -3,8 +3,6 @@ package services
 import (
 	"context"
 	"errors"
-	"io"
-	"net/http"
 	"runtime"
 	"sync/atomic"
 	"testing"
@@ -103,81 +101,6 @@ func TestSetBuilderWorkersRecoveryWakeAndCancellation(t *testing.T) {
 		t.Fatal("run executed twice")
 	}
 	if _, err := svc.CreateRun(1, SetBuilderRunRequest{Prompt: "after stop"}); !errors.Is(err, ErrSetBuilderStopped) {
-		t.Fatalf("accepted after stop: %v", err)
-	}
-}
-
-func TestWishlistWorkersRecoveryWakeAndCancellation(t *testing.T) {
-	oldPoll := queuePollInterval
-	queuePollInterval = 100 * time.Millisecond
-	t.Cleanup(func() { queuePollInterval = oldPoll })
-	started := make(chan struct{})
-	var calls atomic.Int32
-	svc, db, closeServer := setupWishlistSearchAlertDiscoveryService(t, func(w http.ResponseWriter, r *http.Request) {
-		io.Copy(io.Discard, r.Body)
-		if calls.Add(1) == 1 {
-			close(started)
-		}
-		<-r.Context().Done()
-	})
-	sqlDB, err := db.DB()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { stopDiscoveryTestWorker(t, svc.StopWorkers); closeServer(); sqlDB.Close() })
-	alert, err := svc.CreateAlert(1, validAlertInput())
-	if err != nil {
-		t.Fatal(err)
-	}
-	now := time.Now()
-	for _, timestamp := range []time.Time{now, now.Add(-2 * time.Hour)} {
-		if err := db.Create(&models.AlertRun{UserID: 1, AlertID: alert.ID, Status: models.AlertRunStatusRunning, StartedAt: timestamp}).Error; err != nil {
-			t.Fatal(err)
-		}
-	}
-	// Even old active runs must prevent concurrent submissions before reconciliation.
-	if _, err := svc.RunNow(alert.ID, 1, RunAlertInput{}); !errors.Is(err, ErrWishlistSearchAlertRunLimited) {
-		t.Fatalf("active run not protected: %v", err)
-	}
-	svc.StartWorkers(2)
-	awaitWorkerState(t, func() bool {
-		var count int64
-		if err := db.Model(&models.AlertRun{}).Where("status = ?", models.AlertRunStatusFailed).Count(&count).Error; err != nil {
-			t.Fatal(err)
-		}
-		return count == 2
-	})
-	snapshot, err := svc.CriteriaSnapshot(alert, 20)
-	if err != nil {
-		t.Fatal(err)
-	}
-	queued := models.AlertRun{UserID: 1, AlertID: alert.ID, Status: models.AlertRunStatusQueued, StartedAt: now, CriteriaSnapshot: snapshot}
-	// No wake: the periodic scan must discover this committed job.
-	if err := db.Create(&queued).Error; err != nil {
-		t.Fatal(err)
-	}
-	select {
-	case <-started:
-	case <-time.After(3 * time.Second):
-		t.Fatal("missed wake stranded alert")
-	}
-	svc.StartWorkers(2)
-	before := runtime.NumGoroutine()
-	for i := 0; i < 10000; i++ {
-		svc.enqueueRunID(queued.ID)
-	}
-	if runtime.NumGoroutine() > before+5 {
-		t.Fatal("wishlist overflow spawned goroutines")
-	}
-	stopDiscoveryTestWorker(t, svc.StopWorkers)
-	stored, err := svc.repo.GetRun(alert.ID, queued.ID, 1)
-	if err != nil || stored.Status != models.AlertRunStatusFailed {
-		t.Fatalf("shutdown state: %v %v", stored, err)
-	}
-	if calls.Load() != 1 {
-		t.Fatal("discovery executed twice")
-	}
-	if _, err := svc.RunNow(alert.ID, 1, RunAlertInput{}); !errors.Is(err, ErrWishlistSearchAlertStopped) {
 		t.Fatalf("accepted after stop: %v", err)
 	}
 }

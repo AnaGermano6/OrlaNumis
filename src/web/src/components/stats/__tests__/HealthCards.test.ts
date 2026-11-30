@@ -97,7 +97,7 @@ describe('HealthPriorities', () => {
     const rows = wrapper.findAll('li[data-testid^="health-priority-"]')
     expect(rows.map((row) => row.get('[data-testid="health-priority-issue"]').text())).toEqual(['Sem fotografia', 'Estado de conservação em falta', 'Avaliação desatualizada'])
     expect(rows.map((row) => row.get('[data-testid="health-priority-action"]').text())).toEqual(['Adicionar foto', 'Classificar', 'Atualizar'])
-    expect(rows.map((row) => row.get('[data-testid="health-priority-action"]').attributes('href'))).toEqual(['/edit/1', '/edit/2', '/coin/3/actions'])
+    expect(rows.map((row) => row.get('[data-testid="health-priority-action"]').attributes('href'))).toEqual(['/edit/1', '/edit/2', '/edit/3'])
     expect(rows[0]!.text()).toContain('+1')
     expect(wrapper.get('[data-testid="health-priorities-more"]').text()).toBe('Mostrar mais (9)')
   })

@@ -48,21 +48,11 @@ The Wish List helps collectors systematically track and acquire coins. It integr
 - **Contact:** an e-mail or phone typed there is printed at the top of the PDF; it is not stored.
 
 
-### Manual Availability Check
+### Availability of the Listings
 
-1. Click **Check Availability** on the Wish List page
-2. System visits each coin's source URL
-3. Uses HTTP status codes and keyword heuristics (e.g., "sold", "buy now" buttons)
-4. Returns status per coin: Available, Unavailable, or Unknown
+A wishlist coin added from a dealer's page keeps the page's link. The
+scheduled availability check (below) visits each link and marks the coin:
 
-### Check Results
-
-**Summary Banner** shows:
-- Available count (green)
-- Unavailable count (red)
-- Unknown count (gray)
-
-**Per-Card Indicators:**
 - ✅ **Green dot** — Listing is active and available
 - ❌ **Red "Unavailable"** — Listing is sold or removed
 - ⚠️ **Amber dot** — Status unknown; AI agent may provide additional analysis
@@ -83,17 +73,6 @@ The Wish List helps collectors systematically track and acquire coins. It integr
 
 - Click **Dismiss** on unavailable coins to clear the status indicator
 - Dismissed coins remain in wishlist but status is hidden
-
-## Wishlist Search Alerts
-
-Wishlist Search Alerts are saved acquisition searches for recurring discovery:
-
-1. Open **Wish List → Search Alerts**.
-2. Create an alert with a query, optional category/material filters, optional price range, optional source URLs, and a cadence.
-3. Choose **manual** for alerts that should only run when you click **Run Now**, or choose daily/weekly/monthly for scheduled discovery.
-4. Review each run's candidates, dismiss poor matches, and convert accepted candidates into wishlist coins.
-
-Alert runs are persisted with status, trigger type, candidate counts, and run details. Run Now returns immediately and processes in the background, so the page polls run status instead of blocking while the agent searches. Candidate review filters out sold/unavailable listings and price-range mismatches before candidates are saved.
 
 ## Purchase Workflow
 
@@ -207,16 +186,10 @@ PUT    /api/coins/:id               # Update wishlist coin details
 DELETE /api/coins/:id               # Remove wishlist coin
 POST   /api/coins/:id/purchase      # Move to collection with purchase info
 
-POST   /api/wishlist/check-availability # Trigger availability check
 PUT    /api/coins/:id/listing-status    # Update/dismiss listing status
 GET    /admin/availability-runs         # Admin: view check history
 GET    /admin/availability-runs/:id     # Admin: view details of one run
 
-GET    /api/wishlist/search-alerts      # List saved search alerts
-POST   /api/wishlist/search-alerts      # Create a saved search alert
-PUT    /api/wishlist/search-alerts/:id  # Update a saved search alert
-POST   /api/wishlist/search-alerts/:id/run # Queue a manual alert run
-GET    /api/wishlist/search-alerts/:id/runs # List alert run history
 ```
 
 ## Related Features

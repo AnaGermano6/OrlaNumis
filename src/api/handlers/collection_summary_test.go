@@ -416,6 +416,8 @@ func TestCoinCirculation_CollectorCoinsAreNotCurrent(t *testing.T) {
 		{Name: "2 euro", Country: "Portugal", UserID: 1},
 		{Name: "Proof set coin", Country: "Portugal", UserID: 1, Circulation: "non_circulating_commemorative"},
 		{Name: "Hand-made current", Country: "Portugal", UserID: 1, Circulation: "current"},
+		// A 0 euro note: printed for collectors, never legal tender.
+		{Name: "0 euro Torre de Belém", Kind: models.CoinKindBanknote, Country: "Portugal", UserID: 1, NoteVariant: models.NoteVariantSouvenir},
 	}
 	for i := range coins {
 		coins[i].Category, coins[i].Material = models.CategoryModern, models.MaterialSilver
@@ -442,7 +444,7 @@ func TestCoinCirculation_CollectorCoinsAreNotCurrent(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &groups); err != nil || w.Code != http.StatusOK {
 		t.Fatalf("statuses: %d %s", w.Code, w.Body.String())
 	}
-	if fmt.Sprint(groups.Current) != fmt.Sprint([]uint{coins[1].ID, coins[3].ID}) || fmt.Sprint(groups.NonCirculating) != fmt.Sprint([]uint{coins[0].ID, coins[2].ID}) || len(groups.Demonetized) != 0 {
+	if fmt.Sprint(groups.Current) != fmt.Sprint([]uint{coins[1].ID, coins[3].ID}) || fmt.Sprint(groups.NonCirculating) != fmt.Sprint([]uint{coins[0].ID, coins[2].ID, coins[4].ID}) || len(groups.Demonetized) != 0 {
 		t.Fatalf("groups = %+v", groups)
 	}
 	// Collector coins still count as commemorative.
@@ -457,6 +459,15 @@ func TestCoinCirculation_CollectorCoinsAreNotCurrent(t *testing.T) {
 	}
 	if status.Current == nil || !*status.Current || status.NonCirculating == nil || !*status.NonCirculating || status.Commemorative == nil || !*status.Commemorative {
 		t.Fatalf("Cinderella status = %+v", status)
+	}
+	// The 0 euro note: for collectors, neither current nor demonetized.
+	w = coinRequest(router, http.MethodGet, fmt.Sprintf("/api/collector-test/coins/%d/status", coins[4].ID), nil)
+	status = services.CoinStatus{}
+	if err := json.Unmarshal(w.Body.Bytes(), &status); err != nil || w.Code != http.StatusOK {
+		t.Fatalf("souvenir status: %d %s", w.Code, w.Body.String())
+	}
+	if status.Current != nil || status.NonCirculating == nil || !*status.NonCirculating || status.Commemorative != nil {
+		t.Fatalf("souvenir status = %+v", status)
 	}
 
 	w = coinRequest(router, http.MethodGet, "/api/collector-test/coins?circulation=current&sort=name&order=asc", nil)
@@ -592,6 +603,10 @@ func TestBanknoteDetails_SaveEditAndSearch(t *testing.T) {
 	if w := coinRequest(router, http.MethodPut, path, map[string]any{"noteVariant": "error"}); w.Code != http.StatusBadRequest {
 		t.Fatalf("unknown variant: %d %s", w.Code, w.Body.String())
 	}
+	// A souvenir note, such as a 0 euro note.
+	if w := coinRequest(router, http.MethodPut, path, map[string]any{"noteVariant": "souvenir"}); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"noteVariant":"souvenir"`) {
+		t.Fatalf("souvenir variant: %d %s", w.Code, w.Body.String())
+	}
 	if w := coinRequest(router, http.MethodPut, path, map[string]any{"numistaIssueId": -1}); w.Code != http.StatusBadRequest {
 		t.Fatalf("negative issue: %d %s", w.Code, w.Body.String())
 	}
@@ -602,33 +617,6 @@ func TestBanknoteDetails_SaveEditAndSearch(t *testing.T) {
 	db.First(&saved, created.ID)
 	if saved.NoteVariant != "" || saved.HeightMm != nil || saved.WidthMm == nil || saved.Signatures != "Vítor Constâncio" || saved.SerialNumber != "CH 1234567" || saved.NumistaIssueID != 0 {
 		t.Fatalf("saved = %+v", saved)
-	}
-}
-
-// A banknote's copy is a banknote of the same issue, without the copied
-// note's serial number or certificate.
-func TestBanknoteDuplicate_KeepsTheKindAndIssueDetails(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	router, db := setupCoinHandlerRouter(t)
-	createTestUser(t, db, 1, "collector")
-	width := 160.0
-	note := models.Coin{
-		Name: "2000 escudos", Kind: models.CoinKindBanknote, Category: models.CategoryModern, Material: "Paper", UserID: 1,
-		Series: "Chapa 1", Printer: "Valora", WidthMm: &width, Watermark: "Bartolomeu Dias", NoteVariant: "replacement",
-		SerialNumber: "AB 123", CertifiedGrade: "PMG 64 EPQ", CertificationNumber: "123-001", NumistaIssueID: 513930,
-	}
-	if err := db.Create(&note).Error; err != nil {
-		t.Fatal(err)
-	}
-	w := coinRequest(router, http.MethodPost, fmt.Sprintf("/api/coins/%d/duplicate", note.ID), nil)
-	var copied models.Coin
-	if err := json.Unmarshal(w.Body.Bytes(), &copied); err != nil || w.Code != http.StatusCreated {
-		t.Fatalf("duplicate: %d %s", w.Code, w.Body.String())
-	}
-	if copied.Kind != models.CoinKindBanknote || copied.Series != "Chapa 1" || copied.Printer != "Valora" || copied.WidthMm == nil ||
-		copied.Watermark != "Bartolomeu Dias" || copied.NoteVariant != "replacement" || copied.CertifiedGrade != "PMG 64 EPQ" ||
-		copied.NumistaIssueID != 513930 || copied.SerialNumber != "" || copied.CertificationNumber != "" {
-		t.Fatalf("copied = %+v", copied)
 	}
 }
 

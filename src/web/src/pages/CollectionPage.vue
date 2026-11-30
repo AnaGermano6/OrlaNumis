@@ -1,5 +1,5 @@
 <template>
-  <div ref="pullContainer" class="container" :class="{ 'pwa-mode': isMobile }" :style="pullDistance > 0 ? `transform: translateY(${pullDistance}px); transition: none` : ''">
+  <div ref="pullContainer" class="container" :class="isMobile ? 'pwa-mode' : '!max-w-[1440px]'" :style="pullDistance > 0 ? `transform: translateY(${pullDistance}px); transition: none` : ''">
     <div
       class="pointer-events-none fixed left-1/2 z-(--z-header) flex -translate-x-1/2 items-center gap-2 rounded-full border border-border-subtle bg-card px-4 py-[0.4rem] opacity-0 shadow-[0_2px_12px_var(--overlay-30)] transition-opacity"
       :class="{ 'pointer-events-auto': pullDistance > 0 || refreshing }"
@@ -64,10 +64,12 @@
           v-model:country="selectedCountry"
           v-model:period="selectedPeriod"
           v-model:classification="selectedClassification"
+          v-model:era="selectedEra"
           v-model:presentation="selectedPresentation"
           v-model:rarity="selectedRarity"
           :country-options="countryOptions"
           :period-options="periodOptions"
+          :era-options="eraOptions"
           :extinct-countries="summary?.extinctCountries ?? 0"
           :classifications="summary?.classifications ?? []"
           :show-layout="false"
@@ -80,144 +82,150 @@
       </template>
     </MobileCollectionHeader>
 
-    <DesktopCollectionHeader
-      v-if="!isMobile"
-      v-model:search="search"
-      v-model:selected-denomination="selectedDenomination"
-      v-model:selected-set="selectedSet"
-      v-model:sort-key="sortKey"
-      v-model:grid-side="gridSide"
-      v-model:layout="layout"
-      :user-sets="userSets"
-      :denomination-options="denominationOptions"
-      :more-active="moreFilterCount"
-      :active-filters="activeFilterCount"
-      @clear="clearFilters"
-    >
-      <template #main>
-        <CollectionViewControls
-          v-model:group-by="groupBy"
-          v-model:layout="layout"
-          v-model:country="selectedCountry"
-          v-model:presentation="selectedPresentation"
-          v-model:rarity="selectedRarity"
-          :country-options="countryOptions"
-          :extinct-countries="summary?.extinctCountries ?? 0"
-          :filling-countries="fillingCountries"
-          :show-layout="false"
-          only="main"
+    <!-- On a wider screen the search and filters stand in a column beside the coins. -->
+    <div :class="isMobile ? '' : 'grid grid-cols-[15rem_minmax(0,1fr)] items-start gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]'" data-testid="gallery-layout">
+      <DesktopCollectionHeader
+        v-if="!isMobile"
+        v-model:search="search"
+        v-model:selected-denomination="selectedDenomination"
+        v-model:selected-set="selectedSet"
+        v-model:sort-key="sortKey"
+        v-model:grid-side="gridSide"
+        v-model:layout="layout"
+        :user-sets="userSets"
+        :denomination-options="denominationOptions"
+        :active-filters="activeFilterCount"
+        @clear="clearFilters"
+      >
+        <template #main>
+          <CollectionViewControls
+            v-model:group-by="groupBy"
+            v-model:layout="layout"
+            v-model:country="selectedCountry"
+            v-model:presentation="selectedPresentation"
+            v-model:rarity="selectedRarity"
+            :country-options="countryOptions"
+            :extinct-countries="summary?.extinctCountries ?? 0"
+            :filling-countries="fillingCountries"
+            :show-layout="false"
+            only="main"
+          />
+        </template>
+        <template #more>
+          <CollectionViewControls
+            v-model:group-by="groupBy"
+            v-model:layout="layout"
+            v-model:country="selectedCountry"
+            v-model:period="selectedPeriod"
+            v-model:classification="selectedClassification"
+            v-model:era="selectedEra"
+            v-model:presentation="selectedPresentation"
+            v-model:rarity="selectedRarity"
+            :country-options="countryOptions"
+            :period-options="periodOptions"
+            :era-options="eraOptions"
+            :classifications="summary?.classifications ?? []"
+            :show-layout="false"
+            only="more"
+          />
+        </template>
+      </DesktopCollectionHeader>
+
+      <div class="min-w-0">
+        <!-- Needs Attention Queue (when filter is active) -->
+        <div v-if="showNeedsAttention && !selectMode" class="mb-6">
+          <NeedsAttentionQueue
+            :coins="store.coinHealthList"
+            :loading="store.healthLoading"
+            :total="healthTotal"
+            :page="healthPage"
+            :limit="healthLimit"
+            @quick-action="handleHealthQuickAction"
+            @page-change="handleHealthPageChange"
+          />
+        </div>
+
+        <!-- Filters the Collection page's cards turn on; the gallery has no other control for them. -->
+        <div v-if="selectedCirculation || selectedCommemorative || selectedRepeated || selectedUngraded" class="mb-3 flex flex-wrap items-center gap-2" data-testid="gallery-active-filters">
+          <button
+            v-if="selectedUngraded"
+            type="button"
+            class="chip active inline-flex items-center gap-1"
+            :aria-label="t('collection.activeFilters.remove', { filter: t('collection.activeFilters.ungraded') })"
+            data-testid="gallery-filter-ungraded"
+            @click="selectedUngraded = false"
+          >
+            {{ t('collection.activeFilters.ungraded') }} <X :size="12" aria-hidden="true" />
+          </button>
+          <button
+            v-if="selectedRepeated"
+            type="button"
+            class="chip active inline-flex items-center gap-1"
+            :aria-label="t('collection.activeFilters.remove', { filter: t('collection.activeFilters.repeated') })"
+            data-testid="gallery-filter-repeated"
+            @click="selectedRepeated = false"
+          >
+            {{ t('collection.activeFilters.repeated') }} <X :size="12" aria-hidden="true" />
+          </button>
+          <button
+            v-if="selectedCirculation"
+            type="button"
+            class="chip active inline-flex items-center gap-1"
+            :aria-label="t('collection.activeFilters.remove', { filter: circulationFilterLabel })"
+            data-testid="gallery-filter-circulation"
+            @click="selectedCirculation = ''"
+          >
+            {{ circulationFilterLabel }} <X :size="12" aria-hidden="true" />
+          </button>
+          <button
+            v-if="selectedCommemorative"
+            type="button"
+            class="chip active inline-flex items-center gap-1"
+            :aria-label="t('collection.activeFilters.remove', { filter: commemorativeFilterLabel })"
+            data-testid="gallery-filter-commemorative"
+            @click="selectedCommemorative = ''"
+          >
+            {{ commemorativeFilterLabel }} <X :size="12" aria-hidden="true" />
+          </button>
+        </div>
+
+        <div ref="coinsAnchor" class="scroll-mt-28" aria-hidden="true"></div>
+        <CollectionContent
+          :loading="store.loading"
+          :coins="store.coins"
+          :select-mode="selectMode"
+          :selected-coin-ids="selectedCoinIds"
+          :selected-count="selectedCoinIds.size"
+          :is-mobile="isMobile"
+          :view-mode="viewMode"
+          :grid-side="gridSide"
+          :has-filters="hasFilters"
+          :total="store.total"
+          :page="page"
+          :per-page="COINS_PER_PAGE"
+          :group-by="groupBy"
+          :layout="layout"
+          :truncated="store.truncated"
+          @select-all="selectAll"
+          @deselect-all="deselectAll"
+          @toggle-coin-select="toggleCoinSelect"
+          @page-change="handlePageChange"
         />
-      </template>
-      <template #more>
-        <CollectionViewControls
-          v-model:group-by="groupBy"
-          v-model:layout="layout"
-          v-model:country="selectedCountry"
-          v-model:period="selectedPeriod"
-          v-model:classification="selectedClassification"
-          v-model:presentation="selectedPresentation"
-          v-model:rarity="selectedRarity"
-          :country-options="countryOptions"
-          :period-options="periodOptions"
-          :classifications="summary?.classifications ?? []"
-          :show-layout="false"
-          only="more"
+
+        <CollectionPagination
+          v-if="groupBy === 'none'"
+          :page="page"
+          :total="store.total"
+          :per-page="COINS_PER_PAGE"
+          :view-mode="viewMode"
+          @prev="page--"
+          @next="page++"
         />
-      </template>
-    </DesktopCollectionHeader>
 
-    <!-- Needs Attention Queue (when filter is active) -->
-    <div v-if="showNeedsAttention && !selectMode" class="mb-6">
-      <NeedsAttentionQueue
-        :coins="store.coinHealthList"
-        :loading="store.healthLoading"
-        :total="healthTotal"
-        :page="healthPage"
-        :limit="healthLimit"
-        @quick-action="handleHealthQuickAction"
-        @page-change="handleHealthPageChange"
-      />
+        <!-- Room after the last coins (and the floating button in the app). -->
+        <div :class="isMobile ? 'h-32' : 'h-16'" aria-hidden="true" data-testid="collection-end-space"></div>
+      </div>
     </div>
-
-    <!-- Filters the Collection page's cards turn on; the gallery has no other control for them. -->
-    <div v-if="selectedCirculation || selectedCommemorative || selectedRepeated || selectedUngraded" class="mb-3 flex flex-wrap items-center gap-2" data-testid="gallery-active-filters">
-      <button
-        v-if="selectedUngraded"
-        type="button"
-        class="chip active inline-flex items-center gap-1"
-        :aria-label="t('collection.activeFilters.remove', { filter: t('collection.activeFilters.ungraded') })"
-        data-testid="gallery-filter-ungraded"
-        @click="selectedUngraded = false"
-      >
-        {{ t('collection.activeFilters.ungraded') }} <X :size="12" aria-hidden="true" />
-      </button>
-      <button
-        v-if="selectedRepeated"
-        type="button"
-        class="chip active inline-flex items-center gap-1"
-        :aria-label="t('collection.activeFilters.remove', { filter: t('collection.activeFilters.repeated') })"
-        data-testid="gallery-filter-repeated"
-        @click="selectedRepeated = false"
-      >
-        {{ t('collection.activeFilters.repeated') }} <X :size="12" aria-hidden="true" />
-      </button>
-      <button
-        v-if="selectedCirculation"
-        type="button"
-        class="chip active inline-flex items-center gap-1"
-        :aria-label="t('collection.activeFilters.remove', { filter: circulationFilterLabel })"
-        data-testid="gallery-filter-circulation"
-        @click="selectedCirculation = ''"
-      >
-        {{ circulationFilterLabel }} <X :size="12" aria-hidden="true" />
-      </button>
-      <button
-        v-if="selectedCommemorative"
-        type="button"
-        class="chip active inline-flex items-center gap-1"
-        :aria-label="t('collection.activeFilters.remove', { filter: commemorativeFilterLabel })"
-        data-testid="gallery-filter-commemorative"
-        @click="selectedCommemorative = ''"
-      >
-        {{ commemorativeFilterLabel }} <X :size="12" aria-hidden="true" />
-      </button>
-    </div>
-
-    <div ref="coinsAnchor" class="scroll-mt-28" aria-hidden="true"></div>
-    <CollectionContent
-      :loading="store.loading"
-      :coins="store.coins"
-      :select-mode="selectMode"
-      :selected-coin-ids="selectedCoinIds"
-      :selected-count="selectedCoinIds.size"
-      :is-mobile="isMobile"
-      :view-mode="viewMode"
-      :grid-side="gridSide"
-      :has-filters="hasFilters"
-      :total="store.total"
-      :page="page"
-      :per-page="COINS_PER_PAGE"
-      :group-by="groupBy"
-      :layout="layout"
-      :truncated="store.truncated"
-      @select-all="selectAll"
-      @deselect-all="deselectAll"
-      @toggle-coin-select="toggleCoinSelect"
-      @page-change="handlePageChange"
-    />
-
-    <CollectionPagination
-      v-if="groupBy === 'none'"
-      :page="page"
-      :total="store.total"
-      :per-page="COINS_PER_PAGE"
-      :view-mode="viewMode"
-      @prev="page--"
-      @next="page++"
-    />
-
-    <!-- Room after the last coins (and the floating button in the app). -->
-    <div :class="isMobile ? 'h-32' : 'h-16'" aria-hidden="true" data-testid="collection-end-space"></div>
 
     <BulkActionBar
       :visible="selectMode && selectedCoinIds.size > 0"
@@ -267,19 +275,17 @@ const router = useRouter()
 const {
   search, page, sortKey, selectedSet, userSets,
   selectedDenomination, denominationOptions,
-  selectedCountry, selectedPeriod, selectedPresentation, selectedRarity, selectedCirculation, selectedCommemorative, selectedClassification, selectedRepeated, selectedUngraded, groupBy, countryOptions, periodOptions, fillingCountries,
-  fetchUserSets, loadCoins, loadCountryOptions, fillCountriesOnce, listParams, clearFilters,
+  selectedCountry, selectedPeriod, selectedPresentation, selectedRarity, selectedCirculation, selectedCommemorative, selectedClassification, selectedRepeated, selectedUngraded, selectedEra, groupBy, countryOptions, periodOptions, eraOptions, fillingCountries,
+  fetchUserSets, loadCoins, loadCountryOptions, loadEraOptions, fillCountriesOnce, listParams, clearFilters,
 } = useCollectionFilters()
 
 // How many filters are on (not the search), shown on the phone's filter button;
 // a button beside them turns them all off.
 const activeFilterCount = computed(() => [
   selectedDenomination.value, selectedSet.value, selectedCountry.value, selectedPeriod.value, selectedPresentation.value,
-  selectedRarity.value, selectedCirculation.value, selectedCommemorative.value, selectedClassification.value, selectedRepeated.value, selectedUngraded.value,
+  selectedRarity.value, selectedCirculation.value, selectedCommemorative.value, selectedClassification.value, selectedRepeated.value, selectedUngraded.value, selectedEra.value,
 ].filter(Boolean).length)
-// The filters a click away on a wider screen, and how many of them are on.
-const moreFilterCount = computed(() => [selectedSet.value, selectedPeriod.value, selectedClassification.value, selectedPresentation.value, selectedRarity.value].filter(Boolean).length)
-const hasFilters = computed(() => !!(search.value || selectedDenomination.value || selectedSet.value || selectedCountry.value || selectedPeriod.value || selectedPresentation.value || selectedRarity.value || selectedCirculation.value || selectedCommemorative.value || selectedClassification.value || selectedRepeated.value || selectedUngraded.value))
+const hasFilters = computed(() => !!(search.value || selectedDenomination.value || selectedSet.value || selectedCountry.value || selectedPeriod.value || selectedPresentation.value || selectedRarity.value || selectedCirculation.value || selectedCommemorative.value || selectedClassification.value || selectedRepeated.value || selectedUngraded.value || selectedEra.value))
 // The spreadsheet of the coins shown, or of the whole collection.
 const showExport = ref(false)
 
@@ -293,8 +299,9 @@ async function loadSummary() {
   } catch {
     // Keep the last numbers; the gallery itself still works.
   }
-  // Countries feed the country filter; they change with the collection too.
+  // Countries and eras feed their filters; they change with the collection too.
   void loadCountryOptions()
+  void loadEraOptions()
 }
 
 const coinsAnchor = ref<HTMLElement | null>(null)

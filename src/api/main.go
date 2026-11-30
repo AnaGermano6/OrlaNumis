@@ -39,7 +39,7 @@ func (r *SchedulerRegistry) StopAll() {
 }
 
 //	@title						Orla Numis API
-//	@version					1.8.0
+//	@version					1.9.0
 //	@description				REST API for managing a personal coin collection. Supports coin CRUD, image uploads, AI-powered analysis, user management, and admin features.
 //	@BasePath					/api
 //	@securityDefinitions.apikey	BearerAuth
@@ -108,7 +108,7 @@ func main() {
 		settings:         d.settingsSvc,
 		schedulers:       d.schedulerRegistry,
 		cancelBackground: cancelBackground,
-		workers:          []workerStopper{d.aiJobSvc, d.setBuilderSvc, d.wishlistSearchAlertSvc},
+		workers:          []workerStopper{d.aiJobSvc, d.setBuilderSvc},
 	})
 }
 

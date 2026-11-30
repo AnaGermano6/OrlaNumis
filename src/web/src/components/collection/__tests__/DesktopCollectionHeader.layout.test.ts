@@ -31,20 +31,15 @@ describe('DesktopCollectionHeader layout', () => {
     expect(wrapper.emitted('update:gridSide')?.[1]).toEqual([null])
   })
 
-  it('keeps the other filters a click away, open by themselves while one of them is on', async () => {
-    const closed = mountHeader()
-    expect(closed.get('[data-testid="main-slot"]').isVisible()).toBe(true)
-    expect(closed.get('[data-testid="collection-more-filters"]').attributes('style')).toContain('display: none')
-    const toggle = closed.get('[data-testid="collection-more-toggle"]')
-    expect(toggle.text()).toBe('Mais filtros')
-    await toggle.trigger('click')
-    expect(closed.get('[data-testid="collection-more-filters"]').attributes('style') ?? '').not.toContain('display: none')
-    expect(toggle.text()).toBe('Menos filtros')
-
-    const open = mountHeader({ moreActive: 2 })
-    expect(open.get('[data-testid="collection-more-filters"]').attributes('style') ?? '').not.toContain('display: none')
-    await open.get('[data-testid="collection-more-toggle"]').trigger('click')
-    expect(open.get('[data-testid="collection-more-toggle"]').text()).toBe('Mais filtros (2)')
+  it('shows every filter, one under another, in a column', () => {
+    const wrapper = mountHeader()
+    expect(wrapper.get('aside').attributes('aria-label')).toBe('Pesquisa, filtros e vista')
+    const filters = wrapper.get('[data-testid="collection-filters"]')
+    expect(filters.classes()).toContain('flex-col')
+    expect(filters.get('[data-testid="main-slot"]').isVisible()).toBe(true)
+    expect(filters.get('[data-testid="more-slot"]').isVisible()).toBe(true)
+    expect(filters.find('select').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="collection-more-toggle"]').exists()).toBe(false)
   })
 
   it('turns every filter off at once, the button shown while one is on', async () => {

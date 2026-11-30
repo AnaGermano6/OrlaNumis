@@ -32,7 +32,7 @@ const (
 	mdpSitemapLimit    = 32 << 20
 	mdpImageLimit      = 8 << 20
 	mdpTimeout         = 30 * time.Second
-	mdpCoinsCacheKey   = "mdp:coins:v3"
+	mdpCoinsCacheKey   = "mdp:coins:v4"
 	mdpCoinsCacheTTL   = 7 * 24 * time.Hour
 	mdpProductLimit    = 8 << 20
 	mdpProductCacheKey = "mdp:product:v1:"
@@ -328,7 +328,7 @@ func (s *MdpCoinPhotoService) Match(ctx context.Context, query MintPhotoQuery) (
 	if coin == nil {
 		return nil, nil
 	}
-	return &MintPhoto{Title: coin.Title, Obverse: coin.Obverse, Reverse: coin.Reverse, PageURL: coin.PageURL, reverseGuess: coin.ReverseGuess}, nil
+	return &MintPhoto{Title: mintDesignName(*coin), Obverse: coin.Obverse, Reverse: coin.Reverse, PageURL: coin.PageURL, reverseGuess: coin.ReverseGuess}, nil
 }
 
 // Confirm adds the photo taken after the design as the reverse when it shows
@@ -377,7 +377,7 @@ var (
 	// Several coins in one product: a set, an album, a box.
 	mdpSet = regexp.MustCompile(`(?:^|-)(?:set|sets|lot|lots|box|album|albums|coffret|coffrets|pack|collection|coins|monnaies|\d+x\d+(?:eu\w*)?)(?:-|$)`)
 	// Slug words that say nothing about the design.
-	mdpNoise = regexp.MustCompile(`^(?:\d+eu(?:r|ros?)?|\d+(?:oz|g|kg)|eu|eur|euro|euros|coin|coins|monnaie|monnaies|de|of|the|quality|qualite|proof|be|bu|brilliant|uncirculated|unciculated|circulating|courante|historic|historique|yeardate|millesime|year|vintage|gold|silver|or|argent|common|metal|metal|commun|high|relief|haut|colorized|colorised|colorisee|antique|finish|finition|patinee|shape|kilo|\d+)$`)
+	mdpNoise = regexp.MustCompile(`^(?:\d+eu(?:r|ros?)?|\d+(?:oz|g|kg)|eu|eur|euro|euros|coin|coins|monnaie|monnaies|de|of|the|quality|qualite|proof|be|bu|brilliant|uncirculated|unciculated|circulating|courante|historic|historique|yeardate|millesime|year|vintage|gold|silver|or|argent|common|metal|metal|commun|high|relief|haut|colorized|colorised|colorisee|antique|finish|finition|patinee|shape|kilo|kg|oz|connected|connectee|colourised|coloured|colored|poli|reversed|reverse|piefort|cardlet|ciruclating|\d+)$`)
 )
 
 // ParseMdpSitemaps reads the English sitemap's coin products, with their

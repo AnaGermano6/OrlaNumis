@@ -136,7 +136,7 @@ const messages: Messages['collectionOverview'] = {
     noSpecialEditions: 'Sem edições especiais',
     noSpecialEditionsHint: 'Esconde as moedas de ouro e as de acabamento proof ou FDC.',
     allCountries: 'Todos os países ({count})',
-    mintsNote: 'As de Portugal, França e Áustria são das lojas das casas da moeda, com o mês de lançamento e a tiragem quando a loja os diz; as dos outros países deste ano vêm do Numista, sem foto.',
+    mintsNote: 'As de Portugal, França e Áustria são das lojas das casas da moeda, com o mês de lançamento e a tiragem quando a loja os diz, e as do Vaticano da loja do Gabinete Filatélico e Numismático (CFN); as dos outros países deste ano vêm do Numista, sem foto.',
     add: 'Adicionar à coleção',
     addShort: 'Adicionar',
     saveWishlist: 'Guardar na lista de desejos',

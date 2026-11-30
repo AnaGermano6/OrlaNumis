@@ -12,7 +12,7 @@ describe('SettingsAboutSection', () => {
     expect(wrapper.get('h2').text()).toBe('Sobre')
     expect(wrapper.get('[data-testid="about-version"]').text()).toMatch(/^Versão /)
     expect(wrapper.text()).toContain('Dados do catálogo: Numista')
-    expect(wrapper.text()).toContain('Fotos oficiais: BCE, INCM, Monnaie de Paris e Münze Österreich')
+    expect(wrapper.text()).toContain('Fotos oficiais: BCE, INCM, Monnaie de Paris, Münze Österreich e CFN do Vaticano')
     const credits = wrapper.get('[data-testid="about-credits"]')
     expect(credits.text()).toBe('Baseada no projeto Aurearia, de Brian DeNicola (licença MIT)')
     expect(credits.get('a').attributes()).toMatchObject({ href: 'https://github.com/briandenicola/Aurearia', target: '_blank' })

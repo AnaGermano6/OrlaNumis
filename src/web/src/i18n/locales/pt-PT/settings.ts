@@ -14,7 +14,7 @@ const messages: Messages['settings'] = {
   about: {
     version: 'Versão {version}',
     catalogue: 'Dados do catálogo: {source}',
-    photos: 'Fotos oficiais: BCE, INCM, Monnaie de Paris e Münze Österreich',
+    photos: 'Fotos oficiais: BCE, INCM, Monnaie de Paris, Münze Österreich e CFN do Vaticano',
     basedOn: 'Baseada no projeto {project}, de Brian DeNicola (licença MIT)',
   },
   conversations: {

@@ -38,9 +38,12 @@ vi.mock('@/composables/useLayout', async () => {
 })
 
 const mockPush = vi.hoisted(() => vi.fn())
+const mockReplace = vi.hoisted(() => vi.fn())
+const mockRoute = vi.hoisted(() => ({ query: {} as Record<string, string> }))
 vi.mock('vue-router', async (importOriginal) => ({
   ...await importOriginal<typeof import('vue-router')>(),
-  useRouter: () => ({ push: mockPush }),
+  useRoute: () => mockRoute,
+  useRouter: () => ({ push: mockPush, replace: mockReplace }),
 }))
 
 const mockGetWishlistFilters = vi.hoisted(() => vi.fn())
@@ -102,6 +105,7 @@ function mountPage() {
         RouterLink: routerLinkStub,
         DesktopPageContext: false,
         AppIconButton: false,
+        AppTabs: false,
         Teleport: false,
         BaseModal: false,
       },
@@ -117,6 +121,8 @@ describe('WishlistPage', () => {
     mockStore.fetchCoins.mockReset()
     mockGetWishlistFilters.mockReset().mockResolvedValue({ data: { total: 0, countries: [], years: [] } })
     mockIsMobile = false
+    mockRoute.query = {}
+    mockReplace.mockReset()
     document.body.innerHTML = `
       <div id="desktop-page-title"></div>
       <div id="desktop-page-actions"></div>
@@ -133,7 +139,7 @@ describe('WishlistPage', () => {
 
     const wrapper = mountPage()
 
-    expect(mockStore.fetchCoins).toHaveBeenCalledWith({ wishlist: 'true', sort: 'updated_at', order: 'desc', page: 1 })
+    expect(mockStore.fetchCoins).toHaveBeenCalledWith({ wishlist: 'true', kind: 'coin', sort: 'updated_at', order: 'desc', page: 1 })
     expect(wrapper.find('[data-testid="wishlist-cards"]').exists()).toBe(true)
     expect(wrapper.findAllComponents(WishlistCard)).toHaveLength(1)
     expect(wrapper.find('.empty-state').exists()).toBe(false)
@@ -192,10 +198,10 @@ describe('WishlistPage', () => {
     mockStore.fetchCoins.mockClear()
     await countries.setValue('Portugal')
     await flushPromises()
-    expect(mockStore.fetchCoins).toHaveBeenLastCalledWith({ wishlist: 'true', sort: 'updated_at', order: 'desc', page: 1, country: 'Portugal' })
+    expect(mockStore.fetchCoins).toHaveBeenLastCalledWith({ wishlist: 'true', kind: 'coin', sort: 'updated_at', order: 'desc', page: 1, country: 'Portugal' })
     await years.setValue('2024')
     await flushPromises()
-    expect(mockStore.fetchCoins).toHaveBeenLastCalledWith({ wishlist: 'true', sort: 'updated_at', order: 'desc', page: 1, country: 'Portugal', year: 2024 })
+    expect(mockStore.fetchCoins).toHaveBeenLastCalledWith({ wishlist: 'true', kind: 'coin', sort: 'updated_at', order: 'desc', page: 1, country: 'Portugal', year: 2024 })
 
     // Nothing matches: said so, and the filters cleared from there.
     mockStore.coins = []
@@ -205,14 +211,14 @@ describe('WishlistPage', () => {
     expect(noMatch.text()).toContain('No coin of the wishlist matches these filters')
     await noMatch.get('button').trigger('click')
     await flushPromises()
-    expect(mockStore.fetchCoins).toHaveBeenLastCalledWith({ wishlist: 'true', sort: 'updated_at', order: 'desc', page: 1 })
+    expect(mockStore.fetchCoins).toHaveBeenLastCalledWith({ wishlist: 'true', kind: 'coin', sort: 'updated_at', order: 'desc', page: 1 })
     expect(wrapper.find('[data-testid="wishlist-filters-clear"]').exists()).toBe(false)
   })
 
   it('continues to fetch only wishlist coins and never quick-capture drafts', () => {
     mountPage()
 
-    expect(mockStore.fetchCoins).toHaveBeenCalledWith({ wishlist: 'true', sort: 'updated_at', order: 'desc', page: 1 })
+    expect(mockStore.fetchCoins).toHaveBeenCalledWith({ wishlist: 'true', kind: 'coin', sort: 'updated_at', order: 'desc', page: 1 })
   })
 
   it('shows the empty state when no wishlist coins are present', () => {
@@ -220,10 +226,8 @@ describe('WishlistPage', () => {
 
     expect(wrapper.find('.coins-grid').exists()).toBe(false)
     expect(wrapper.find('.empty-state').exists()).toBe(true)
-    const finderLink = wrapper.find('a[title="Add Wish List Finder Agent"]')
-    expect(finderLink.exists()).toBe(true)
-    expect(finderLink.attributes('href')).toBe('/wishlist/search-alerts')
-    expect(finderLink.text()).toContain('Add Wish List Finder Agent')
+    // The search alerts are gone.
+    expect(wrapper.find('a[href="/wishlist/search-alerts"]').exists()).toBe(false)
   })
 
   it("offers its add dialog, with URL and image-analysis choices, in the app's floating + menu: no button of its own", async () => {
@@ -241,15 +245,16 @@ describe('WishlistPage', () => {
     expect(page().get('a[href="/lookup"]').text()).toContain('Add from image analysis')
   })
 
-  it('shows the desktop search alerts icon when wishlist coins are present', () => {
+  it('offers sharing, and no longer the search alerts, the availability check or its history', () => {
     mockStore.coins = [createCoin(1)]
     mockStore.total = 1
 
     const wrapper = mountPage()
 
-    const finderLink = wrapper.find('[data-testid="page-context"] a[href="/wishlist/search-alerts"]')
-    expect(finderLink.exists()).toBe(true)
-    expect(finderLink.attributes('title')).toBe('Search Alerts')
+    expect(wrapper.find('[data-testid="wishlist-share"]').exists()).toBe(true)
+    expect(wrapper.find('a[href="/wishlist/search-alerts"]').exists()).toBe(false)
+    expect(wrapper.find('a[href="/wishlist/availability-runs"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Check Availability')
   })
 
   it("opens the add dialog from the app's floating + on a phone too", async () => {
@@ -266,17 +271,16 @@ describe('WishlistPage', () => {
     expect(page().get('[role="dialog"]').text()).toContain('Add from image analysis')
   })
 
-  it('shows the finder agent icon in PWA mode when wishlist coins are present', () => {
+  it('keeps only sharing among its icons on a phone', () => {
     mockIsMobile = true
     mockStore.coins = [createCoin(1)]
     mockStore.total = 1
 
     const wrapper = mountPage()
 
-    const finderLink = wrapper.find('.pwa-actions a[href="/wishlist/search-alerts"]')
-    expect(finderLink.exists()).toBe(true)
-    expect(finderLink.attributes('href')).toBe('/wishlist/search-alerts')
-    expect(finderLink.text()).not.toContain('Search Alerts')
+    const icons = wrapper.findAll('.pwa-actions .pwa-icon-btn')
+    expect(icons).toHaveLength(1)
+    expect(icons[0]!.attributes('title')).toBe('Share List')
   })
 
 
@@ -286,4 +290,43 @@ describe('WishlistPage', () => {
     expect(wrapper.find('[data-testid="wishlist-trades"]').exists()).toBe(false)
     expect(wrapper.findComponent({ name: 'CollectionRepeated' }).exists()).toBe(false)
   })
+
+  it('shows the wished coins in one tab and the wished banknotes in the other, each with its count', async () => {
+    mockGetWishlistFilters.mockResolvedValue({ data: { total: 2, countries: [], years: [], coins: 2, banknotes: 1 } })
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(mockGetWishlistFilters).toHaveBeenCalledWith('coin')
+    expect(wrapper.get('[data-testid="wishlist-tab-coins"]').text()).toBe('Coins (2)')
+    expect(wrapper.get('[data-testid="wishlist-tab-coins"]').attributes('aria-selected')).toBe('true')
+    expect(wrapper.get('[data-testid="wishlist-tab-banknotes"]').text()).toBe('Banknotes (1)')
+
+    mockStore.fetchCoins.mockClear()
+    await wrapper.get('[data-testid="wishlist-tab-banknotes"]').trigger('click')
+    await flushPromises()
+    expect(mockStore.fetchCoins).toHaveBeenCalledWith({ wishlist: 'true', kind: 'banknote', sort: 'updated_at', order: 'desc', page: 1 })
+    expect(mockGetWishlistFilters).toHaveBeenLastCalledWith('banknote')
+    expect(mockReplace).toHaveBeenLastCalledWith({ query: { tab: 'banknotes' } })
+    // None on the wishlist: said in the banknotes' words.
+    expect(wrapper.get('[data-testid="wishlist-no-banknotes"]').text()).toContain('No banknote on the wishlist yet')
+  })
+
+  it('opens on the banknotes kept in the address, and starts again without the filters on another tab', async () => {
+    mockRoute.query = { tab: 'banknotes' }
+    mockGetWishlistFilters.mockResolvedValue({ data: { total: 8, countries: [{ country: 'Portugal', count: 8 }], years: [], coins: 0, banknotes: 8 } })
+    const wrapper = mountPage()
+    await flushPromises()
+    expect(mockStore.fetchCoins).toHaveBeenCalledWith(expect.objectContaining({ kind: 'banknote' }))
+    expect(wrapper.get('[data-testid="wishlist-tab-banknotes"]').attributes('aria-selected')).toBe('true')
+
+    await wrapper.get('[data-testid="wishlist-filter-country"]').setValue('Portugal')
+    await flushPromises()
+    expect(mockStore.fetchCoins).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'banknote', country: 'Portugal' }))
+
+    await wrapper.get('[data-testid="wishlist-tab-coins"]').trigger('click')
+    await flushPromises()
+    expect(mockStore.fetchCoins).toHaveBeenLastCalledWith({ wishlist: 'true', kind: 'coin', sort: 'updated_at', order: 'desc', page: 1 })
+    expect(mockReplace).toHaveBeenLastCalledWith({ query: {} })
+  })
 })
+

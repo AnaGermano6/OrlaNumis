@@ -25,7 +25,7 @@
         </button>
       </li>
     </ul>
-    <p v-if="!shown.length" class="mb-0 mt-2 text-body text-text-muted">{{ places.length ? t('map.country.noMatch') : t('map.places.empty') }}</p>
+    <p v-if="!shown.length" class="mb-0 mt-2 text-body text-text-muted">{{ places.length ? t('map.country.noMatch') : mapT(kind, 'map.places.empty') }}</p>
     <p v-if="places.some((place) => place.kind === 'offMap')" class="mb-0 mt-2 text-2xs text-text-muted">* {{ t('collection.worldMap.notOnMap') }}</p>
   </section>
 </template>
@@ -37,6 +37,7 @@
 import { computed, ref } from 'vue'
 import CountrySelect, { type CountrySelectOption } from '@/components/CountrySelect.vue'
 import { t } from '@/i18n'
+import { mapT, type MapKind } from '@/utils/mapText'
 import { metricValue, type MapMetric, type PlaceStats } from '@/utils/collectionMap'
 import { formatCurrency } from '@/utils/format'
 import { foldCountryName } from '@/utils/worldCountries'
@@ -48,7 +49,9 @@ const props = withDefaults(defineProps<{
   selectedKey: string | null
   /** A menu in place of the list (a phone). */
   compact?: boolean
-}>(), { compact: false })
+  /** Coins or banknotes: says "notas" for banknotes. */
+  kind?: MapKind
+}>(), { compact: false, kind: 'coin' })
 
 const emit = defineEmits<{ select: [key: string | null] }>()
 

@@ -87,15 +87,22 @@ func (h *CoinCountryHandler) ExtinctCountries(c *gin.Context) {
 // WishlistFilters lists what the wishlist can be filtered by.
 //
 //	@Summary		List the wishlist's countries and years
-//	@Description	Returns the countries of the user's wishlist items (alphabetically) and their years (the most recent first), each with how many items it has, and how many items the wishlist has; the list filters by them with country and year.
+//	@Description	Returns the countries of the user's wishlist items (alphabetically) and their years (the most recent first), each with how many items it has, and how many items the wishlist has; the list filters by them with country and year. With kind, only the wishlist's coins or banknotes; coins and banknotes always count the whole wishlist's.
 //	@Tags			Coins
 //	@Produce		json
-//	@Success		200	{object}	repository.WishlistFilters
-//	@Failure		500	{object}	ErrorResponse
+//	@Param			kind	query		string	false	"Only coins or only banknotes (every item when omitted)"	Enums(coin, banknote)
+//	@Success		200		{object}	repository.WishlistFilters
+//	@Failure		400		{object}	ErrorResponse
+//	@Failure		500		{object}	ErrorResponse
 //	@Security		BearerAuth
 //	@Router			/coins/wishlist-filters [get]
 func (h *CoinCountryHandler) WishlistFilters(c *gin.Context) {
-	filters, err := h.coins.WishlistFilters(c.GetUint("userId"))
+	kind, ok := coinKindQuery(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "kind must be 'coin' or 'banknote'"})
+		return
+	}
+	filters, err := h.coins.WishlistFilters(c.GetUint("userId"), kind)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to list the wishlist's filters"})
 		return
@@ -164,6 +171,35 @@ func (h *CoinCountryHandler) Denominations(c *gin.Context) {
 	}
 	if counts == nil {
 		counts = []repository.DenominationCount{}
+	}
+	c.JSON(http.StatusOK, counts)
+}
+
+// Eras lists the collection's eras with coin counts.
+//
+//	@Summary		List collection eras
+//	@Description	Returns each era of the user's collection coins (excluding the wishlist) with how many coins have it, the most common first; the coin list takes one as its era filter.
+//	@Tags			Coins
+//	@Produce		json
+//	@Param			kind	query		string	false	"Only coins or only banknotes (every item when omitted)"	Enums(coin, banknote)
+//	@Success		200		{array}		repository.EraCount
+//	@Failure		400		{object}	ErrorResponse
+//	@Failure		500		{object}	ErrorResponse
+//	@Security		BearerAuth
+//	@Router			/coins/eras [get]
+func (h *CoinCountryHandler) Eras(c *gin.Context) {
+	kind, ok := coinKindQuery(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "kind must be 'coin' or 'banknote'"})
+		return
+	}
+	counts, err := h.coins.EraCounts(c.GetUint("userId"), kind)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to list eras"})
+		return
+	}
+	if counts == nil {
+		counts = []repository.EraCount{}
 	}
 	c.JSON(http.StatusOK, counts)
 }

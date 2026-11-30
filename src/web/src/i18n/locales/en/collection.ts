@@ -52,7 +52,7 @@ export default {
     actions: {
       edit: 'Edit',
       upload: 'Upload',
-      valuate: 'Valuate',
+      setValue: 'Set value',
       analyze: 'Analyze',
     },
   },
@@ -74,6 +74,7 @@ export default {
     groupYear: 'Year',
     allCountries: 'All countries',
     allPeriods: 'All periods',
+    allEras: 'All eras',
     allPresentations: 'All presentations',
     allRarities: 'All rarities',
     layout: 'Layout',
@@ -152,7 +153,7 @@ export default {
   },
   worldMap: {
     countryCoins: { one: '{country}: {count} coin', other: '{country}: {count} coins' },
-    mapLabel: 'World map of the collection\'s coins per country',
+    mapLabel: 'World map of the collection per country',
     notOnMap: 'Not on the map: historical issuers or names that do not match a current country.',
     loadFailed: 'The map could not be loaded.',
     attribution: 'Map data: Natural Earth (public domain).',

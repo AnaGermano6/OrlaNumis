@@ -27,14 +27,14 @@ The screenshots predate some changes: categories, tags and the notification bell
 ## Collection
 
 - **[Collection Management](collection-management.md)** — Browse, filter, group, search and organize coins and banknotes
-- **[Coin Details](coin-details.md)** — Numismatic data, images, catalog references, market value, sets, journal and timeline
+- **[Coin Details](coin-details.md)** — Numismatic data, images, catalog references, market value, sets and timeline
 - **[Bulk Operations](bulk-operations.md)** — Select several coins to add them to a set or delete them
 
 ## Discovery & Acquisition
 
 - **[Quick Capture](../quick-capture.md)** — Mobile-first intake drafts for show-floor photos and notes, promoted later to the collection or wish list
 - **[Coin Lookup](coin-lookup.md)** — Photograph a coin or slab, extract NGC certs, verify with NGC, and save to the wish list or collection
-- **[Wish List](wish-list.md)** — Track coins to acquire, with availability checks, saved search alerts and AI search
+- **[Wish List](wish-list.md)** — Track coins to acquire, with scheduled availability checks and AI search
 - **[Numista Catalog Lookup](numista-integration.md)** — Find Numista types, prefill coins and save structured catalog references
 
 ## AI Features

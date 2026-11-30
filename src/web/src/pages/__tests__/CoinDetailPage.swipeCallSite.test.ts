@@ -55,7 +55,6 @@ vi.mock('@/api/client', () => ({
   createCoinReference: vi.fn(),
   deleteCoin: vi.fn(),
   deleteCoinReference: vi.fn(),
-  duplicateCoin: vi.fn(),
   listCatalogs: vi.fn().mockResolvedValue([]),
   purchaseCoin: vi.fn(),
   sellCoin: vi.fn(),

@@ -12,6 +12,8 @@ export interface GalleryFilter {
   repeated?: boolean
   /** Only the coins without a grade. */
   ungraded?: boolean
+  /** Only the coins of one era (modern, ancient…). */
+  era?: string
   /** The gallery's search ("Terceira República"). */
   search?: string
 }
@@ -35,6 +37,7 @@ export function useOpenGallery() {
     store.selectedPeriod = ''
     store.selectedRepeated = filter.repeated ?? false
     store.selectedUngraded = filter.ungraded ?? false
+    store.selectedEra = filter.era ?? ''
     void router.push('/')
   }
 }

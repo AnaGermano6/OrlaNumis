@@ -51,40 +51,23 @@ const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
-      path: '/coin/:id/journal',
-      name: 'coin-detail-journal',
-      component: () => import('@/pages/CoinDetailJournalPage.vue'),
-      meta: { requiresAuth: true },
-    },
-    {
       path: '/coin/:id/health',
       name: 'coin-detail-health',
       component: () => import('@/pages/CoinDetailHealthPage.vue'),
       meta: { requiresAuth: true },
     },
     {
-      path: '/coin/:id/notes',
-      name: 'coin-detail-notes',
-      component: () => import('@/pages/CoinDetailNotesPage.vue'),
-      meta: { requiresAuth: true },
-    },
-    {
-      path: '/coin/:id/actions',
-      name: 'coin-detail-actions',
-      component: () => import('@/pages/CoinDetailActionsPage.vue'),
-      meta: { requiresAuth: true },
-    },
-    {
       path: '/coin/:id/analysis',
       name: 'coin-detail-analysis',
       component: () => import('@/pages/CoinDetailAnalysisPage.vue'),
-      meta: { requiresAuth: true },
+      meta: { requiresAuth: true, requiresAi: true },
     },
     {
-      path: '/coin/:id/valuation',
-      name: 'coin-detail-valuation',
-      component: () => import('@/pages/CoinDetailValuationPage.vue'),
-      meta: { requiresAuth: true },
+      // The value's evolution, the notes (shown on the coin itself), the
+      // actions and the activity journal are no longer pages of their own: an
+      // old link opens the coin.
+      path: '/coin/:id/:section(valuation|notes|actions|journal)',
+      redirect: (to) => `/coin/${String(to.params.id)}`,
     },
     {
       path: '/add',
@@ -154,22 +137,10 @@ const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
-      path: '/wishlist/search-alerts',
-      name: 'wishlist-search-alerts',
-      component: () => import('@/pages/WishlistAlertsPage.vue'),
-      meta: { requiresAuth: true },
-    },
-    {
-      path: '/wishlist/availability-runs',
-      name: 'wishlist-availability-runs',
-      component: () => import('@/pages/WishlistAvailabilityHistoryPage.vue'),
-      meta: { requiresAuth: true },
-    },
-    {
-      path: '/wishlist/availability-runs/:id',
-      name: 'wishlist-availability-run-detail',
-      component: () => import('@/pages/WishlistAvailabilityHistoryPage.vue'),
-      meta: { requiresAuth: true },
+      // The wishlist's search alerts and its availability checks are no
+      // longer pages: an old link opens the wishlist.
+      path: '/wishlist/:section(search-alerts|availability-runs)/:rest(.*)*',
+      redirect: '/wishlist',
     },
     {
       path: '/stats',
@@ -283,8 +254,10 @@ router.beforeEach(async (to, from) => {
   if (to.meta.requiresAdmin && !auth.isAdmin) {
     return { name: 'collection' }
   }
-  // Identifying a coin needs the AI the admin set up: without it, the new releases.
+  // Identifying a coin, and a coin's AI analysis, need the AI the admin set
+  // up: without it, the new releases, or the coin itself.
   if (to.meta.requiresAi && !(await loadAiAvailability())) {
+    if (to.name === 'coin-detail-analysis') return { path: `/coin/${String(to.params.id)}` }
     return { name: 'collection-overview' }
   }
 })

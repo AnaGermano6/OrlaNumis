@@ -40,6 +40,13 @@ const mockRouteState = vi.hoisted(() => ({
 
 const mockPush = vi.hoisted(() => vi.fn())
 
+// The AI the admin set up: on, so every section is a stop (the analysis needs it).
+const mockAi = vi.hoisted(() => ({ available: true }))
+vi.mock('@/composables/useAiAvailability', async () => {
+  const { ref } = await import('vue')
+  return { useAiAvailability: () => ({ aiAvailable: ref(mockAi.available) }) }
+})
+
 vi.mock('@/composables/useLayout', async () => {
   const { ref } = await import('vue')
   return { useLayout: () => ({ isMobile: ref(mockIsMobile.value) }) }
@@ -73,7 +80,7 @@ vi.mock('@/stores/auth', async () => {
 const COIN_ID = 42
 
 // Canonical 8-stop swipe order derived from the authoritative menu constants.
-// Overview is prefixed; SECTION_ORDER drives the remaining six stops.
+// Overview is prefixed; SECTION_ORDER drives the remaining two stops.
 // This is the SINGLE SOURCE OF TRUTH the composable must also use at runtime.
 const SWIPE_STOPS = [
   `/coin/${COIN_ID}`,
@@ -171,6 +178,7 @@ beforeEach(() => {
   mockRouteState.hash = ''
   Object.defineProperty(window, 'innerWidth', { value: 1024, configurable: true, writable: true })
   if (authStore.proxy) { authStore.proxy.user = { pwaSwipeNavEnabled: true } }
+  mockAi.available = true
 })
 
 // ===========================================================================
@@ -196,28 +204,24 @@ describe('exported threshold constants', () => {
 // ===========================================================================
 
 describe('route ordering from menu constants', () => {
-  it('canonical stop list has exactly 7 entries', () => {
-    expect(SWIPE_STOPS).toHaveLength(7)
+  it('canonical stop list has exactly 3 entries', () => {
+    expect(SWIPE_STOPS).toHaveLength(3)
   })
 
   it('first stop is the overview path /coin/:id', () => {
     expect(SWIPE_STOPS[0]).toBe(`/coin/${COIN_ID}`)
   })
 
-  it('stops 1-6 match SECTION_ORDER in the declared menu order', () => {
+  it('stops 1-2 match SECTION_ORDER in the declared menu order', () => {
     const expectedSectionPaths = SECTION_ORDER.map(id => COIN_DETAIL_SECTIONS[id].route(COIN_ID))
     expect(SWIPE_STOPS.slice(1)).toEqual(expectedSectionPaths)
   })
 
-  it('declares journal, health, notes, actions, analysis, valuation in that order (no shipment tracking)', () => {
+  it('declares health, analysis in that order (no shipment tracking, journal, value, notes or actions page)', () => {
     expect(SWIPE_STOPS).toEqual([
       `/coin/${COIN_ID}`,
-      `/coin/${COIN_ID}/journal`,
       `/coin/${COIN_ID}/health`,
-      `/coin/${COIN_ID}/notes`,
-      `/coin/${COIN_ID}/actions`,
       `/coin/${COIN_ID}/analysis`,
-      `/coin/${COIN_ID}/valuation`,
     ])
   })
 
@@ -228,7 +232,7 @@ describe('route ordering from menu constants', () => {
   })
 
   it('SECTION_ORDER has exactly 6 entries', () => {
-    expect(SECTION_ORDER).toHaveLength(6)
+    expect(SECTION_ORDER).toHaveLength(2)
   })
 })
 
@@ -270,6 +274,23 @@ describe('left swipe -- advance one stop', () => {
 // 4. Right swipe goes back (criterion 1)
 // ===========================================================================
 
+describe('without the AI', () => {
+  it('skips the AI analysis: the health is the last stop', () => {
+    mockAi.available = false
+    const last = mountHarness({ routePath: `/coin/${COIN_ID}/health` })
+    doLeftSwipe(last.element as HTMLElement)
+    expect(mockPush).not.toHaveBeenCalled()
+    last.unmount()
+
+    // With the AI, the analysis follows them.
+    mockAi.available = true
+    const withAi = mountHarness({ routePath: `/coin/${COIN_ID}/health` })
+    doLeftSwipe(withAi.element as HTMLElement)
+    expect(mockPush).toHaveBeenCalledWith(expect.objectContaining({ path: `/coin/${COIN_ID}/analysis` }))
+    withAi.unmount()
+  })
+})
+
 describe('right swipe -- go back one stop', () => {
   it('goes back from each non-initial stop to the previous in order', () => {
     for (let i = SWIPE_STOPS.length - 1; i > 0; i--) {
@@ -301,8 +322,8 @@ describe('boundary -- no wrap', () => {
     wrapper.unmount()
   })
 
-  it('left swipe on Value Trend (index 7) does not navigate', () => {
-    const wrapper = mountHarness({ routePath: `/coin/${COIN_ID}/valuation` })
+  it('left swipe on the last stop (the AI analysis) does not navigate', () => {
+    const wrapper = mountHarness({ routePath: `/coin/${COIN_ID}/analysis` })
     doLeftSwipe(wrapper.element as HTMLElement)
     expect(mockPush).not.toHaveBeenCalled()
     wrapper.unmount()
@@ -571,7 +592,7 @@ describe('edge guard', () => {
 
   it('gesture starting inside right 24 px zone does not navigate', () => {
     // startX = VIEWPORT_WIDTH - 10 = 1014 is inside right zone (>1024-24=1000)
-    const wrapper = mountHarness({ routePath: `/coin/${COIN_ID}/journal` })
+    const wrapper = mountHarness({ routePath: `/coin/${COIN_ID}/health` })
     doRightSwipe(wrapper.element as HTMLElement, VIEWPORT_WIDTH - 10)
     expect(mockPush).not.toHaveBeenCalled()
     wrapper.unmount()
@@ -579,7 +600,7 @@ describe('edge guard', () => {
 
   it('gesture starting outside the right 24 px zone does navigate', () => {
     // startX = VIEWPORT_WIDTH - SWIPE_EDGE_GUARD - 1 = 999, safely inside the valid zone
-    const wrapper = mountHarness({ routePath: `/coin/${COIN_ID}/journal` })
+    const wrapper = mountHarness({ routePath: `/coin/${COIN_ID}/health` })
     doRightSwipe(wrapper.element as HTMLElement, VIEWPORT_WIDTH - EDGE_GUARD - 1)
     expect(mockPush).toHaveBeenCalledTimes(1)
     wrapper.unmount()
@@ -1029,21 +1050,21 @@ describe('component integration -- call sites', () => {
 // ===========================================================================
 
 describe('overflow menu -- accessibility unchanged', () => {
-  it('CoinDetailOverflowMenu renders section links via SECTION_ORDER (not a hardcoded list)', () => {
+  it('CoinDetailOverflowMenu renders section links from the shared sections (not a hardcoded list)', () => {
     const source = readFileSync(
       join(process.cwd(), 'src', 'components', 'coin', 'CoinDetailOverflowMenu.vue'),
       'utf-8',
     )
-    expect(source).toContain('SECTION_ORDER')
+    expect(source).toContain('shownSections(')
   })
 
-  it('CoinDetailOverflowMenu keeps the Copy Coin action and no longer offers to sell', () => {
+  it('CoinDetailOverflowMenu offers neither selling nor copying', () => {
     const source = readFileSync(
       join(process.cwd(), 'src', 'components', 'coin', 'CoinDetailOverflowMenu.vue'),
       'utf-8',
     )
     expect(source).not.toContain("t('coinDetail.menu.sell')")
-    expect(source).toContain("t('coinDetail.menu.copy')")
+    expect(source).not.toContain("t('coinDetail.menu.copy')")
   })
 
   it('useCoinDetailSwipeNav adds no aria-hidden, no focus trap, no tabindex', () => {
@@ -1340,7 +1361,7 @@ describe('R9: gesture within edge guard ignored', () => {
   })
 
   it('gesture starting within 24 px of right viewport edge is ignored', () => {
-    const wrapper = mountHarness({ routePath: '/coin/42/journal' })
+    const wrapper = mountHarness({ routePath: '/coin/42/health' })
     const container = wrapper.element as HTMLElement
 
     doRightSwipe(container, window.innerWidth - 10) // inside right guard

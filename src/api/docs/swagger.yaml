@@ -15,58 +15,6 @@ definitions:
         example: anthropic
         type: string
     type: object
-  handlers.AdminWishlistSearchAlertRun:
-    properties:
-      alertId:
-        type: integer
-      alertName:
-        type: string
-      completedAt:
-        type: string
-      dismissedCount:
-        type: integer
-      duplicateCount:
-        type: integer
-      durationMs:
-        type: integer
-      errorMessage:
-        type: string
-      id:
-        type: integer
-      newCount:
-        type: integer
-      partialWarnings:
-        items:
-          type: string
-        type: array
-      rateLimitStatus:
-        type: string
-      resultCount:
-        type: integer
-      startedAt:
-        type: string
-      status:
-        $ref: '#/definitions/models.AlertRunStatus'
-      triggerType:
-        $ref: '#/definitions/models.AlertRunTriggerType'
-      userId:
-        type: integer
-      userName:
-        type: string
-    type: object
-  handlers.AdminWishlistSearchAlertRunListResponse:
-    properties:
-      limit:
-        type: integer
-      page:
-        type: integer
-      runs:
-        items:
-          $ref: '#/definitions/handlers.AdminWishlistSearchAlertRun'
-        type: array
-      total:
-        type: integer
-    type: object
   handlers.AgentChatMessage:
     properties:
       content:
@@ -189,6 +137,33 @@ definitions:
       volume:
         example: ""
         type: string
+    type: object
+  handlers.CatalogSavedSearchRequest:
+    properties:
+      category:
+        enum:
+        - coin
+        - banknote
+        type: string
+      issuerCode:
+        type: string
+      issuerName:
+        type: string
+      query:
+        type: string
+      souvenir:
+        type: boolean
+      yearFrom:
+        type: integer
+      yearTo:
+        type: integer
+    type: object
+  handlers.CatalogSavedSearchesResponse:
+    properties:
+      searches:
+        items:
+          $ref: '#/definitions/models.CatalogSavedSearch'
+        type: array
     type: object
   handlers.CatalogueCirculation:
     properties:
@@ -415,6 +390,7 @@ definitions:
         - ""
         - replacement
         - specimen
+        - souvenir
         maxLength: 20
         type: string
       notes:
@@ -794,6 +770,7 @@ definitions:
         - ""
         - replacement
         - specimen
+        - souvenir
         maxLength: 20
         type: string
       notes:
@@ -1624,6 +1601,27 @@ definitions:
     required:
     - query
     type: object
+  handlers.NumistaTypeHolding:
+    properties:
+      collection:
+        type: integer
+      id:
+        type: integer
+      wishlist:
+        type: integer
+      wishlistCoinId:
+        description: |-
+          WishlistCoinID is the wishlist's item of the type when it has one only
+          (a heart takes it off again).
+        type: integer
+    type: object
+  handlers.NumistaTypesResponse:
+    properties:
+      types:
+        items:
+          $ref: '#/definitions/handlers.NumistaTypeHolding'
+        type: array
+    type: object
   handlers.OfficialPhotosRequest:
     properties:
       sides:
@@ -1727,6 +1725,13 @@ definitions:
       message:
         example: Settings updated
         type: string
+    type: object
+  handlers.SimilarCoinsResponse:
+    properties:
+      matches:
+        items:
+          $ref: '#/definitions/services.SimilarCoin'
+        type: array
     type: object
   handlers.StatsResponse:
     properties:
@@ -1853,205 +1858,6 @@ definitions:
         items:
           $ref: '#/definitions/handlers.WishlistMatch'
         type: array
-    type: object
-  handlers.WishlistSearchAlertCandidateListResponse:
-    properties:
-      candidates:
-        items:
-          $ref: '#/definitions/models.AlertCandidate'
-        type: array
-      limit:
-        example: 20
-        type: integer
-      page:
-        example: 1
-        type: integer
-      total:
-        example: 1
-        type: integer
-    type: object
-  handlers.WishlistSearchAlertConvertRequest:
-    properties:
-      acknowledgeDuplicateWarning:
-        example: false
-        type: boolean
-      coin:
-        $ref: '#/definitions/models.Coin'
-    type: object
-  handlers.WishlistSearchAlertConvertResponse:
-    properties:
-      candidate:
-        $ref: '#/definitions/models.AlertCandidate'
-      coin:
-        $ref: '#/definitions/models.Coin'
-      warnings:
-        items:
-          type: string
-        type: array
-    type: object
-  handlers.WishlistSearchAlertCriteriaAdjustRequest:
-    properties:
-      candidateIds:
-        items:
-          type: integer
-        type: array
-      criteria:
-        $ref: '#/definitions/handlers.WishlistSearchAlertCriteriaRequest'
-    type: object
-  handlers.WishlistSearchAlertCriteriaRequest:
-    properties:
-      coinType:
-        example: Denarius
-        type: string
-      currency:
-        example: USD
-        type: string
-      dateFrom:
-        example: 81
-        type: integer
-      dateTo:
-        example: 96
-        type: integer
-      dealerPreference:
-        example: VCoins or MA-Shops
-        type: string
-      gradeOrCondition:
-        example: VF or better
-        type: string
-      keywords:
-        example: RIC Minerva
-        type: string
-      material:
-        example: Silver
-        type: string
-      mint:
-        example: Rome
-        type: string
-      mintLocationId:
-        example: 42
-        type: integer
-      notes:
-        example: Prefer clear legends
-        type: string
-      priceMax:
-        example: 300
-        type: number
-      priceMin:
-        example: 0
-        type: number
-      rulerOrIssuer:
-        example: Domitian
-        type: string
-      sourceFilters:
-        example:
-        - vcoins.com
-        - ma-shops.com
-        items:
-          type: string
-        type: array
-    type: object
-  handlers.WishlistSearchAlertDismissRequest:
-    properties:
-      notes:
-        example: Too expensive with shipping
-        type: string
-      reason:
-        example: price_too_high
-        type: string
-    type: object
-  handlers.WishlistSearchAlertListResponse:
-    properties:
-      alerts:
-        items:
-          $ref: '#/definitions/models.WishlistSearchAlert'
-        type: array
-      limit:
-        example: 20
-        type: integer
-      page:
-        example: 1
-        type: integer
-      total:
-        example: 1
-        type: integer
-    type: object
-  handlers.WishlistSearchAlertRequest:
-    properties:
-      cadence:
-        example: manual
-        type: string
-      criteria:
-        $ref: '#/definitions/handlers.WishlistSearchAlertCriteriaRequest'
-      isActive:
-        example: true
-        type: boolean
-      name:
-        example: Domitian denarius under $300
-        type: string
-    type: object
-  handlers.WishlistSearchAlertRunListResponse:
-    properties:
-      limit:
-        example: 20
-        type: integer
-      page:
-        example: 1
-        type: integer
-      runs:
-        items:
-          $ref: '#/definitions/models.AlertRun'
-        type: array
-      total:
-        example: 1
-        type: integer
-    type: object
-  handlers.WishlistSearchAlertRunRequest:
-    properties:
-      maxCandidates:
-        example: 20
-        type: integer
-    type: object
-  handlers.WishlistSearchAlertRunResponse:
-    properties:
-      alertId:
-        example: 1
-        type: integer
-      candidates:
-        items:
-          $ref: '#/definitions/models.AlertCandidate'
-        type: array
-      completedAt:
-        example: "2026-06-29T17:00:10Z"
-        type: string
-      dismissedCount:
-        example: 0
-        type: integer
-      duplicateCount:
-        example: 3
-        type: integer
-      newCount:
-        example: 5
-        type: integer
-      partialWarnings:
-        items:
-          type: string
-        type: array
-      rateLimitStatus:
-        example: ok
-        type: string
-      resultCount:
-        example: 8
-        type: integer
-      runId:
-        example: 42
-        type: integer
-      startedAt:
-        example: "2026-06-29T17:00:00Z"
-        type: string
-      status:
-        allOf:
-        - $ref: '#/definitions/models.AlertRunStatus'
-        example: completed
     type: object
   handlers.catalogCreateRequest:
     properties:
@@ -2566,175 +2372,6 @@ definitions:
       userId:
         type: integer
     type: object
-  models.AlertCandidate:
-    properties:
-      alertId:
-        type: integer
-      canonicalSourceUrl:
-        type: string
-      convertedCoinId:
-        type: integer
-      createdAt:
-        type: string
-      dismissalReason:
-        type: string
-      duplicateKey:
-        type: string
-      duplicateOfCandidateId:
-        type: integer
-      fields:
-        $ref: '#/definitions/models.StringMap'
-      firstSeenAt:
-        type: string
-      id:
-        type: integer
-      lastSeenAt:
-        type: string
-      lifecycleState:
-        $ref: '#/definitions/models.AlertCandidateState'
-      matchingWishlistCoinId:
-        type: integer
-      normalizedTitle:
-        type: string
-      observedCurrency:
-        type: string
-      observedPrice:
-        type: number
-      provenance:
-        items:
-          $ref: '#/definitions/models.CandidateProvenance'
-        type: array
-      provenanceStatus:
-        $ref: '#/definitions/models.CandidateProvenanceStatus'
-      reasonForMatch:
-        type: string
-      runId:
-        type: integer
-      sourceName:
-        type: string
-      sourceUrl:
-        type: string
-      title:
-        type: string
-      updatedAt:
-        type: string
-      userId:
-        type: integer
-    type: object
-  models.AlertCandidateState:
-    enum:
-    - active
-    - dismissed
-    - converted
-    - suppressed
-    - needs_review
-    type: string
-    x-enum-varnames:
-    - AlertCandidateStateActive
-    - AlertCandidateStateDismissed
-    - AlertCandidateStateConverted
-    - AlertCandidateStateSuppressed
-    - AlertCandidateStateNeedsReview
-  models.AlertRun:
-    properties:
-      alertId:
-        type: integer
-      candidates:
-        items:
-          $ref: '#/definitions/models.AlertCandidate'
-        type: array
-      completedAt:
-        type: string
-      createdAt:
-        type: string
-      criteriaSnapshot:
-        type: string
-      dismissedCount:
-        type: integer
-      duplicateCount:
-        type: integer
-      durationMs:
-        type: integer
-      errorMessage:
-        type: string
-      id:
-        type: integer
-      newCount:
-        type: integer
-      partialWarnings:
-        items:
-          type: string
-        type: array
-      rateLimitStatus:
-        type: string
-      resultCount:
-        type: integer
-      startedAt:
-        type: string
-      status:
-        $ref: '#/definitions/models.AlertRunStatus'
-      triggerType:
-        $ref: '#/definitions/models.AlertRunTriggerType'
-      userId:
-        type: integer
-    type: object
-  models.AlertRunStatus:
-    enum:
-    - queued
-    - running
-    - completed
-    - failed
-    - partial
-    - rate_limited
-    - cancelled
-    type: string
-    x-enum-varnames:
-    - AlertRunStatusQueued
-    - AlertRunStatusRunning
-    - AlertRunStatusCompleted
-    - AlertRunStatusFailed
-    - AlertRunStatusPartial
-    - AlertRunStatusRateLimited
-    - AlertRunStatusCancelled
-  models.AlertRunTriggerType:
-    enum:
-    - manual
-    - scheduled
-    type: string
-    x-enum-varnames:
-    - AlertRunTriggerManual
-    - AlertRunTriggerScheduled
-  models.CandidateProvenance:
-    properties:
-      candidateId:
-        type: integer
-      confidence:
-        type: string
-      field:
-        type: string
-      id:
-        type: integer
-      notes:
-        type: string
-      observedAt:
-        type: string
-      sourceUrl:
-        type: string
-      value:
-        type: string
-      verificationState:
-        $ref: '#/definitions/models.CandidateProvenanceStatus'
-    type: object
-  models.CandidateProvenanceStatus:
-    enum:
-    - verified
-    - partial
-    - unverified
-    type: string
-    x-enum-varnames:
-    - CandidateProvenanceVerified
-    - CandidateProvenancePartial
-    - CandidateProvenanceUnverified
   models.CatalogRegistry:
     properties:
       catalog:
@@ -2759,6 +2396,33 @@ definitions:
     - catalog
     - displayName
     - era
+    type: object
+  models.CatalogSavedSearch:
+    properties:
+      category:
+        enum:
+        - coin
+        - banknote
+        type: string
+      createdAt:
+        type: string
+      id:
+        type: integer
+      issuerCode:
+        description: IssuerCode is Numista's code of the country; IssuerName its name
+          as shown.
+        type: string
+      issuerName:
+        type: string
+      query:
+        type: string
+      souvenir:
+        description: Souvenir is a search of the 0 euro notes (banknotes only).
+        type: boolean
+      yearFrom:
+        type: integer
+      yearTo:
+        type: integer
     type: object
   models.Category:
     enum:
@@ -2868,6 +2532,7 @@ definitions:
         - ""
         - replacement
         - specimen
+        - souvenir
         type: string
       notes:
         maxLength: 5000
@@ -3007,19 +2672,6 @@ definitions:
         $ref: '#/definitions/models.ImageType'
       isPrimary:
         type: boolean
-    type: object
-  models.CoinJournal:
-    properties:
-      coinId:
-        type: integer
-      createdAt:
-        type: string
-      entry:
-        type: string
-      id:
-        type: integer
-      userId:
-        type: integer
     type: object
   models.CoinMarketValue:
     properties:
@@ -3274,26 +2926,6 @@ definitions:
     - CoinSetTypeOpen
     - CoinSetTypeDefined
     - CoinSetTypeTracker
-  models.CoinValueHistory:
-    properties:
-      coinId:
-        type: integer
-      confidence:
-        type: string
-      id:
-        type: integer
-      recordedAt:
-        type: string
-      source:
-        description: |-
-          Source identifies the origin of this value entry: manual, ai_scheduled, ai_estimate or numista.
-          Legacy rows with no source default to 'manual' via backfill in database.go.
-        type: string
-      userId:
-        type: integer
-      value:
-        type: number
-    type: object
   models.DeepIdentificationHintDeletionMetrics:
     properties:
       failure:
@@ -3577,6 +3209,18 @@ definitions:
       minYear:
         type: integer
       obverseThumbnail:
+        type: string
+      photoSource:
+        description: |-
+          PhotoSource is whose the thumbnails are: the ECB's, a mint's (incm,
+          mdp, moe, cfn) or Numista's, which the browser may be refused.
+        enum:
+        - ecb
+        - incm
+        - mdp
+        - moe
+        - cfn
+        - numista
         type: string
       reverseThumbnail:
         type: string
@@ -4412,10 +4056,6 @@ definitions:
     - SetProposalStatusRejected
     - SetProposalStatusExpired
     - SetProposalStatusCreationFailed
-  models.StringMap:
-    additionalProperties:
-      type: string
-    type: object
   models.UserRole:
     enum:
     - admin
@@ -4424,69 +4064,6 @@ definitions:
     x-enum-varnames:
     - RoleAdmin
     - RoleUser
-  models.WishlistAlertCadence:
-    enum:
-    - manual
-    - daily
-    - weekly
-    - monthly
-    type: string
-    x-enum-varnames:
-    - WishlistAlertCadenceManual
-    - WishlistAlertCadenceDaily
-    - WishlistAlertCadenceWeekly
-    - WishlistAlertCadenceMonthly
-  models.WishlistSearchAlert:
-    properties:
-      cadence:
-        $ref: '#/definitions/models.WishlistAlertCadence'
-      coinType:
-        type: string
-      createdAt:
-        type: string
-      currency:
-        type: string
-      dateFrom:
-        type: integer
-      dateTo:
-        type: integer
-      dealerPreference:
-        type: string
-      gradeOrCondition:
-        type: string
-      id:
-        type: integer
-      isActive:
-        type: boolean
-      keywords:
-        type: string
-      lastRunAt:
-        type: string
-      material:
-        type: string
-      mint:
-        type: string
-      mintLocationId:
-        type: integer
-      name:
-        type: string
-      notes:
-        type: string
-      priceMax:
-        type: number
-      priceMin:
-        type: number
-      rulerOrIssuer:
-        type: string
-      sourceFilters:
-        items:
-          type: string
-        type: array
-      updatedAt:
-        type: string
-      userId:
-        type: integer
-    type: object
   repository.CoinHighlight:
     properties:
       country:
@@ -4550,6 +4127,18 @@ definitions:
       era:
         type: string
     type: object
+  repository.EraCount:
+    properties:
+      banknotes:
+        type: integer
+      coins:
+        description: Coins and Banknotes split Count by kind (in the statistics only).
+        type: integer
+      count:
+        type: integer
+      era:
+        type: string
+    type: object
   repository.GradeCount:
     properties:
       count:
@@ -4583,6 +4172,15 @@ definitions:
     type: object
   repository.WishlistFilters:
     properties:
+      banknotes:
+        example: 3
+        type: integer
+      coins:
+        description: |-
+          Coins and Banknotes are how many of each the whole wishlist has,
+          whichever kind the rest is of.
+        example: 9
+        type: integer
       countries:
         items:
           $ref: '#/definitions/repository.CountryCount'
@@ -4911,6 +4509,7 @@ definitions:
         - incm
         - mdp
         - moe
+        - cfn
         - numista
         type: string
       specialFinish:
@@ -5431,6 +5030,34 @@ definitions:
     - format
     - list
     type: object
+  services.SimilarCoin:
+    properties:
+      country:
+        type: string
+      denomination:
+        type: string
+      id:
+        type: integer
+      imagePath:
+        type: string
+      isWishlist:
+        type: boolean
+      kind:
+        type: string
+      name:
+        type: string
+      quantity:
+        type: integer
+      reason:
+        enum:
+        - serial
+        - numista
+        - details
+        - other_year
+        type: string
+      year:
+        type: integer
+    type: object
   services.UpdateStatus:
     properties:
       checkedAt:
@@ -5558,7 +5185,7 @@ info:
   description: REST API for managing a personal coin collection. Supports coin CRUD,
     image uploads, AI-powered analysis, user management, and admin features.
   title: Orla Numis API
-  version: 1.8.0
+  version: 1.9.0
 paths:
   /admin/availability-cycles:
     get:
@@ -7051,41 +6678,6 @@ paths:
       security:
       - BearerAuth: []
       summary: Trigger manual valuation
-      tags:
-      - Admin
-  /admin/wishlist-search-alert-runs:
-    get:
-      description: Returns paginated manual and scheduled wishlist search alert runs
-        across collectors for administrators.
-      parameters:
-      - default: 1
-        description: Page number
-        in: query
-        name: page
-        type: integer
-      - default: 20
-        description: Items per page
-        in: query
-        name: limit
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/handlers.AdminWishlistSearchAlertRunListResponse'
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-        "403":
-          description: Forbidden
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: List all wishlist search alert runs
       tags:
       - Admin
   /agent/chat:
@@ -8788,82 +8380,6 @@ paths:
       summary: Queue coin image analysis
       tags:
       - Analysis
-  /coins/{id}/duplicate:
-    post:
-      description: Creates a copy of an existing coin owned by the authenticated user.
-        Images and card-related media/state are not copied.
-      parameters:
-      - description: Coin ID
-        in: path
-        name: id
-        required: true
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "201":
-          description: Created
-          schema:
-            $ref: '#/definitions/models.Coin'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: Duplicate a coin
-      tags:
-      - Coins
-  /coins/{id}/estimate-value:
-    post:
-      description: Queues asynchronous AI-powered current value estimation for a coin
-        owned by the authenticated user.
-      parameters:
-      - description: Coin ID
-        in: path
-        name: id
-        required: true
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "202":
-          description: Accepted
-          schema:
-            $ref: '#/definitions/services.AIJobSubmissionResponse'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: Queue coin value estimate
-      tags:
-      - Agent
   /coins/{id}/grade:
     post:
       description: Queues asynchronous AI-powered coin grade estimation for a coin
@@ -9067,10 +8583,12 @@ paths:
     post:
       consumes:
       - application/json
-      description: Downloads a photo from Wikimedia Commons or the Numista catalogue
-        (as returned by GET /coin-photos/search) and saves it as a coin image, with
-        thumbnails. The credit, if given, is appended to the coin's notes. A source
-        that refuses the download (e.g. bot protection) returns 502 with code source_refused.
+      description: Downloads a photo from Wikimedia Commons, the Numista catalogue,
+        the ECB or a mint's shop (INCM, Monnaie de Paris, Münze Österreich, the Vatican's
+        CFN), as returned by GET /coin-photos/search, and saves it as a coin image,
+        with thumbnails. The credit, if given, is appended to the coin's notes. A
+        source that refuses the download (e.g. bot protection) returns 502 with code
+        source_refused.
       parameters:
       - description: Coin ID
         in: path
@@ -9144,108 +8662,6 @@ paths:
       summary: Swap a coin's obverse and reverse images
       tags:
       - Images
-  /coins/{id}/journal:
-    get:
-      description: Returns all activity log entries for a coin, newest first.
-      parameters:
-      - description: Coin ID
-        in: path
-        name: id
-        required: true
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            items:
-              $ref: '#/definitions/models.CoinJournal'
-            type: array
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: List journal entries
-      tags:
-      - Journal
-    post:
-      consumes:
-      - application/json
-      description: Creates a new activity log entry for a coin.
-      parameters:
-      - description: Coin ID
-        in: path
-        name: id
-        required: true
-        type: integer
-      - description: Journal entry
-        in: body
-        name: body
-        required: true
-        schema:
-          type: object
-      produces:
-      - application/json
-      responses:
-        "201":
-          description: Created
-          schema:
-            $ref: '#/definitions/models.CoinJournal'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: Add journal entry
-      tags:
-      - Journal
-  /coins/{id}/journal/{entryId}:
-    delete:
-      description: Deletes an activity log entry. Only the entry owner can delete
-        it.
-      parameters:
-      - description: Coin ID
-        in: path
-        name: id
-        required: true
-        type: integer
-      - description: Entry ID
-        in: path
-        name: entryId
-        required: true
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            type: object
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: Delete journal entry
-      tags:
-      - Journal
   /coins/{id}/listing-status:
     put:
       consumes:
@@ -9750,37 +9166,6 @@ paths:
       summary: Get a coin's legal tender and commemorative status
       tags:
       - Coins
-  /coins/{id}/value-history:
-    get:
-      description: Returns value tracking entries for a coin, ordered oldest first.
-      parameters:
-      - description: Coin ID
-        in: path
-        name: id
-        required: true
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            items:
-              $ref: '#/definitions/models.CoinValueHistory'
-            type: array
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: Get coin value history
-      tags:
-      - Coins
   /coins/{id}/wishlist-matches:
     get:
       description: 'The wishlist coins that are the collection coin, so that one just
@@ -9949,6 +9334,41 @@ paths:
       security:
       - BearerAuth: []
       summary: List collection face values
+      tags:
+      - Coins
+  /coins/eras:
+    get:
+      description: Returns each era of the user's collection coins (excluding the
+        wishlist) with how many coins have it, the most common first; the coin list
+        takes one as its era filter.
+      parameters:
+      - description: Only coins or only banknotes (every item when omitted)
+        enum:
+        - coin
+        - banknote
+        in: query
+        name: kind
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/repository.EraCount'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List collection eras
       tags:
       - Coins
   /coins/export:
@@ -10422,6 +9842,40 @@ paths:
       summary: Fill coin records from Numista
       tags:
       - Coins
+  /coins/numista-types:
+    get:
+      description: Returns, for each Numista type the user's coins or banknotes are
+        linked to, how many are in the collection (counting quantities) and on the
+        wishlist.
+      parameters:
+      - default: coin
+        description: coin or banknote
+        enum:
+        - coin
+        - banknote
+        in: query
+        name: kind
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handlers.NumistaTypesResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Count the user's coins by Numista type
+      tags:
+      - Coins
   /coins/periods:
     get:
       description: Returns the periods of the user's collection coins (excluding the
@@ -10495,6 +9949,70 @@ paths:
       security:
       - BearerAuth: []
       summary: Download a list to share
+      tags:
+      - Coins
+  /coins/similar:
+    get:
+      description: 'Returns the user''s coins or banknotes (in the collection and
+        on the wishlist) like the one described, the likest first: the very banknote
+        (its serial number), the same Numista type of the same year or issue, the
+        same country, face value, year and subject; then the same Numista type of
+        other years (reason other_year), which are other coins.'
+      parameters:
+      - default: coin
+        description: coin or banknote
+        enum:
+        - coin
+        - banknote
+        in: query
+        name: kind
+        type: string
+      - description: Its name
+        in: query
+        name: name
+        type: string
+      - description: Its country
+        in: query
+        name: country
+        type: string
+      - description: Its face value
+        in: query
+        name: denomination
+        type: string
+      - description: Its year
+        in: query
+        name: year
+        type: integer
+      - description: Its Numista type
+        in: query
+        name: numistaTypeId
+        type: integer
+      - description: Its Numista issue
+        in: query
+        name: numistaIssueId
+        type: integer
+      - description: A banknote's serial number
+        in: query
+        name: serialNumber
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handlers.SimilarCoinsResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Find coins like one being added
       tags:
       - Coins
   /coins/statuses:
@@ -10578,7 +10096,16 @@ paths:
       description: Returns the countries of the user's wishlist items (alphabetically)
         and their years (the most recent first), each with how many items it has,
         and how many items the wishlist has; the list filters by them with country
-        and year.
+        and year. With kind, only the wishlist's coins or banknotes; coins and banknotes
+        always count the whole wishlist's.
+      parameters:
+      - description: Only coins or only banknotes (every item when omitted)
+        enum:
+        - coin
+        - banknote
+        in: query
+        name: kind
+        type: string
       produces:
       - application/json
       responses:
@@ -10586,6 +10113,10 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/repository.WishlistFilters'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
@@ -11605,10 +11136,109 @@ paths:
       summary: Search Numista issuers
       tags:
       - Numista
+  /numista/catalog/saved-searches:
+    get:
+      description: Returns the Numista catalogue searches the user saved, of coins
+        or of banknotes, the latest first.
+      parameters:
+      - default: coin
+        description: Coins or banknotes
+        enum:
+        - coin
+        - banknote
+        in: query
+        name: category
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handlers.CatalogSavedSearchesResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List saved catalogue searches
+      tags:
+      - Numista
+    post:
+      consumes:
+      - application/json
+      description: Saves a Numista catalogue search (country, words, years; the 0
+        euro notes for banknotes) to run again. A search the user saved already is
+        returned with 200 instead of being saved twice; a user keeps up to 100.
+      parameters:
+      - description: The search
+        in: body
+        name: search
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.CatalogSavedSearchRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Saved before
+          schema:
+            $ref: '#/definitions/models.CatalogSavedSearch'
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/models.CatalogSavedSearch'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Save a catalogue search
+      tags:
+      - Numista
+  /numista/catalog/saved-searches/{id}:
+    delete:
+      parameters:
+      - description: Saved search ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Delete a saved catalogue search
+      tags:
+      - Numista
   /numista/catalog/search:
     get:
       description: Returns one page (20 types unless count is set) of Numista coin
-        types (or banknote types, with category=banknote) matching the text, issuer
+        types (or banknote types, with category=banknote, or exonumia, where the 0
+        euro souvenir notes are, with category=exonumia) matching the text, issuer
         and/or catalogue reference (e.g. catalogue=KM, number=84), optionally limited
         to a year. Searches are cached for a day.
       parameters:
@@ -11651,10 +11281,11 @@ paths:
         name: lang
         type: string
       - default: coin
-        description: Coins or banknotes
+        description: Coins, banknotes or exonumia
         enum:
         - coin
         - banknote
+        - exonumia
         in: query
         name: category
         type: string
@@ -13809,566 +13440,6 @@ paths:
       summary: Update profile
       tags:
       - User
-  /wishlist/availability-runs:
-    get:
-      description: Returns paginated availability check run history scoped to the
-        authenticated user.
-      parameters:
-      - default: 1
-        description: Page number
-        in: query
-        name: page
-        type: integer
-      - default: 20
-        description: Items per page
-        in: query
-        name: limit
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            additionalProperties: true
-            type: object
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: List my wishlist availability runs
-      tags:
-      - Wishlist
-  /wishlist/availability-runs/{id}:
-    get:
-      description: Returns a single availability check run with per-coin results,
-        scoped to the authenticated user.
-      parameters:
-      - description: Run ID
-        in: path
-        name: id
-        required: true
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            additionalProperties: true
-            type: object
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: Get my wishlist availability run detail
-      tags:
-      - Wishlist
-  /wishlist/check-availability:
-    post:
-      description: Checks all wishlist items with reference URLs to see if they are
-        still available for purchase.
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            additionalProperties: true
-            type: object
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: Check wishlist availability
-      tags:
-      - Wishlist
-  /wishlist/search-alerts:
-    get:
-      description: Lists acquisition discovery search alerts. This is separate from
-        wishlist availability checking.
-      parameters:
-      - description: Filter by active state
-        in: query
-        name: active
-        type: boolean
-      - default: 1
-        description: Page number
-        in: query
-        name: page
-        type: integer
-      - default: 20
-        description: Items per page
-        in: query
-        name: limit
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/handlers.WishlistSearchAlertListResponse'
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: List wishlist search alerts
-      tags:
-      - Wishlist Search Alerts
-    post:
-      consumes:
-      - application/json
-      description: Creates a saved discovery alert without creating wishlist items
-        or availability rows.
-      parameters:
-      - description: Alert
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/handlers.WishlistSearchAlertRequest'
-      produces:
-      - application/json
-      responses:
-        "201":
-          description: Created
-          schema:
-            $ref: '#/definitions/models.WishlistSearchAlert'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: Create wishlist search alert
-      tags:
-      - Wishlist Search Alerts
-  /wishlist/search-alerts/{alertId}:
-    delete:
-      description: Soft-deletes a saved discovery alert while preserving history.
-      parameters:
-      - description: Alert ID
-        in: path
-        name: alertId
-        required: true
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "204":
-          description: No Content
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: Delete wishlist search alert
-      tags:
-      - Wishlist Search Alerts
-    put:
-      consumes:
-      - application/json
-      description: Updates saved discovery criteria/cadence/active metadata without
-        changing availability state.
-      parameters:
-      - description: Alert ID
-        in: path
-        name: alertId
-        required: true
-        type: integer
-      - description: Alert
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/handlers.WishlistSearchAlertRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/models.WishlistSearchAlert'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: Update wishlist search alert
-      tags:
-      - Wishlist Search Alerts
-  /wishlist/search-alerts/{alertId}/candidates:
-    get:
-      parameters:
-      - description: Alert ID
-        in: path
-        name: alertId
-        required: true
-        type: integer
-      - description: Candidate state
-        in: query
-        name: state
-        type: string
-      - description: Provenance status
-        in: query
-        name: provenanceStatus
-        type: string
-      - default: 1
-        description: Page number
-        in: query
-        name: page
-        type: integer
-      - default: 20
-        description: Items per page
-        in: query
-        name: limit
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/handlers.WishlistSearchAlertCandidateListResponse'
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: List wishlist search alert candidates
-      tags:
-      - Wishlist Search Alerts
-  /wishlist/search-alerts/{alertId}/candidates/{candidateId}/convert:
-    post:
-      consumes:
-      - application/json
-      parameters:
-      - description: Alert ID
-        in: path
-        name: alertId
-        required: true
-        type: integer
-      - description: Candidate ID
-        in: path
-        name: candidateId
-        required: true
-        type: integer
-      - description: Convert request
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/handlers.WishlistSearchAlertConvertRequest'
-      produces:
-      - application/json
-      responses:
-        "201":
-          description: Created
-          schema:
-            $ref: '#/definitions/handlers.WishlistSearchAlertConvertResponse'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-        "409":
-          description: Conflict
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: Convert wishlist search alert candidate
-      tags:
-      - Wishlist Search Alerts
-  /wishlist/search-alerts/{alertId}/candidates/{candidateId}/dismiss:
-    post:
-      consumes:
-      - application/json
-      parameters:
-      - description: Alert ID
-        in: path
-        name: alertId
-        required: true
-        type: integer
-      - description: Candidate ID
-        in: path
-        name: candidateId
-        required: true
-        type: integer
-      - description: Dismiss request
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/handlers.WishlistSearchAlertDismissRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/models.AlertCandidate'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: Dismiss wishlist search alert candidate
-      tags:
-      - Wishlist Search Alerts
-  /wishlist/search-alerts/{alertId}/candidates/{candidateId}/restore:
-    post:
-      parameters:
-      - description: Alert ID
-        in: path
-        name: alertId
-        required: true
-        type: integer
-      - description: Candidate ID
-        in: path
-        name: candidateId
-        required: true
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/models.AlertCandidate'
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: Restore wishlist search alert candidate
-      tags:
-      - Wishlist Search Alerts
-  /wishlist/search-alerts/{alertId}/criteria-adjustments:
-    post:
-      consumes:
-      - application/json
-      parameters:
-      - description: Alert ID
-        in: path
-        name: alertId
-        required: true
-        type: integer
-      - description: Criteria adjustment
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/handlers.WishlistSearchAlertCriteriaAdjustRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/models.WishlistSearchAlert'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: Adjust wishlist search alert criteria
-      tags:
-      - Wishlist Search Alerts
-  /wishlist/search-alerts/{alertId}/run:
-    post:
-      consumes:
-      - application/json
-      description: Queues a saved discovery alert run and stores candidates separately
-        from availability checks when processing completes.
-      parameters:
-      - description: Alert ID
-        in: path
-        name: alertId
-        required: true
-        type: integer
-      - description: Run request
-        in: body
-        name: body
-        schema:
-          $ref: '#/definitions/handlers.WishlistSearchAlertRunRequest'
-      produces:
-      - application/json
-      responses:
-        "202":
-          description: Accepted
-          schema:
-            $ref: '#/definitions/handlers.WishlistSearchAlertRunResponse'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-        "503":
-          description: Service Unavailable
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: Run wishlist search alert
-      tags:
-      - Wishlist Search Alerts
-  /wishlist/search-alerts/{alertId}/runs:
-    get:
-      parameters:
-      - description: Alert ID
-        in: path
-        name: alertId
-        required: true
-        type: integer
-      - default: 1
-        description: Page number
-        in: query
-        name: page
-        type: integer
-      - default: 20
-        description: Items per page
-        in: query
-        name: limit
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/handlers.WishlistSearchAlertRunListResponse'
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: List wishlist search alert runs
-      tags:
-      - Wishlist Search Alerts
-  /wishlist/search-alerts/{alertId}/runs/{runId}:
-    get:
-      parameters:
-      - description: Alert ID
-        in: path
-        name: alertId
-        required: true
-        type: integer
-      - description: Run ID
-        in: path
-        name: runId
-        required: true
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/models.AlertRun'
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: Get wishlist search alert run
-      tags:
-      - Wishlist Search Alerts
   /wishlist/url-intake/analyze:
     post:
       consumes:

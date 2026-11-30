@@ -26,7 +26,7 @@ Orla Numis is based on [Aurearia](https://github.com/briandenicola/Aurearia) by 
 ### 🏛️ Collection
 - **Coin gallery** with search and filters by face value, country (the countries that no longer exist, all or one), period, coin type, presentation, rarity and set; grouping by country, period, year, rarity or presentation; grid or list; every filter cleared at once.
 - **Banknotes** with their own form and gallery, and a **collection overview** with the totals, the new releases (the euro's €2 coins, the mints' collector coins and the commemoratives outside the euro) and the duplicates to trade.
-- **Coin details**: numismatic fields, quantity, images, structured catalog references, Numista market value, sets, activity journal and timeline.
+- **Coin details**: numismatic fields, quantity, images, structured catalog references, Numista market value, sets and timeline.
 - **Official photos** from the ECB, INCM, Monnaie de Paris and Münze Österreich, for a coin added or from its page. The catalogue's coins from Numista show its thumbnails, where the browser can.
 
 ### ➕ Adding coins
@@ -43,7 +43,7 @@ Orla Numis is based on [Aurearia](https://github.com/briandenicola/Aurearia) by 
 - Summary cards, distributions, top coins, a heat map, timeline, mint map with continents, **extinct countries** (98, in three groups: how many the coins and the banknotes have) and **collection health** with quick fixes.
 
 ### 🎯 Wish list
-- Dealer pages turned into wishlist coins, availability checks, saved search alerts with a review queue, and **Mark as purchased**.
+- Dealer pages turned into wishlist coins, scheduled availability checks of their listings, and **Mark as purchased**.
 
 ### 🤖 AI (optional)
 - Photo analysis and grade estimates, **Deep Analysis** with Numista evidence and cited proposals, a **Coin Agent** chat for dealer and auction searches, shows and price trends, and the read-only **Coin Copilot** (beta). Anthropic Claude or a self-hosted Ollama.

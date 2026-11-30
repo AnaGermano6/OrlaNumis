@@ -43,20 +43,7 @@ describe('CoinDetailHeaderActions', () => {
     }
   })
 
-  it('offers copying a banknote as a banknote', async () => {
-    const wrapper = mount(CoinDetailHeaderActions, {
-      props: { isWishlist: false, isBanknote: true, coinId: 42 },
-      global: { stubs: { RouterLink: routerLinkStub, ArrowLeft: true, CircleDollarSign: true, Copy: true, Pencil: true, Share2: true, Trash2: true } },
-    })
-
-    await wrapper.find('button[aria-label="Open overflow actions"]').trigger('click')
-    const copy = wrapper.find('button[aria-label="Copy banknote"]')
-    expect(copy.exists()).toBe(true)
-    await copy.trigger('click')
-    expect(wrapper.emitted('duplicate')).toHaveLength(1)
-  })
-
-  it('keeps primary icons visible and moves copy/details into overflow menu', async () => {
+  it('keeps primary icons visible and moves the sections into the overflow menu', async () => {
     const wrapper = mount(CoinDetailHeaderActions, {
       props: {
         isWishlist: false,
@@ -87,10 +74,13 @@ describe('CoinDetailHeaderActions', () => {
     await wrapper.find('button[aria-label="Open overflow actions"]').trigger('click')
     // Selling and shipment tracking are not used in this collection.
     expect(wrapper.find('button[aria-label="Sell Coin"]').exists()).toBe(false)
-    expect(wrapper.find('button[aria-label="Copy Coin"]').exists()).toBe(true)
     expect(wrapper.text()).not.toContain('Shipment Tracker')
-    expect(wrapper.text()).toContain('Activity Journal')
-    expect(wrapper.text()).toContain('Value Trend')
+    expect(wrapper.text()).toContain('Metadata Health')
+    // Copying, the journal, the value, notes and actions pages are gone.
+    expect(wrapper.find('button[aria-label="Copy Coin"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Activity Journal')
+    expect(wrapper.text()).not.toContain('Value Trend')
+    expect(wrapper.text()).not.toContain('Actions')
   })
 
   it('disables the share button while a share card is being generated', () => {
@@ -115,54 +105,6 @@ describe('CoinDetailHeaderActions', () => {
 
     const shareButton = wrapper.find('button[aria-label="Sharing..."]')
     expect(shareButton.attributes('disabled')).toBeDefined()
-  })
-
-  it('emits duplicate from overflow and disables copy while pending', async () => {
-    const activeWrapper = mount(CoinDetailHeaderActions, {
-      props: {
-        isWishlist: false,
-        coinId: 42,
-      },
-      global: {
-        stubs: {
-          RouterLink: routerLinkStub,
-          ArrowLeft: true,
-          CircleDollarSign: true,
-          Copy: true,
-          Pencil: true,
-          Share2: true,
-          Trash2: true,
-        },
-      },
-    })
-
-    await activeWrapper.find('button[aria-label="Open overflow actions"]').trigger('click')
-    await activeWrapper.find('button[aria-label="Copy Coin"]').trigger('click')
-
-    expect(activeWrapper.emitted('duplicate')).toHaveLength(1)
-
-    const pendingWrapper = mount(CoinDetailHeaderActions, {
-      props: {
-        isWishlist: false,
-        coinId: 42,
-        duplicating: true,
-      },
-      global: {
-        stubs: {
-          RouterLink: routerLinkStub,
-          ArrowLeft: true,
-          CircleDollarSign: true,
-          Copy: true,
-          Pencil: true,
-          Share2: true,
-          Trash2: true,
-        },
-      },
-    })
-
-    await pendingWrapper.find('button[aria-label="Open overflow actions"]').trigger('click')
-    const duplicateButton = pendingWrapper.find('button[aria-label="Copying coin..."]')
-    expect(duplicateButton.attributes('disabled')).toBeDefined()
   })
 
   it('emits edit from the primary action row', async () => {

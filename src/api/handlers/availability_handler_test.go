@@ -98,9 +98,6 @@ func setupAvailabilityRouter(t *testing.T, listingURL string) *availHandlerFixtu
 
 	protected := router.Group("/api")
 	protected.Use(auth)
-	protected.POST("/wishlist/check-availability", handler.CheckAvailability)
-	protected.GET("/wishlist/availability-runs", handler.ListOwnerRuns)
-	protected.GET("/wishlist/availability-runs/:id", handler.GetOwnerRunDetail)
 
 	admin := router.Group("/api/admin")
 	admin.Use(auth)
@@ -236,90 +233,6 @@ func TestAvailabilityHandler_TriggerRun_NoAuth(t *testing.T) {
 
 	if w.Code != http.StatusUnauthorized {
 		t.Fatalf("expected 401, got %d: %s", w.Code, w.Body.String())
-	}
-}
-
-// T012: GET /wishlist/availability-runs is owner-scoped — a caller only ever sees their own
-// runs, never another user's, even when both have runs in the same table.
-func TestAvailabilityHandler_ListOwnerRuns_OwnerScoped(t *testing.T) {
-	f := setupAvailabilityRouter(t, "https://example.test/coin")
-
-	triggerID := f.userID
-	if err := f.availRepo.CreateChildRun(&models.AvailabilityRun{
-		UserID:        f.userID,
-		TriggerType:   models.AvailabilityRunTriggerOwner,
-		TriggerUserID: &triggerID,
-		Status:        models.AvailabilityRunStatusCompleted,
-	}); err != nil {
-		t.Fatalf("seed owner run: %v", err)
-	}
-	otherTriggerID := f.otherUserID
-	if err := f.availRepo.CreateChildRun(&models.AvailabilityRun{
-		UserID:        f.otherUserID,
-		TriggerType:   models.AvailabilityRunTriggerOwner,
-		TriggerUserID: &otherTriggerID,
-		Status:        models.AvailabilityRunStatusCompleted,
-	}); err != nil {
-		t.Fatalf("seed other user run: %v", err)
-	}
-
-	req := httptest.NewRequest(http.MethodGet, "/api/wishlist/availability-runs", nil)
-	req.Header.Set("Authorization", "user-token")
-	w := httptest.NewRecorder()
-	f.router.ServeHTTP(w, req)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
-	}
-
-	var resp struct {
-		Runs  []models.AvailabilityRun `json:"runs"`
-		Total int64                    `json:"total"`
-	}
-	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
-		t.Fatalf("parse response: %v", err)
-	}
-	if resp.Total != 1 || len(resp.Runs) != 1 {
-		t.Fatalf("expected exactly 1 run for the caller, got total=%d len=%d", resp.Total, len(resp.Runs))
-	}
-	if resp.Runs[0].UserID != f.userID {
-		t.Fatalf("expected run owned by %d, got %d", f.userID, resp.Runs[0].UserID)
-	}
-}
-
-// T012: GET /wishlist/availability-runs/:id returns 404 for a run owned by a different user
-// (cross-scope access must never leak another owner's data).
-func TestAvailabilityHandler_GetOwnerRunDetail_CrossOwner404(t *testing.T) {
-	f := setupAvailabilityRouter(t, "https://example.test/coin")
-
-	triggerID := f.otherUserID
-	otherRun := &models.AvailabilityRun{
-		UserID:        f.otherUserID,
-		TriggerType:   models.AvailabilityRunTriggerOwner,
-		TriggerUserID: &triggerID,
-		Status:        models.AvailabilityRunStatusCompleted,
-	}
-	if err := f.availRepo.CreateChildRun(otherRun); err != nil {
-		t.Fatalf("seed other user run: %v", err)
-	}
-
-	// The caller (regularUser) attempts to fetch a run owned by otherUser.
-	req := httptest.NewRequest(http.MethodGet, "/api/wishlist/availability-runs/"+strconv.Itoa(int(otherRun.ID)), nil)
-	req.Header.Set("Authorization", "user-token")
-	w := httptest.NewRecorder()
-	f.router.ServeHTTP(w, req)
-
-	if w.Code != http.StatusNotFound {
-		t.Fatalf("expected 404 for cross-owner run access, got %d: %s", w.Code, w.Body.String())
-	}
-
-	// The actual owner can still fetch it successfully.
-	req2 := httptest.NewRequest(http.MethodGet, "/api/wishlist/availability-runs/"+strconv.Itoa(int(otherRun.ID)), nil)
-	req2.Header.Set("Authorization", "other-token")
-	w2 := httptest.NewRecorder()
-	f.router.ServeHTTP(w2, req2)
-	if w2.Code != http.StatusOK {
-		t.Fatalf("expected 200 for the actual owner, got %d: %s", w2.Code, w2.Body.String())
 	}
 }
 

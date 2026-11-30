@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   push: vi.fn(),
   replace: vi.fn(),
   showAlert: vi.fn(),
+  showConfirm: vi.fn(),
+  findSimilarCoins: vi.fn(),
   front: null as File | null,
 }))
 
@@ -22,11 +24,12 @@ vi.mock('@/api/client', () => ({
   uploadImage: mocks.uploadImage,
   importCoinImage: mocks.importCoinImage,
   listCatalogs: mocks.listCatalogs,
+  findSimilarCoins: mocks.findSimilarCoins,
   getCoinOptions: vi.fn().mockResolvedValue({ data: {} }),
   getSettings: vi.fn().mockResolvedValue({ data: {} }),
 }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: mocks.push, replace: mocks.replace }) }))
-vi.mock('@/composables/useDialog', () => ({ useDialog: () => ({ showAlert: mocks.showAlert }) }))
+vi.mock('@/composables/useDialog', () => ({ useDialog: () => ({ showAlert: mocks.showAlert, showConfirm: mocks.showConfirm }) }))
 vi.mock('@/composables/useCoinOptions', () => ({
   useCoinOptions: () => ({
     categoryOptions: { value: ['Roman', 'Modern', 'Other'] },
@@ -71,6 +74,29 @@ describe('AddBanknotePage', () => {
     mocks.uploadImage.mockResolvedValue({ data: {} })
     mocks.importCoinImage.mockResolvedValue({ data: {} })
     mocks.listCatalogs.mockResolvedValue([{ catalog: 'Numista', volumeRequired: false }, { catalog: 'Pick', volumeRequired: false }])
+    mocks.findSimilarCoins.mockResolvedValue({ data: { matches: [] } })
+  })
+
+  it('says when the note is in the collection already, and asks before adding it again', async () => {
+    mocks.findSimilarCoins.mockResolvedValue({ data: { matches: [{ id: 7, name: '1000 escudos 1996 (Chapa 13)', kind: 'banknote', quantity: 1, isWishlist: false, reason: 'serial' }] } })
+    mocks.showConfirm.mockResolvedValueOnce(false)
+    const wrapper = mountPage()
+    await flushPromises()
+
+    await wrapper.get('[data-testid="submit"]').trigger('click')
+    await flushPromises()
+    // Looked for by its serial number, as filled in.
+    expect(mocks.findSimilarCoins).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'banknote', serialNumber: 'CH 1234567', name: '1000 escudos 1996' }))
+    expect(mocks.showConfirm).toHaveBeenCalledWith(expect.stringContaining('«1000 escudos 1996 (Chapa 13)» já está na coleção'), expect.objectContaining({ confirmLabel: 'Adicionar na mesma' }))
+    expect(mocks.createCoin).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-testid="similar-in-collection"]').text()).toContain('Já tem esta nota na coleção')
+    expect(wrapper.get('[data-testid="similar-coin"]').text()).toContain('Mesmo número de série')
+
+    // Added anyway when the user says so.
+    mocks.showConfirm.mockResolvedValueOnce(true)
+    await wrapper.get('[data-testid="submit"]').trigger('click')
+    await flushPromises()
+    expect(mocks.createCoin).toHaveBeenCalledTimes(1)
   })
 
   it('saves a banknote with its own details, then its photo, and opens it', async () => {

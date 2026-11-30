@@ -49,7 +49,6 @@ vi.mock('vue-router', async (importOriginal) => {
 })
 
 vi.mock('@/api/client', () => ({
-  duplicateCoin: vi.fn(),
   sellCoin: vi.fn(),
 }))
 
@@ -62,7 +61,7 @@ describe('CoinDetailSectionPageShell -- useCoinDetailSwipeNav containerRef bindi
     swipeCapture.ref = undefined
 
     const wrapper = mount(CoinDetailSectionPageShell, {
-      props: { sectionTitle: 'Activity Journal' },
+      props: { sectionTitle: 'Metadata Health' },
       global: {
         stubs: {
           CoinDetailOverflowMenu: true,

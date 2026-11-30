@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   bulkAction: vi.fn(),
   getSets: vi.fn(),
   getCollectionSummary: vi.fn(),
+  getCoinEras: vi.fn(),
   confirm: vi.fn(),
   alert: vi.fn(),
   mobile: false,
@@ -38,6 +39,7 @@ vi.mock('@/api/client', () => ({
   bulkAction: mocks.bulkAction,
   getSets: mocks.getSets,
   getCollectionSummary: mocks.getCollectionSummary,
+  getCoinEras: mocks.getCoinEras,
 }))
 vi.mock('@/components/CoinCard.vue', () => ({
   default: defineComponent({
@@ -77,6 +79,7 @@ describe('BanknotesPage', () => {
     mocks.getCoins.mockResolvedValue({ data: { coins: [banknote(1, '1000 escudos'), banknote(2, '500 escudos')], total: 2 } })
     mocks.getCoinCountries.mockResolvedValue({ data: [{ country: 'Portugal', count: 2 }] })
     mocks.getCollectionSummary.mockResolvedValue({ data: { classifications: [] } })
+    mocks.getCoinEras.mockResolvedValue({ data: [{ era: 'modern', count: 2 }] })
   })
 
   afterEach(() => {
@@ -122,14 +125,18 @@ describe('BanknotesPage', () => {
     expect(localStorage.getItem('banknotes:layout')).toBe('list')
   })
 
-  it('keeps the search and filters in sight under the top bar while the banknotes scroll, as the coin gallery', async () => {
+  it('keeps the search and filters in a column beside the banknotes, in sight while they scroll, as the coin gallery', async () => {
     const wrapper = mountPage()
     await flushPromises()
 
+    expect(wrapper.get('[data-testid="banknotes-layout-columns"]').classes()).toContain('grid')
     const card = wrapper.get('[data-testid="banknotes-search-card"]')
-    expect(card.classes()).toEqual(expect.arrayContaining(['sticky', 'top-[60px]', 'bg-surface']))
+    expect(card.element.tagName).toBe('ASIDE')
+    expect(card.classes()).toEqual(expect.arrayContaining(['sticky', 'top-[76px]', 'flex-col', 'overflow-y-auto']))
     expect(card.find('input[type="text"]').exists()).toBe(true)
     expect(card.find('[data-testid="banknotes-country"]').exists()).toBe(true)
+    // The filters one under another.
+    expect(card.get('[data-testid="banknotes-filters"]').classes()).toContain('flex-col')
   })
 
   it("shows only those without a grade when opened from the statistics', until the filter is removed", async () => {
@@ -219,6 +226,8 @@ describe('BanknotesPage', () => {
     expect(mocks.replace).toHaveBeenLastCalledWith({ query: { from: 'overview' } })
     expect(wrapper.find('[data-testid="banknotes-filter-repeated"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="clear-filters"]').exists()).toBe(false)
+    // Its search's pending reload goes with it.
+    wrapper.unmount()
   })
 
   it('shows the banknotes country by country, every page of them, and the list without presentation', async () => {
@@ -382,4 +391,53 @@ describe('BanknotesPage', () => {
     await wrapper.get('[data-testid="gallery-search-clear"]').trigger('click')
     expect(wrapper.find('[data-testid="gallery-search-active"]').exists()).toBe(false)
   })
+
+  it("shows only an era's banknotes when opened from the statistics', and offers the eras when there are several", async () => {
+    mocks.route.query = { era: 'modern', from: 'stats' }
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(mocks.getCoinEras).toHaveBeenCalledWith('banknote')
+    expect(mocks.getCoins).toHaveBeenCalledWith(expect.objectContaining({ kind: 'banknote', era: 'modern' }))
+    const select = wrapper.get('[data-testid="banknotes-search-card"] [data-testid="banknotes-era"]')
+    expect(select.findAll('option').map((option) => option.text())).toEqual(['Todas as épocas', 'moderna (2)'])
+
+    mocks.getCoins.mockClear()
+    await select.setValue('')
+    await flushPromises()
+    expect(mocks.getCoins).toHaveBeenCalledWith(expect.objectContaining({ kind: 'banknote', era: undefined }))
+    expect(mocks.replace).toHaveBeenLastCalledWith({ query: { from: 'stats' } })
+    wrapper.unmount()
+  })
+
+  it('has no era filter when every banknote is of one era', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+    expect(wrapper.find('[data-testid="banknotes-era"]').exists()).toBe(false)
+    wrapper.unmount()
+
+    mocks.getCoinEras.mockResolvedValue({ data: [{ era: 'modern', count: 2 }, { era: 'ancient', count: 1 }] })
+    const several = mountPage()
+    await flushPromises()
+    mocks.getCoins.mockClear()
+    await several.get('[data-testid="banknotes-search-card"] [data-testid="banknotes-era"]').setValue('ancient')
+    await flushPromises()
+    expect(mocks.getCoins).toHaveBeenCalledWith(expect.objectContaining({ kind: 'banknote', era: 'ancient' }))
+    several.unmount()
+  })
+
+  it("shows only a country's banknotes when opened from the collection's map, until another is chosen", async () => {
+    mocks.route.query = { country: 'Portugal' }
+    const wrapper = mountPage()
+    await flushPromises()
+    expect(mocks.getCoins).toHaveBeenCalledWith(expect.objectContaining({ kind: 'banknote', country: 'Portugal' }))
+
+    mocks.getCoins.mockClear()
+    await wrapper.get('[data-testid="banknotes-search-card"] [data-testid="clear-filters"]').trigger('click')
+    await flushPromises()
+    expect(mocks.getCoins).toHaveBeenCalledWith(expect.objectContaining({ kind: 'banknote', country: undefined }))
+    expect(mocks.replace).toHaveBeenCalledWith({ query: {} })
+    wrapper.unmount()
+  })
 })
+

@@ -64,7 +64,7 @@ export default {
       photo: 'Add photo',
       grade: 'Grade it',
       complete: 'Complete',
-      valuate: 'Valuate',
+      setValue: 'Set value',
       update: 'Update',
       analyze: 'Analyse',
     },
@@ -128,6 +128,12 @@ export default {
     beforeShort: '<{year}',
     beforeHint: 'Before {year}: {count}',
     hint: '{from}–{to}: {count}',
+  },
+  eras: {
+    hint: 'Tap an era to see its coins and banknotes.',
+    open: 'Show only the “{era}” era',
+    coins: { one: 'Show {count} coin', other: 'Show {count} coins' },
+    banknotes: { one: 'Show {count} banknote', other: 'Show {count} banknotes' },
   },
   rulers: {
     kind: 'Kind of ruler',

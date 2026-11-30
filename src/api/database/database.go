@@ -129,6 +129,10 @@ func Connect(dbPath string) {
 	if err := DB.AutoMigrate(&models.CatalogueOverride{}); err != nil {
 		log.Fatalf("Failed to migrate catalogue overrides: %v", err)
 	}
+	// The Numista catalogue searches each user saved: a new standalone table.
+	if err := DB.AutoMigrate(&models.CatalogSavedSearch{}); err != nil {
+		log.Fatalf("Failed to migrate saved catalogue searches: %v", err)
+	}
 	if err := migrateFeature362(DB); err != nil {
 		log.Fatalf("Failed to migrate Feature 362 schema: %v", err)
 	}

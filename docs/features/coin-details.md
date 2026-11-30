@@ -1,6 +1,6 @@
 # Coin Details
 
-> Store comprehensive numismatic data, images, references, activity logs, and notes for each coin in your collection.
+> Store comprehensive numismatic data, images, references and notes for each coin in your collection.
 
 ## Overview
 
@@ -115,7 +115,6 @@ that issue's.
 ### Provenance & History
 - **Provenance Notes** — Where the coin came from and any prior ownership
 - **Condition Notes** — Any cleaning, restoration, or damage
-- **Activity Journal** — Timestamped entries (e.g., "sent to NGC", "displayed at show", "cleaned")
 - **Free-Text Notes** — Any additional information
 
 ## Images
@@ -181,20 +180,14 @@ again in Admin is kept.
 - View thumbnails and link to full Numista entries
 - Auto-suggest catalog references
 
-## Activity Journal
+## The Coin's Sections
 
-Track the coin's history with timestamped entries:
-
-- **Event Types**:
-  - "Acquired" (automatic on creation)
-  - "Cleaned"
-  - "Sent for grading" / "Received from grading"
-  - "Displayed at show"
-  - "Restored"
-  - Custom entries
-
-- **Add Entries** — Click the plus icon in Activity section
-- **Delete Entries** — Remove entries you no longer need
+The menu (☰) of a coin's or banknote's page opens its **Metadata Health**
+(how complete its record is, and what is missing, each with the way to fix
+it) and, when the AI the admin set up can be used, its **AI Analysis**. Both
+show the coin small at the top, its two sides beside its name. On a phone a
+swipe goes from the coin to its sections and back. A coin's notes are on its
+own page; they are edited with **Edit**, as its value.
 
 ## Market Value
 
@@ -231,9 +224,6 @@ GET    /api/coins/:id/references    # List catalog references
 POST   /api/coins/:id/references    # Add catalog reference
 PUT    /api/coins/:id/references/:referenceId # Update reference
 DELETE /api/coins/:id/references/:referenceId # Delete reference
-GET    /api/coins/:id/journal       # List journal entries
-POST   /api/coins/:id/journal       # Add activity journal entry
-DELETE /api/coins/:id/journal/:entryId # Delete journal entry
 ```
 
 ## See Also

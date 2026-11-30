@@ -89,4 +89,32 @@ describe('buildBanknotePrefill', () => {
     expect(specimen.fields).toMatchObject({ dateRange: '1996', noteVariant: 'specimen', signatures: '' })
     expect(specimen.references.some((reference) => reference.catalog === 'Pick')).toBe(false)
   })
+
+  it("makes a souvenir note of a 0 euro note of Numista's exonumia, worth 0 euro", () => {
+    const zeroEuro: NumistaCatalogType = {
+      ...TYPE, id: 320705, url: 'https://pt.numista.com/320705', title: '0 Euro (Torre de Belém)', category: 'exonumia',
+      issuingEntity: undefined, denomination: undefined, monetarySystem: undefined, series: undefined, minYear: 2018, maxYear: 2018,
+      rulers: [], references: [], diameterMm: 135, heightMm: 74, printers: ['Oberthur Fiduciaire'],
+    }
+    const { fields, references } = buildBanknotePrefill({ type: zeroEuro, issue: { id: 5, year: 2018, variant: 'specimen' }, wishlist: false }, { categories: ['Modern'], eras: ['modern'], registry: REGISTRY })
+
+    expect(fields).toMatchObject({
+      kind: 'banknote',
+      name: '0 Euro (Torre de Belém) 2018 – Portugal',
+      noteVariant: 'souvenir',
+      denomination: '0 Euro',
+      monetarySystem: 'Euro',
+      country: 'Portugal',
+      widthMm: 135,
+      heightMm: 74,
+      printer: 'Oberthur Fiduciaire',
+    })
+    expect(references).toEqual([{ catalog: 'Numista', number: '320705', uri: 'https://pt.numista.com/320705' }])
+
+    // What Numista says of its value comes first; another souvenir note is not taken for a 0 euro note.
+    expect(buildBanknotePrefill({ type: { ...zeroEuro, denomination: '0 Euro', monetarySystem: 'Euro souvenir' }, wishlist: false }, { categories: [], eras: [], registry: [] }).fields)
+      .toMatchObject({ denomination: '0 Euro', monetarySystem: 'Euro souvenir', noteVariant: 'souvenir' })
+    expect(buildBanknotePrefill({ type: { ...zeroEuro, title: '0 Dollar (Statue of Liberty)' }, wishlist: false }, { categories: [], eras: [], registry: [] }).fields)
+      .toMatchObject({ denomination: '', monetarySystem: '', noteVariant: 'souvenir' })
+  })
 })

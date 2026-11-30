@@ -45,6 +45,28 @@ const messages: Messages['addCoin'] = {
     releaseOnly: 'Ficar só com os dados do lançamento',
     failed: 'Não foi possível obter os dados desta moeda no Numista.',
   },
+  similar: {
+    inCollection: 'Já tem esta moeda na coleção',
+    inCollectionBanknote: 'Já tem esta nota na coleção',
+    inWishlist: 'Esta moeda está na sua lista de desejos',
+    inWishlistBanknote: 'Esta nota está na sua lista de desejos',
+    wishlistHint: 'Na página dela pode marcá-la como comprada, em vez de a adicionar outra vez.',
+    reasons: {
+      serial: 'Mesmo número de série',
+      numista: 'Mesmo tipo e ano no Numista',
+      details: 'Mesmo país, valor, ano e tema',
+    },
+    quantity: 'Quantidade: {quantity}',
+    open: 'Abrir',
+    addOne: 'Somar 1 (fica com {quantity})',
+    addOneFailed: 'Não foi possível mudar a quantidade. Tente novamente.',
+    otherYears: 'Já tem esta moeda de outros anos: {years}.',
+    otherYearsBanknote: 'Já tem esta nota de outras emissões: {years}.',
+    confirmTitle: 'Já existe na coleção',
+    confirm: '«{name}» já está na coleção. Quer adicionar outro registo na mesma, em vez de somar à quantidade?',
+    confirmWishlist: '«{name}» já está na lista de desejos. Quer adicioná-la outra vez na mesma?',
+    addAnyway: 'Adicionar na mesma',
+  },
 }
 
 export default messages

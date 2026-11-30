@@ -183,7 +183,7 @@ const messages: Messages['sets'] = {
   },
   catalogue: {
     title: 'Catálogo de comemorativas',
-    sources: 'Fontes: o BCE (descrições em inglês), as lojas da INCM, da Monnaie de Paris e da Münze Österreich (as de França e da Áustria só com o ano) e o Numista para as moedas de 5 €, 10 € e 20 € e os escudos (sem imagens: o Numista não deixa a aplicação mostrá-las).',
+    sources: 'Fontes: o BCE (descrições em inglês), as lojas da INCM, da Monnaie de Paris, da Münze Österreich e do CFN do Vaticano (as de França, da Áustria e do Vaticano só com o ano) e o Numista para as moedas de 5 €, 10 € e 20 € e os escudos (sem imagens: o Numista não deixa a aplicação mostrá-las).',
     loading: 'A ler o catálogo… Da primeira vez pode demorar alguns segundos.',
     failed: 'Não foi possível carregar o catálogo.',
     countries: 'Países',

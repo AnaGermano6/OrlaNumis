@@ -1,6 +1,6 @@
 // Which Numista issue a banknote is: told apart by its printed date and its
 // signatories, it gives the note its signatures, its own Pick number ("176a")
-// and whether it is a replacement or specimen note.
+// and whether it is a replacement or specimen note (a souvenir note stays one).
 import type { NumistaIssueSummary } from '@/api/client'
 import type { Coin, CoinReference } from '@/types'
 import { withPickNumber } from '@/utils/banknoteAttributes'
@@ -24,7 +24,8 @@ export function applyNumistaIssue(form: Partial<Coin>, issue: NumistaIssueSummar
   const signatures = issueSignatures(issue)
   if (signatures) form.signatures = signatures
   if (issue.pick) form.references = withPickNumber(form.references, issue.pick)
-  form.noteVariant = issue.variant ?? ''
+  // A souvenir note (a 0 euro note) stays one, whatever its issue.
+  if (form.noteVariant !== 'souvenir') form.noteVariant = issue.variant ?? ''
   if (issue.year !== undefined) {
     form.year = issue.year
     form.dateRange = numistaIssuePrintedDate(issue)

@@ -4,6 +4,71 @@ Each version's section is its release notes: the release workflow publishes
 it on GitHub, and **Admin → Updates** shows it to the apps that can update.
 Versions follow [Semantic Versioning](https://semver.org).
 
+## [1.9.0] - 2026-11-30
+
+### Added
+- The 0 euro souvenir notes: Adicionar nota › Catálogo finds them among
+  Numista's exonumia; they are saved as souvenir notes, for collectors,
+  with a face value of 0.
+- A coin's or banknote's photo can be removed, or replaced by another, side
+  by side on its page and in the photo viewer.
+- The Vatican's coins come from its numismatic office's shop (CFN) in Novos
+  lançamentos and the catalogue. A mint's coins that share a name (Monnaie
+  de Paris' "DC Comics") are told apart by design, each with its own photo,
+  and the real photos to choose from list the mint's coins of the same face
+  value and year.
+- The catalogue search has its filters beside the results: the country,
+  the words searched, a range of years, what the collection has (only those
+  held, hiding them, only the wishlist's) and, for banknotes, the 0 euro
+  notes. Above the results, the search bar, saving the search (saved
+  searches are on the server, on every device), clearing the filters, the
+  order and a list or a grid. Each result shows its photos, its Numista
+  number, "Na coleção · N" and a heart that puts it straight on the
+  wishlist; a type opens with its details and the choices for the user's
+  own piece side by side.
+- Adding a coin or a banknote the collection or the wishlist has already
+  warns about it, with its photo and why it matches, offers to add one to
+  its quantity instead, and asks before saving another record.
+- An era of the statistics' "Por época" opens the coins or the banknotes of
+  that era; the gallery and the banknotes can be filtered by era.
+- The collection's map ("Mapa da coleção") has a tab for the coins and one
+  for the banknotes.
+- The wishlist has a tab for its coins and one for its banknotes, each with
+  how many there are and its own countries and years to filter by.
+
+### Changed
+- On a computer, the coin gallery's and the banknotes' search and filters
+  are in a column beside the list, kept in sight while it scrolls, every
+  filter shown (no "Mais filtros"); a phone keeps its sheet. The two
+  galleries are wider on a computer and their list fits beside the filters
+  without scrolling sideways (the rarity and presentation columns from
+  1280 px up).
+- A coin's sections (Metadata Health, AI Analysis) show the coin small at
+  the top, beside its name; the health's checklist is two to a row, and its
+  menu leaves out the section it is on (none without the AI).
+- The trade list's copy and share are icons in the top bar, as the
+  wishlist's share, and its coins and banknotes are tabs, as the wishlist's.
+- The health's "Avaliar" is "Definir valor" and opens the coin's edit page.
+
+### Removed
+- From a coin's or banknote's page: the value's evolution, the notes page
+  (the notes are on the coin's page), the actions page (photos are added
+  in Edit), the activity journal and copying the coin. The AI analysis is
+  offered only when the AI is set up.
+- From the wishlist: the search alerts (and their schedule in Admin), the
+  "Check availability" button and the history of the checks. The scheduled
+  availability check, and the marks it leaves on the wishlist's coins,
+  stay.
+- The API endpoints of what was removed: the coin's copy, journal and value
+  history, the AI value estimate, the wishlist's search alerts, its manual
+  availability check and the owner's check history. What they stored (the
+  journal, the alerts and their results, the value history) is kept in the
+  database.
+
+### Fixed
+- The catalogue's "in the collection" and "on the wishlist" marks could miss
+  a count.
+
 ## [1.8.0] - 2026-11-29
 
 ### Added

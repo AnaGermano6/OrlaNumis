@@ -29,10 +29,19 @@ const (
 	CoinKindBanknote = "banknote"
 )
 
+// NumistaCategoryExonumia is Numista's catalogue of what is neither a coin
+// nor a banknote (tokens, medals, souvenir notes): the 0 euro notes are there.
+const NumistaCategoryExonumia = "exonumia"
+
 // NoteVariants are the kinds of banknote that are not an ordinary note: a
-// replacement (star) note, printed in place of a faulty one, or a specimen.
-// Empty means an ordinary note.
-var NoteVariants = []string{"replacement", "specimen"}
+// replacement (star) note, printed in place of a faulty one, a specimen, or a
+// souvenir note (the 0 euro notes), printed for collectors and never legal
+// tender. Empty means an ordinary note.
+var NoteVariants = []string{"replacement", "specimen", NoteVariantSouvenir}
+
+// NoteVariantSouvenir is a souvenir note, such as the 0 euro notes: its face
+// value is nil and it was never legal tender.
+const NoteVariantSouvenir = "souvenir"
 
 // ValidNoteVariant reports whether value is empty or a known note variant.
 func ValidNoteVariant(value string) bool {

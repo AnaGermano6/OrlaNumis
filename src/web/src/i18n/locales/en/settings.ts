@@ -12,7 +12,7 @@ export default {
   about: {
     version: 'Version {version}',
     catalogue: 'Catalogue data: {source}',
-    photos: 'Official photos: ECB, INCM, Monnaie de Paris and Münze Österreich',
+    photos: 'Official photos: ECB, INCM, Monnaie de Paris, Münze Österreich and the Vatican\'s CFN',
     basedOn: 'Based on the {project} project, by Brian DeNicola (MIT license)',
   },
   conversations: {

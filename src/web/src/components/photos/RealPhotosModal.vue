@@ -18,6 +18,7 @@
 
     <div class="min-h-0 overflow-y-auto px-5 py-4">
       <p class="mb-3 mt-0 text-chip text-text-muted">{{ kind === 'banknote' ? t('photos.banknote.chooseHint') : t('photos.chooseHint') }}</p>
+      <p v-if="replaces" class="mb-3 mt-0 text-chip text-text-muted" data-testid="real-photos-replace-hint">{{ t('photos.replaceHint') }}</p>
       <RealPhotoPicker v-model="choice" :initial-query="coinName" :numista-type-id="numistaTypeId" :details="details" :kind="kind" />
     </div>
 
@@ -33,10 +34,12 @@
 
 <script setup lang="ts">
 // Find real photos for a coin that is already in the collection and save the
-// chosen ones as its obverse/reverse images, crediting the authors in its notes.
+// chosen ones as its obverse/reverse images, crediting the authors in its notes;
+// a photo chosen for a side that has one takes its place.
 import { computed, ref, useId } from 'vue'
 import { X } from 'lucide-vue-next'
-import { importCoinImage } from '@/api/client'
+import { deleteImage, importCoinImage } from '@/api/client'
+import type { CoinImage } from '@/types'
 import { t } from '@/i18n'
 import BaseModal from '@/components/ui/BaseModal.vue'
 import RealPhotoPicker from '@/components/photos/RealPhotoPicker.vue'
@@ -52,7 +55,9 @@ const props = withDefaults(defineProps<{
   hasPrimaryImage: boolean
   /** A banknote's photos are spoken of as a banknote's. */
   kind?: 'coin' | 'banknote'
-}>(), { details: undefined, kind: 'coin' })
+  /** The coin's photos: those of a side a new photo is chosen for are replaced. */
+  images?: CoinImage[]
+}>(), { details: undefined, kind: 'coin', images: () => [] })
 
 const emit = defineEmits<{
   close: []
@@ -66,31 +71,51 @@ const saving = ref(false)
 const error = ref('')
 
 const hasChoice = computed(() => Boolean(choice.value.obverse || choice.value.reverse))
+const replaces = computed(() => props.images.some((image) => image.imageType === 'obverse' || image.imageType === 'reverse'))
+
+function imagesOf(side: PhotoSide): CoinImage[] {
+  return props.images.filter((image) => image.imageType === side)
+}
 
 async function save() {
   saving.value = true
   error.value = ''
   const refused: string[] = []
+  const kept: string[] = []
   let saved = 0
   try {
     for (const side of ['obverse', 'reverse'] as PhotoSide[]) {
       const photo = choice.value[side]
       if (!photo) continue
-      const isPrimary = !props.hasPrimaryImage && (side === 'obverse' || !choice.value.obverse)
+      // The new photo first, then the one it replaces: a refused photo leaves the old one.
+      const replaced = imagesOf(side)
+      const isPrimary = replaced.some((image) => image.isPrimary) || (!props.hasPrimaryImage && (side === 'obverse' || !choice.value.obverse))
       try {
         await importCoinImage(props.coinId, { url: photo.imageUrl, imageType: side, isPrimary, credit: photoCreditLine(side, photo) })
         saved += 1
       } catch {
         refused.push(side === 'obverse' ? t('common.obverse') : t('common.reverse'))
+        continue
+      }
+      for (const image of replaced) {
+        try {
+          await deleteImage(props.coinId, image.id)
+        } catch {
+          // The new photo is saved; the old one can still be removed on the item's page.
+          kept.push(side === 'obverse' ? t('common.obverse') : t('common.reverse'))
+        }
       }
     }
   } finally {
     saving.value = false
   }
   if (saved) emit('saved')
-  if (refused.length) {
+  if (refused.length || kept.length) {
     // Stay open so the user can pick another photo for the refused side.
-    error.value = t('photos.importFailed', { sides: refused.join(', ') })
+    error.value = [
+      refused.length ? t('photos.importFailed', { sides: refused.join(', ') }) : '',
+      kept.length ? t('photos.oldNotRemoved', { sides: kept.join(', ') }) : '',
+    ].filter(Boolean).join(' ')
     return
   }
   emit('close')

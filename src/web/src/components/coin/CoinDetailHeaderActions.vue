@@ -19,12 +19,9 @@
         <Trash2 :size="24" />
       </AppIconButton>
       <CoinDetailOverflowMenu
-        :is-banknote="isBanknote"
         :coin-id="coinId"
-        :duplicating="duplicating"
         :show-share="collapseSecondaryActions"
         :sharing="sharing"
-        @duplicate="emit('duplicate')"
         @share="emit('share')"
       />
     </div>
@@ -47,16 +44,13 @@ const props = withDefaults(defineProps<{
   isBanknote?: boolean
   coinId: number
   sharing?: boolean
-  duplicating?: boolean
 }>(), {
   isBanknote: false,
   sharing: false,
-  duplicating: false,
 })
 
 const emit = defineEmits<{
   share: []
-  duplicate: []
   edit: []
   delete: []
 }>()

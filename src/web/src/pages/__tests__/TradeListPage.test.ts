@@ -54,7 +54,12 @@ describe('TradeListPage', () => {
     await flushPromises()
     expect(mocks.writeText).toHaveBeenCalledWith(expect.stringContaining('1 euro 2009 – Eslováquia'))
 
-    await wrapper.get('[data-testid="page-context"] [data-testid="trade-share"]').trigger('click')
+    // Icons, as the wishlist's share: named for screen readers, no text.
+    const share = wrapper.get('[data-testid="page-context"] [data-testid="trade-share"]')
+    expect(share.text()).toBe('')
+    expect(share.attributes('aria-label')).toBeTruthy()
+    expect(copy.text()).toBe('')
+    await share.trigger('click')
     expect(wrapper.findComponent({ name: 'ShareListDialog' }).props()).toMatchObject({ open: true, initialList: 'trades' })
   })
 })

@@ -27,7 +27,6 @@ func registerProtectedRoutes(api *gin.RouterGroup, d *appDeps) {
 		catalogRegistrySvc := services.NewCatalogRegistryService(catalogRegistryRepo)
 		catalogRegistryHandler := handlers.NewCatalogRegistryHandler(catalogRegistrySvc)
 		coinSvc := services.NewCoinService(d.coinRepo).WithReferenceSupport(coinReferenceRepo, coinReferenceSvc).WithMintLocationSupport(mintLocationRepo).WithCatalogRegistrySupport(catalogRegistryRepo).WithSettingsSupport(d.settingsSvc)
-		d.wishlistSearchAlertSvc.WithCoinCreation(coinSvc)
 		coinHandler := handlers.NewCoinHandler(d.coinRepo, coinSvc, d.logger).WithSettingsSupport(d.settingsSvc)
 		coinReferenceHandler := handlers.NewCoinReferenceHandler(coinReferenceRepo, coinReferenceSvc, referenceMigrationSvc)
 		coinIntakeSvc := services.NewCoinIntakeService(intakeDraftRepo, d.coinRepo, d.agentProxy, d.settingsSvc).WithCoinService(coinSvc)
@@ -41,9 +40,11 @@ func registerProtectedRoutes(api *gin.RouterGroup, d *appDeps) {
 		protected.GET("/coins", coinHandler.List)
 		// The coins (all, or a gallery's filtered ones) as an Excel workbook or a CSV.
 		protected.GET("/coins/export", coinHandler.Export)
+		// Before adding an item: the user's like it, and the Numista types held.
+		protected.GET("/coins/similar", coinHandler.Similar)
+		protected.GET("/coins/numista-types", coinHandler.NumistaTypes)
 		protected.GET("/coins/:id", coinHandler.Get)
 		protected.POST("/coins", coinHandler.Create)
-		protected.POST("/coins/:id/duplicate", d.writeRateLimit, coinHandler.Duplicate)
 		protected.POST("/coins/match-category-era", coinHandler.MatchCategoryEra)
 		protected.GET("/coin-options", coinHandler.GetCoinOptions)
 		protected.POST("/coins/intake/draft", d.writeRateLimit, coinIntakeHandler.CreateDraft)
@@ -121,18 +122,12 @@ func registerProtectedRoutes(api *gin.RouterGroup, d *appDeps) {
 		protected.POST("/set-builder/proposals/:id/reject", setBuilderHandler.RejectProposal)
 		protected.POST("/set-builder/proposals/:id/regenerate", setBuilderHandler.RegenerateProposal)
 
-		journalHandler := handlers.NewJournalHandler(d.journalRepo)
-		protected.GET("/coins/:id/journal", journalHandler.ListEntries)
-		protected.POST("/coins/:id/journal", journalHandler.AddEntry)
-		protected.DELETE("/coins/:id/journal/:entryId", journalHandler.DeleteEntry)
-
 		protected.GET("/stats", coinHandler.Stats)
 		healthHandler := handlers.NewHealthHandler(d.healthSvc, d.logger)
 		protected.GET("/stats/health", healthHandler.CollectionSummary)
 		protected.GET("/coins/health", healthHandler.ListCoinHealth)
 		protected.GET("/coins/:id/health", healthHandler.GetCoinHealth)
 		protected.GET("/stats/distribution", coinHandler.Distribution)
-		protected.GET("/coins/:id/value-history", coinHandler.CoinValueHistory)
 		protected.GET("/suggestions", coinHandler.Suggestions)
 
 		protected.POST("/coins/:id/images", d.writeRateLimit, d.imageHandler.Upload)
@@ -180,7 +175,11 @@ func registerProtectedRoutes(api *gin.RouterGroup, d *appDeps) {
 		incmCoinPhotos := services.NewIncmCoinPhotoService(services.NewHTTPINCMShopClient(nil), numistaResponseCache)
 		mdpCoinPhotos := services.NewMdpCoinPhotoService(services.NewHTTPMDPShopClient(nil), numistaResponseCache)
 		moeCoinPhotos := services.NewMoeCoinPhotoService(services.NewHTTPMOEShopClient(nil), numistaResponseCache)
-		numistaCatalogSvc := services.NewNumistaCatalogService(d.numistaClient, numistaResponseCache).WithECB(ecbCoinPhotos).WithMint(incmCoinPhotos).WithMint(mdpCoinPhotos).WithMint(moeCoinPhotos)
+		// The Vatican's coins: for the new releases, the catalogue and to choose
+		// from in the photo search (its photos show both sides together or the
+		// coin in its card, so none is added by itself).
+		cfnCoinPhotos := services.NewCfnCoinPhotoService(services.NewHTTPCFNShopClient(nil), numistaResponseCache)
+		numistaCatalogSvc := services.NewNumistaCatalogService(d.numistaClient, numistaResponseCache).WithECB(ecbCoinPhotos).WithMint(incmCoinPhotos).WithMint(mdpCoinPhotos).WithMint(moeCoinPhotos).WithMint(cfnCoinPhotos)
 		numistaMarketValueSvc := services.NewNumistaMarketValueService(d.numistaClient, numistaResponseCache).WithCatalog(numistaCatalogSvc)
 		// Every coin's period, worked out as it is saved, and once at start-up
 		// for the coins saved before (or whose data changed elsewhere).
@@ -198,7 +197,11 @@ func registerProtectedRoutes(api *gin.RouterGroup, d *appDeps) {
 		protected.GET("/numista/catalog/types/:id", numistaCatalogHandler.Type)
 		protected.GET("/numista/catalog/types/:id/market-value", numistaCatalogHandler.MarketValue)
 		protected.GET("/numista/catalog/types/:id/issues", numistaCatalogHandler.Issues)
-		coinPhotoSearch := services.NewCoinPhotoSearchService(numistaCatalogSvc, services.NewHTTPCommonsClient(nil), numistaResponseCache).WithECB(ecbCoinPhotos).WithMint(incmCoinPhotos).WithMint(mdpCoinPhotos).WithMint(moeCoinPhotos)
+		catalogSavedSearches := handlers.NewCatalogSavedSearchHandler(repository.NewCatalogSavedSearchRepository(database.DB))
+		protected.GET("/numista/catalog/saved-searches", catalogSavedSearches.List)
+		protected.POST("/numista/catalog/saved-searches", catalogSavedSearches.Create)
+		protected.DELETE("/numista/catalog/saved-searches/:id", catalogSavedSearches.Delete)
+		coinPhotoSearch := services.NewCoinPhotoSearchService(numistaCatalogSvc, services.NewHTTPCommonsClient(nil), numistaResponseCache).WithECB(ecbCoinPhotos).WithMint(incmCoinPhotos).WithMint(mdpCoinPhotos).WithMint(moeCoinPhotos).WithMint(cfnCoinPhotos)
 		protected.GET("/coin-photos/search", handlers.NewCoinPhotoHandler(coinPhotoSearch).Search)
 		// Coin subjects in the user's language, translated to compare with Numista's titles.
 		protected.GET("/translate", handlers.NewTranslationHandler(services.NewTranslationService(services.NewMyMemoryClient(nil), numistaResponseCache)).Translate)
@@ -213,6 +216,7 @@ func registerProtectedRoutes(api *gin.RouterGroup, d *appDeps) {
 		protected.GET("/coins/countries", coinCountryHandler.Countries)
 		protected.GET("/coins/extinct-countries", coinCountryHandler.ExtinctCountries)
 		protected.GET("/coins/denominations", coinCountryHandler.Denominations)
+		protected.GET("/coins/eras", coinCountryHandler.Eras)
 		protected.GET("/coins/periods", coinCountryHandler.Periods)
 		protected.GET("/coins/wishlist-filters", coinCountryHandler.WishlistFilters)
 		// Whether coins are still legal tender, from their cached Numista types.
@@ -224,7 +228,7 @@ func registerProtectedRoutes(api *gin.RouterGroup, d *appDeps) {
 		faceValues := services.NewCollectionFaceValueService(d.coinRepo, numistaCatalogSvc)
 		protected.GET("/coins/summary", handlers.NewCollectionSummaryHandler(d.coinRepo).WithExchangeRates(d.exchangeRates).WithSettings(d.settingsSvc).WithCirculation(coinCirculation).WithFaceValues(faceValues).Summary)
 		// New and upcoming coins: the ECB's €2 commemoratives and the mints' collector coins.
-		coinReleases := services.NewCoinReleasesService(ecbCoinPhotos, incmCoinPhotos, mdpCoinPhotos, moeCoinPhotos).WithNumista(numistaCatalogSvc).WithCurrencies().WithNumistaKeys(d.numistaUsage.KeyCount).WithDailyShare(d.settingsSvc.NumistaCatalogueDailyRequests).WithLogger(d.logger)
+		coinReleases := services.NewCoinReleasesService(ecbCoinPhotos, incmCoinPhotos, mdpCoinPhotos, moeCoinPhotos, cfnCoinPhotos).WithNumista(numistaCatalogSvc).WithCurrencies().WithNumistaKeys(d.numistaUsage.KeyCount).WithDailyShare(d.settingsSvc.NumistaCatalogueDailyRequests).WithLogger(d.logger)
 		coinReleasesHandler := handlers.NewCoinReleasesHandler(coinReleases, d.coinRepo, coinPhotoSearch)
 		protected.GET("/coin-releases", coinReleasesHandler.Releases)
 		// The Numista type of a release, to fill in the coin added from it.
@@ -285,23 +289,7 @@ func registerProtectedRoutes(api *gin.RouterGroup, d *appDeps) {
 
 		// Wishlist availability checking
 		availHandler := handlers.NewAvailabilityHandler(d.availSvc, d.availScheduler, d.availRepo, d.coinRepo).WithCycleRepo(d.availCycleRepo)
-		protected.POST("/wishlist/check-availability", availHandler.CheckAvailability)
 		protected.PUT("/coins/:id/listing-status", availHandler.UpdateListingStatus)
-		protected.GET("/wishlist/availability-runs", availHandler.ListOwnerRuns)
-		protected.GET("/wishlist/availability-runs/:id", availHandler.GetOwnerRunDetail)
-		wishlistSearchAlertHandler := handlers.NewWishlistSearchAlertHandler(d.wishlistSearchAlertSvc)
-		protected.GET("/wishlist/search-alerts", wishlistSearchAlertHandler.List)
-		protected.POST("/wishlist/search-alerts", d.writeRateLimit, wishlistSearchAlertHandler.Create)
-		protected.PUT("/wishlist/search-alerts/:alertId", d.writeRateLimit, wishlistSearchAlertHandler.Update)
-		protected.DELETE("/wishlist/search-alerts/:alertId", d.writeRateLimit, wishlistSearchAlertHandler.Delete)
-		protected.POST("/wishlist/search-alerts/:alertId/run", d.writeRateLimit, wishlistSearchAlertHandler.RunNow)
-		protected.GET("/wishlist/search-alerts/:alertId/runs", wishlistSearchAlertHandler.ListRuns)
-		protected.GET("/wishlist/search-alerts/:alertId/runs/:runId", wishlistSearchAlertHandler.GetRun)
-		protected.GET("/wishlist/search-alerts/:alertId/candidates", wishlistSearchAlertHandler.ListCandidates)
-		protected.POST("/wishlist/search-alerts/:alertId/candidates/:candidateId/dismiss", d.writeRateLimit, wishlistSearchAlertHandler.DismissCandidate)
-		protected.POST("/wishlist/search-alerts/:alertId/candidates/:candidateId/restore", d.writeRateLimit, wishlistSearchAlertHandler.RestoreCandidate)
-		protected.POST("/wishlist/search-alerts/:alertId/candidates/:candidateId/convert", d.writeRateLimit, wishlistSearchAlertHandler.ConvertCandidate)
-		protected.POST("/wishlist/search-alerts/:alertId/criteria-adjustments", d.writeRateLimit, wishlistSearchAlertHandler.AdjustCriteria)
 
 		agentRepo := repository.NewAgentRepository(database.DB)
 		userRepo := repository.NewUserRepository(database.DB)
@@ -318,7 +306,6 @@ func registerProtectedRoutes(api *gin.RouterGroup, d *appDeps) {
 		protected.POST("/agent/copilot/runs/:runId/resume", d.writeRateLimit, coinCopilotHandler.Resume)
 		protected.POST("/agent/collection/proposals/:proposalId/commit", d.writeRateLimit, agentHandler.CommitCollectionProposal)
 		protected.POST("/agent/collection/proposals/:proposalId/cancel", d.writeRateLimit, agentHandler.CancelCollectionProposal)
-		protected.POST("/coins/:id/estimate-value", d.writeRateLimit, aiJobHandler.EstimateValue)
 		protected.GET("/agent/models", agentHandler.ListModels)
 		protected.GET("/agent/coin-search-prompt", agentHandler.GetCoinSearchPrompt)
 		protected.GET("/agent/coin-shows-prompt", agentHandler.GetCoinShowsPrompt)

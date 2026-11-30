@@ -18,6 +18,7 @@
     <p v-else-if="failed" class="m-0 text-body text-text-secondary" role="status">{{ t('photos.searchFailed') }}</p>
     <p v-else-if="searched && !visiblePhotos.length" class="m-0 text-body text-text-secondary" role="status">{{ t('photos.noneFound') }}</p>
 
+    <p v-if="hasMintChoices" class="m-0 text-chip text-text-muted" data-testid="real-photos-mint-hint">{{ t('photos.mintChoicesHint') }}</p>
     <ul v-if="visiblePhotos.length" class="m-0 grid list-none grid-cols-2 gap-3 p-0 sm:grid-cols-3 lg:grid-cols-4" :aria-label="t('photos.results')">
       <li
         v-for="photo in visiblePhotos"
@@ -33,6 +34,10 @@
           fluid
           @unavailable="markUnavailable(photo)"
         />
+        <!-- The mint's name for the coin, to tell its coins of one value and year apart. -->
+        <p v-if="isMintPhoto(photo) && photo.title" class="m-0 text-chip font-medium text-text-primary [overflow-wrap:anywhere]" data-testid="real-photo-title">
+          {{ photo.title }}<span v-if="photo.match === 'exact'" class="text-gold"> · {{ t('photos.thisCoin') }}</span>
+        </p>
         <!-- Numista refuses the app's download: the photo is opened to be saved by hand. -->
         <a
           v-if="photo.source === 'numista'"
@@ -63,7 +68,8 @@
 </template>
 
 <script setup lang="ts">
-// Find real photos of a coin (official ECB and INCM images, Numista catalogue,
+// Find real photos of a coin (official ECB images, the mints' photos of the
+// coin and of their other coins of its value and year, Numista catalogue,
 // Wikimedia Commons) and pick one for each side. Photos identified as this very
 // coin come chosen already. Nothing is saved here; the parent imports the choice.
 import { computed, reactive, ref, watch } from 'vue'
@@ -71,7 +77,7 @@ import { searchCoinPhotos, type CoinPhotoCandidate } from '@/api/client'
 import { t } from '@/i18n'
 import CatalogPhoto from '@/components/catalog/CatalogPhoto.vue'
 import { numistaLang } from '@/utils/numistaCatalog'
-import { photoCaption, photoLoadVia, type CoinPhotoDetails, type PhotoSide, type RealPhotoChoice } from '@/utils/coinPhotos'
+import { isMintPhoto, photoCaption, photoLoadVia, type CoinPhotoDetails, type PhotoSide, type RealPhotoChoice } from '@/utils/coinPhotos'
 
 const SIDES: PhotoSide[] = ['obverse', 'reverse']
 
@@ -105,6 +111,8 @@ let searchSeq = 0
 
 const visiblePhotos = computed(() => photos.value.filter((photo) => !unavailable.has(photo.imageUrl)))
 const hasNumistaPhotos = computed(() => visiblePhotos.value.some((photo) => photo.source === 'numista'))
+// The mint's coins of the same value and year, offered to choose from.
+const hasMintChoices = computed(() => visiblePhotos.value.some((photo) => isMintPhoto(photo) && photo.match !== 'exact'))
 
 function isChosen(side: PhotoSide, photo: CoinPhotoCandidate): boolean {
   return props.modelValue[side]?.imageUrl === photo.imageUrl
