@@ -4,6 +4,191 @@ Each version's section is its release notes: the release workflow publishes
 it on GitHub, and **Admin → Updates** shows it to the apps that can update.
 Versions follow [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+### Added
+
+- The app comes with the modern mints (47): INCM in Lisbon, the Royal Mint,
+  the Monnaie de Paris, the Royal Dutch Mint, the Austrian, Croatian,
+  Lithuanian, Hungarian, Polish, Finnish and Greek mints, Madrid, Rome,
+  Berne, Kremnica, Brazil, Mexico, Canada, Australia, Japan and others, and
+  the German and American cities of a mint mark (Berlin A, Munich D,
+  Stuttgart F, Karlsruhe G, Hamburg J; Philadelphia P, Denver D, San
+  Francisco S, West Point W), each at its city on the map with the names
+  coins write it by: the same as the map's own list of mints. A coin with a mint written and no map location is
+  linked to the one its mint names, once for the coins already saved and
+  whenever one is added or edited: by name or alias, without the mint mark
+  in brackets or the accents, or by the mint mark alone on a German,
+  American, Swiss (B), Spanish (M), Mexican (Mo) or Italian (R) coin ("D"
+  is Munich on a German coin, Denver on an American one). Your own mints come first; a mint that names none stays as it is.
+- The galleries' selection (Coleção and Notas) gives every coin or banknote
+  selected one grade or one theme at once: «Definir grau» and «Definir
+  tema» beside «Juntar a um conjunto» and «Eliminar», each with a list of
+  the grades (or the themes) and «Sem grau» / «Sem tema» to take it away.
+  `POST /api/coins/bulk` takes the actions `grade` and `theme`, with
+  `value`; only known grades and the themes of Admin › Propriedades.
+- Admin › Propriedades das moedas chooses how the era is shown: «Período no
+  lugar da época» (the default), «Mostrar a época» or «Esconder a época».
+  With the period, the statistics count the coins by the period of each
+  country («União Europeia (Euro) · Portugal», «Rainha Isabel II · Reino
+  Unido»; a period opens its coins) and the heat map is period × theme;
+  the era is not in the forms, the coin's page, the filters or the map.
+  `/api/coin-options` gives `eraDisplay`, `/api/stats` gives `byPeriod`
+  and `/api/stats/distribution?by=period` the period × theme cells.
+- `task test:agent:docker` lints and tests the Python agent in Docker
+  (`src/agent/Dockerfile --target test`, with the repository mounted
+  read-only), so the agent's tests run with no Python set up.
+- Fotos reais takes photos of your own for each side: «Carregar foto» from
+  the computer, or «Colar link» with the link of a photo found on the net (or
+  of the page that shows it). A photo from a link keeps the link in the
+  notes; the upload API takes an optional `credit` for it.
+- A coin or banknote can have a **theme**: what it shows or celebrates
+  (Desporto, Fauna, Flora, Personalidades, Arquitetura, História, Arte,
+  Ciência, Navegação, Transportes, Europa by default). It is chosen in the
+  forms, shows beside the name, on the card when there is no monetary
+  system, on the share card and in the spreadsheet export; the galleries
+  filter by it, the statistics count by it (a theme opens its coins), and
+  the heat map is era × theme. Admin › Propriedades sets the themes and
+  their Portuguese names. A CSV import reads a `theme` column.
+- Admin › Propriedades shows how many coins have each theme and era. When
+  an option some coins have is renamed or taken out, it asks where those
+  coins go (renamed: to the new name, chosen already) and moves them once
+  the list is saved (`/admin/coin-properties/usage` and `/move`).
+- Admin › Registos keeps the warnings and errors (the last 500) in the
+  database, so they are still there after the app restarts; an entry of
+  another day shows its date.
+
+### Changed
+
+- The category (Modern or Other: every coin of a modern collection is
+  Modern) is no longer shown: not in the forms, the coin's page, the cards,
+  the timeline, the statistics or the health score. The coins keep it and
+  the API still takes it. The theme stands where it was.
+- The Help guide (Definições → Ajuda) teaches modern collecting: the euro
+  (circulation, commemorative 2 euro coins, collector coins), escudos and
+  réis, banknotes, the KM, Pick, Numista and Gomes catalogues, grades
+  (with the Portuguese terms) and finishes, buying and swapping, fakes and
+  how to keep coins and banknotes. The chapters on Greek, Roman and
+  Byzantine coins, Latin legends and the RIC catalogues are gone, and the
+  CSV columns and example use the theme.
+- Fotos reais (a coin's or banknote's page) has two columns: the search and
+  the photos found at the left, and «A sua seleção» at the right, with a
+  place for each side. A search that finds nothing offers shorter ones made
+  of its words («Tentar: 20 Euro»). Guardar fotos looks disabled until a
+  photo is chosen.
+- Conjuntos shows «Conjuntos» and «Por país» as tabs, like the wishlist's,
+  each with how many it shows (the sets, the countries).
+- NGC certification and the Red Book are no longer registered catalogues
+  (Admin › Registo de catálogos): they are removed at start when no coin
+  cites them. The AI identification makes an NGC certificate a reference only
+  while NGC is registered, and a coin added to the wishlist from the chat
+  keeps only the references to registered catalogues, so it is no longer
+  refused for citing one that is not.
+- The catalogue search (Adicionar moeda › Catálogo, and the banknotes') is
+  one card beside the results: the words, the country, the year and what
+  the collection has, then Pesquisar and Guardar pesquisa, with Limpar
+  filtros at the top. The words stay in their field after a search. On a
+  phone the card shows the words and the buttons, and the other filters
+  under Filtros.
+- The year range is one year, asked of Numista: only the types issued that
+  year. A search saved with a range runs without it.
+- The wishlist's availability check reads a shop page's product data
+  (schema.org's in stock / out of stock, Open Graph's availability), the
+  same in every language, and its words in Portuguese, Spanish, French and
+  German as well as English, so fewer listings stay unknown without the AI.
+  Admin's description of the check says what it does (it sends no alerts).
+- Admin › Agendamentos shows the collection valuation only when the AI is
+  set up: it asks the AI for every coin, so without it there is nothing to
+  schedule. Without the AI it no longer runs either, scheduled or asked for.
+- Admin › Registos' level filter shows a level and those above it («WARN e
+  acima» shows the warnings and the errors), the AI service's too, which
+  names them as Python does (WARNING). The export is named
+  `orlanumis-logs-<date>.log`.
+- Each face value is written one way in a collection, coins and banknotes
+  alike, its first letter a capital: the way most of its items write it,
+  so "2 euro" and "2 Euros" are both "2 Euro", "1 florim" is "1 Florim",
+  and a "100 escudos" coin is written like the "100 Escudos" banknote.
+  Only case, accents, plural and fractions differ; "10 Cêntimos de euro"
+  stays apart from "10 Cêntimos". The items already saved are written that
+  way once, and from then on a coin or banknote that is added, edited,
+  imported (CSV, backup, uCoin) or promoted from a draft takes that
+  spelling: "2 EUROS" is saved as "2 Euro". A face value the collection
+  does not have yet is saved as typed, a capital first and its spaces
+  tidied. A set filter on the face value finds it in any case.
+- A button that cannot be used looks it everywhere (faded, and no pointer
+  hover).
+- The forms' examples are modern coins («ex.: 2 Euro 2007 Presidência da
+  UE», «ex.: 2 Euro», «ex.: D. Luís I ou República Portuguesa», «ex.:
+  1986–2001», «ex.: INCM»; a new mint «ex.: Lisboa»), not Roman ones, and a
+  mint written by hand without a map location says so instead of calling
+  itself «antiga».
+- The 17 ancient mints the app came with (Rome, Antioch, Alexandria…) are
+  taken away, once, from the mint lists and the map; one a coin or a
+  wishlist search alert is linked to stays. The mints you made yourself
+  are never touched, and a new mint is added from the coin form or
+  Definições → Dados.
+- The coin and banknote forms leave no empty space beside the longest
+  section on a computer. A coin's basic information takes the left column,
+  with the physical details, the purchase and the reference stacked at its
+  right (the notes growing into what is left); the period stands beside the
+  ruler when the era is not shown; the store's card is the third image,
+  beside the obverse and the reverse, in «Imagens, inscrições e
+  descrições». A banknote's notes sit under the purchase, beside the paper,
+  and the rarity beside the Pick number. A phone keeps the same order.
+- Admin › Numista: the button that fills the coins' empty fields from
+  Numista is «Completar N moedas», at the top beside «Verificar de novo»
+  (it was «Guardar em N moedas», at the end of the list).
+- Each mint is written one way in a collection, like the face value: the
+  way most of its coins write it, so "Imprensa Nacional - Casa da Moeda
+  (INCM)" and "(incm)" are "Imprensa Nacional - Casa da Moeda". Only case,
+  accents, punctuation and a mint mark in brackets at the end differ
+  ("Royal Mint (Tower Hill)" stays apart from "Royal Mint"). The coins
+  already saved are written that way once, and a coin added, edited,
+  imported or promoted from a draft takes that spelling.
+- The database file is `orlanumis.db` (it was `ancientcoins.db`, from the
+  app's first name). At the first start the old file, with its `-wal` and
+  `-shm` files, takes the new name; a `DB_PATH` set by hand keeps its name.
+  Backups hold `database/orlanumis.db`; those made before are still
+  restored. Going back to an older version afterwards needs
+  `DB_PATH=/app/data/orlanumis.db`.
+
+### Removed
+
+- The deep identification's Roman Provincial Coinage (RPC) source, which was
+  never automated and always reported "unavailable", with its setting
+  (`DeepIdentificationRPCEnabled`, deleted at start) and the agent's RPC
+  links.
+- The year range of the catalogue search (`CatalogYearRange`), no longer
+  used since the search asks for one year.
+- The «Migração de referências de catálogo» of Definições → Dados and its
+  route (`POST /api/coins/references/migrate-legacy`): it turned the
+  free-text references of the first versions into catalogue references,
+  which every coin has had for many versions now.
+
+### Fixed
+
+- The collection valuation's schedule said it ran every day whatever its
+  repeat interval; it now says every N days, as it runs.
+- The gallery's face value filter keeps every coin of a face value however
+  it is written: "2 euro" now finds the coins written "2 Euros" too, and
+  "10 cêntimos" those written "10 cêntimos de euro". Each face value is one
+  choice in the filter, with all of its coins counted.
+- The galleries' country filter, for coins and banknotes, is in alphabetical
+  order: "África do Sul" and "Áustria" with the A's rather than after
+  "Zâmbia", "Argélia" before "Argentina".
+- Countries Numista names differently from the browser have their flag:
+  República Checa, Myanmar, Trinidade e Tobago, both Congos, Bahrein,
+  Åland, Antártica, Palestina, the French Southern Lands, Suazilândia and
+  Macedónia do Norte, whatever the browser calls them; British, French and
+  Belgian colonies fly their mother country's flag (British West Indies,
+  Gilbert and Ellice Islands, Middle Congo, Belgian Congo…), and the
+  Galápagos, Easter Island and the Chatham Islands their country's. The
+  eurozone has the European Union's flag instead of the letters "EZ".
+- The catalogue search's country filter (Adicionar moeda › Catálogo) shows
+  each suggested country's flag, and the chosen country's in its chip; a
+  city or a fantasy issuer has none. "China, República da" flies Taiwan's
+  flag, "China, República Popular da" China's.
+
 ## [1.9.0] - 2026-11-30
 
 ### Added

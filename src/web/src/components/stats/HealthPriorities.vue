@@ -136,7 +136,6 @@ const MISSING: Record<string, MessageKey> = {
   'metadata.country': 'stats.health.missing.country',
   'metadata.monetarySystem': 'stats.health.missing.monetarySystem',
   'metadata.mint': 'stats.health.missing.mint',
-  'metadata.category': 'stats.health.missing.category',
   'metadata.material': 'stats.health.missing.material',
   'metadata.grade': 'stats.health.missing.grade',
   'images.any': 'stats.health.missing.noImage',

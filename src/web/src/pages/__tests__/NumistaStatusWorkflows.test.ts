@@ -216,7 +216,7 @@ describe('Numista status workflow retention', () => {
 
     const query = wrapper.find('#numista-query')
     await query.setValue('manual draft query')
-    await wrapper.find('input[placeholder="Unattributed denarius"]').setValue('Changed draft title')
+    await wrapper.find('input[placeholder="Unidentified coin"]').setValue('Changed draft title')
     expect((query.element as HTMLTextAreaElement).value).toBe('manual draft query')
 
     await wrapper.findAll('button').find(button => button.text().includes('Search Numista'))!.trigger('click')

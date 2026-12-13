@@ -25,11 +25,10 @@ from app.models.responses import ProviderClaim, ProviderEvidence
 CITATION_HOST_ALLOWLIST: dict[str, set[str]] = {
     "numista": {"en.numista.com", "api.numista.com"},
     "ngc": {"www.ngccoin.com"},
-    "rpc": {"rpc.ashmus.ox.ac.uk"},
 }
 
 # Deterministic provider rank used for claim ordering and router truncation.
-PROVIDER_RANK = ["numista", "ngc", "rpc"]
+PROVIDER_RANK = ["numista", "ngc"]
 
 # T054/FR-016: `image` (the vision hypothesis, contracts/vision-hypothesis.md)
 # is not a provider and never appears in `PROVIDER_RANK` or `ProviderEvidence`

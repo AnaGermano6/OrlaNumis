@@ -1,8 +1,12 @@
 <template>
   <form class="mx-auto max-w-[900px]" @submit.prevent="handleSubmit">
-    <div class="grid gap-6 md:grid-cols-2">
+    <!-- On a computer the basic information, the longest, takes the left
+         column beside the physical details, the purchase and the reference
+         (stacked, the last one taking what is left), and the inscriptions
+         take the whole width below; a phone keeps them in this order. -->
+    <div class="grid gap-6 md:grid-cols-2 md:grid-rows-[auto_auto_1fr_auto]">
       <!-- Basic Info -->
-      <fieldset class="m-0 rounded-md border border-border-subtle bg-card p-5">
+      <fieldset class="m-0 rounded-md border border-border-subtle bg-card p-5 md:col-start-1 md:row-span-3 md:row-start-1">
         <h2 class="mb-4 font-display text-lg font-medium text-gold">{{ t('coinForm.sections.basic') }}</h2>
         <div v-if="coinId" class="form-group min-w-0">
           <label class="form-label" for="coin-kind">{{ t('coinForm.kind') }}</label>
@@ -17,10 +21,8 @@
         </div>
         <div class="grid gap-3 md:grid-cols-2">
           <div class="form-group min-w-0">
-            <label class="form-label">{{ t('collection.menu.category') }}</label>
-            <select v-model="form.category" class="form-select">
-              <option v-for="c in categoryOptions" :key="c" :value="c">{{ categoryLabel(c) }}</option>
-            </select>
+            <label class="form-label" for="coin-theme">{{ t('coinFields.theme') }}</label>
+            <ThemeSelect id="coin-theme" v-model="form.theme" />
           </div>
           <div class="form-group min-w-0">
             <label class="form-label">{{ t('coinFields.material') }}</label>
@@ -61,12 +63,21 @@
             <label class="form-label">{{ t('coinFields.ruler') }}</label>
             <AutocompleteInput v-model="form.ruler!" field="ruler" :placeholder="t('coinForm.rulerPlaceholder')" />
           </div>
-          <div class="form-group min-w-0">
+          <!-- The era, unless Admin › Propriedades hides it (or shows the period in its place). -->
+          <div v-if="showsEra()" class="form-group min-w-0">
             <label class="form-label">{{ t('coinFields.era') }}</label>
             <select v-model="form.era" class="form-select">
               <option value="">{{ t('coinForm.eraUnspecified') }}</option>
               <option v-for="era in displayedEraOptions" :key="era" :value="era">{{ eraLabel(era) }}</option>
             </select>
+          </div>
+          <!-- Worked out by the app when the coin is saved; nothing to type.
+               Beside the ruler when there is no era (a period is often a
+               reign), the whole width below them otherwise. -->
+          <div class="form-group min-w-0" :class="{ 'md:col-span-2': showsEra() }" data-testid="coin-period">
+            <span class="form-label">{{ t('coinFields.period') }}</span>
+            <p class="m-0 text-body text-text-primary">{{ form.period || t('coinForm.periodAuto') }}</p>
+            <p class="mb-0 mt-1 text-chip text-text-muted">{{ t('coinForm.periodHint') }}</p>
           </div>
         </div>
         <div class="grid gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -108,12 +119,6 @@
             <AutocompleteInput v-model="monetarySystemModel" field="monetarySystem" :placeholder="t('coinForm.monetarySystemPlaceholder')" />
           </div>
         </div>
-        <!-- Worked out by the app when the coin is saved; nothing to type. -->
-        <div class="form-group min-w-0" data-testid="coin-period">
-          <span class="form-label">{{ t('coinFields.period') }}</span>
-          <p class="m-0 text-body text-text-primary">{{ form.period || t('coinForm.periodAuto') }}</p>
-          <p class="mb-0 mt-1 text-chip text-text-muted">{{ t('coinForm.periodHint') }}</p>
-        </div>
         <div class="grid gap-3 md:grid-cols-2">
           <div class="form-group min-w-0">
             <label class="form-label" for="coin-presentation">{{ t('coinFields.presentation') }}</label>
@@ -141,7 +146,7 @@
       </fieldset>
 
       <!-- Physical Details -->
-      <fieldset class="m-0 rounded-md border border-border-subtle bg-card p-5">
+      <fieldset class="m-0 rounded-md border border-border-subtle bg-card p-5 md:col-start-2 md:row-start-1">
         <h2 class="mb-4 font-display text-lg font-medium text-gold">{{ t('coinForm.sections.physical') }}</h2>
         <div class="grid gap-3 md:grid-cols-2">
           <div class="form-group min-w-0">
@@ -176,7 +181,7 @@
       </fieldset>
 
       <!-- Inscriptions, Images & Descriptions -->
-      <fieldset class="m-0 rounded-md border border-border-subtle bg-card p-5 md:col-span-2">
+      <fieldset class="m-0 rounded-md border border-border-subtle bg-card p-5 md:col-span-2 md:row-start-4">
         <h2 class="mb-4 font-display text-lg font-medium text-gold">{{ t('coinForm.sections.inscriptions') }}</h2>
         <div class="grid gap-3 md:grid-cols-2">
           <div class="form-group min-w-0">
@@ -188,7 +193,8 @@
             <input v-model="form.reverseInscription" class="form-input" :placeholder="t('coinForm.reverseLegend')" />
           </div>
         </div>
-        <div class="grid gap-3 md:grid-cols-2">
+        <!-- The coin's photos, and the store's card beside them. -->
+        <div class="grid gap-3 md:grid-cols-3">
           <div class="form-group min-w-0">
             <label class="form-label">{{ t('coinForm.obverseImage') }}</label>
             <div v-if="obversePreview || existingObverse" class="relative mb-2 inline-block">
@@ -219,6 +225,15 @@
               </label>
             </div>
           </div>
+          <div class="form-group min-w-0">
+            <label class="form-label">{{ t('coinForm.storeCardImage') }}</label>
+            <p class="mb-2 text-chip text-text-muted">{{ t('coinForm.storeCardHint') }}</p>
+            <div v-if="cardPreview" class="relative mb-2 inline-block">
+              <img :src="cardPreview" :alt="t('coinForm.storeCardAlt')" class="h-[140px] w-[140px] rounded-sm border border-border-subtle object-cover" />
+              <button type="button" class="absolute -top-1.5 -right-1.5 flex h-[22px] w-[22px] items-center justify-center rounded-full border-0 bg-red-700 p-0 text-white" @click="clearCard" :title="t('common.remove')" :aria-label="t('coinForm.removeStoreCard')"><X :size="12" /></button>
+            </div>
+            <input type="file" accept=".jpg,.jpeg,.png" class="form-input text-base" :aria-label="t('coinForm.uploadStoreCard')" @change="onCardFile" ref="cardInput" />
+          </div>
         </div>
         <div class="grid gap-3 md:grid-cols-2">
           <div class="form-group min-w-0">
@@ -233,7 +248,7 @@
       </fieldset>
 
       <!-- Purchase Info -->
-      <fieldset class="m-0 rounded-md border border-border-subtle bg-card p-5">
+      <fieldset class="m-0 rounded-md border border-border-subtle bg-card p-5 md:col-start-2 md:row-start-2">
         <h2 class="mb-4 font-display text-lg font-medium text-gold">{{ t('coinForm.sections.purchase') }}</h2>
         <div class="grid gap-3 md:grid-cols-2">
           <div class="form-group min-w-0">
@@ -267,8 +282,8 @@
         </div>
       </fieldset>
 
-      <!-- Links & Notes -->
-      <fieldset class="m-0 rounded-md border border-border-subtle bg-card p-5">
+      <!-- Links & Notes: the notes grow into what the basic information leaves. -->
+      <fieldset class="m-0 rounded-md border border-border-subtle bg-card p-5 md:col-start-2 md:row-start-3 md:flex md:flex-col">
         <h2 class="mb-4 font-display text-lg font-medium text-gold">{{ t('coinForm.sections.reference') }}</h2>
         <div class="grid gap-3 md:grid-cols-2">
           <div class="form-group min-w-0">
@@ -280,18 +295,9 @@
             <input v-model="form.referenceText" class="form-input" :placeholder="t('coinForm.referenceTextPlaceholder')" />
           </div>
         </div>
-        <div class="form-group min-w-0">
-          <label class="form-label">{{ t('coinForm.storeCardImage') }}</label>
-          <p class="mb-2 text-body text-text-muted">{{ t('coinForm.storeCardHint') }}</p>
-          <div v-if="cardPreview" class="relative mb-2 inline-block">
-            <img :src="cardPreview" :alt="t('coinForm.storeCardAlt')" class="h-[140px] w-[140px] rounded-sm border border-border-subtle object-cover" />
-            <button type="button" class="absolute -top-1.5 -right-1.5 flex h-[22px] w-[22px] items-center justify-center rounded-full border-0 bg-red-700 p-0 text-white" @click="clearCard" :title="t('common.remove')" :aria-label="t('coinForm.removeStoreCard')"><X :size="12" /></button>
-          </div>
-          <input type="file" accept=".jpg,.jpeg,.png" class="form-input text-base" :aria-label="t('coinForm.uploadStoreCard')" @change="onCardFile" ref="cardInput" />
-        </div>
-        <div class="form-group min-w-0">
+        <div class="form-group min-w-0 md:mb-0 md:flex md:flex-1 md:flex-col">
           <label class="form-label">{{ t('coinFields.notes') }}</label>
-          <textarea v-model="form.notes" class="form-textarea" rows="3" :placeholder="t('coinForm.notesPlaceholder')" />
+          <textarea v-model="form.notes" class="form-textarea md:flex-1" rows="3" :placeholder="t('coinForm.notesPlaceholder')" />
         </div>
       </fieldset>
     </div>
@@ -325,7 +331,8 @@ import { useCoinOptions } from '@/composables/useCoinOptions'
 import AuthenticatedImage from '@/components/AuthenticatedImage.vue'
 import { materialLabel } from '@/utils/format'
 import { t } from '@/i18n'
-import { categoryLabel, eraLabel } from '@/i18n/coinVocabulary'
+import { eraLabel, showsEra } from '@/i18n/coinVocabulary'
+import ThemeSelect from '@/components/coin/ThemeSelect.vue'
 import { COIN_CIRCULATIONS, COIN_FINISHES, COIN_GRADES, COIN_PRESENTATIONS, COIN_RARITIES, circulationLabel, coinGradeLabel, deriveCoinYear, presentationLabel, rarityLabel } from '@/utils/coinAttributes'
 import { formatNumistaYear } from '@/utils/numistaCatalog'
 import { collectionCurrencySymbol } from '@/utils/collectionCurrency'
@@ -335,7 +342,7 @@ function unwrapMintLocations(data: MintLocationsResponse): MintLocation[] {
 }
 
 const { isMobile } = useLayout()
-const { categoryOptions, eraOptions, materialOptions, loadOptions } = useCoinOptions()
+const { eraOptions, materialOptions, loadOptions } = useCoinOptions()
 
 const props = defineProps<{
   form: Partial<Coin>

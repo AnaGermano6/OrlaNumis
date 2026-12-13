@@ -29,7 +29,7 @@ const messages: Messages['quickCapture'] = {
   undoRemove: 'Anular remoção',
   fields: {
     workingTitle: 'Título provisório',
-    workingTitlePlaceholder: 'Denário não atribuído',
+    workingTitlePlaceholder: 'Moeda por identificar',
     dateRange: 'Intervalo de datas',
     era: 'Época',
     acquisitionSource: 'Origem da aquisição',

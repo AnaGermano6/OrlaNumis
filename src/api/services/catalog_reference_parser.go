@@ -55,8 +55,7 @@ func (r CatalogParseReason) String() string {
 // proposals) into a Catalog / Volume / Number tuple with a confidence score.
 //
 // This type intentionally carries no sentinel values and no policy decisions:
-// callers (ReferenceMigrationService, Feature 352 deep-identification, etc.)
-// decide for themselves what to do when NeedsVolume is true.
+// callers (deep identification, etc.) decide for themselves what to do when NeedsVolume is true.
 type ParsedCatalogReference struct {
 	// Catalog is the alias-normalized, canonical catalog code (e.g. "RIC")
 	// once the first token has been successfully resolved via
@@ -97,11 +96,9 @@ type ParsedCatalogReference struct {
 // catalog registry, and returns the parsed structure along with whether a
 // usable catalog reference was found.
 //
-// This is the shared parsing core extracted from
-// ReferenceMigrationService.parseLegacyReference (Feature 352 Phase 1). It is
-// behaviour-equivalent to that method's parsing logic, minus the
-// migration-specific Volume:"0" sentinel and journal-message policy, which
-// remain in ReferenceMigrationService.
+// It was extracted (Feature 352 Phase 1) from the legacy reference
+// migration, since removed, without that migration's Volume:"0" sentinel
+// and journal-message policy.
 func ParseCatalogReferenceText(text string, registry map[string]*models.CatalogRegistry) (ParsedCatalogReference, bool) {
 	trimmed := strings.TrimSpace(text)
 	if trimmed == "" {
@@ -200,7 +197,7 @@ func ParseCatalogReferenceText(text string, registry map[string]*models.CatalogR
 }
 
 // normalizeCatalogAlias maps known aliases to canonical catalog codes.
-// Moved verbatim from ReferenceMigrationService (Feature 352 Phase 1).
+// Moved verbatim from the legacy reference migration (Feature 352 Phase 1).
 //
 // Do NOT add "NGC" here (FR-007, F-6): it would newly migrate legacy
 // rarity_rating text starting with "NGC" that today is left untouched.
@@ -221,7 +218,7 @@ func normalizeCatalogAlias(token string) string {
 }
 
 // isRomanNumeral checks if a token is a valid Roman numeral.
-// Moved verbatim from ReferenceMigrationService (Feature 352 Phase 1).
+// Moved verbatim from the legacy reference migration (Feature 352 Phase 1).
 func isRomanNumeral(str string) bool {
 	str = strings.ToUpper(str)
 	for _, ch := range str {
@@ -234,7 +231,7 @@ func isRomanNumeral(str string) bool {
 
 // isPlausibleVolumeToken checks if a token looks like it could be a volume (not purely numeric like a catalog number).
 // Accepts Roman numerals, short numeric strings (1-3 digits), or alphabetic tokens (e.g. "Cop" for SNG Copenhagen).
-// Moved verbatim from ReferenceMigrationService (Feature 352 Phase 1).
+// Moved verbatim from the legacy reference migration (Feature 352 Phase 1).
 func isPlausibleVolumeToken(str string) bool {
 	if len(str) == 0 {
 		return false

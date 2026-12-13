@@ -7,7 +7,6 @@ const ITEM_MESSAGES = {
   'metadata.country': 'health.items.country',
   'metadata.monetarySystem': 'health.items.monetarySystem',
   'metadata.mint': 'health.items.mint',
-  'metadata.category': 'health.items.category',
   'metadata.material': 'health.items.material',
   'metadata.grade': 'health.items.grade',
   'images.any': 'health.items.anyImage',

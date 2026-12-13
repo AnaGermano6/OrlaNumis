@@ -70,7 +70,7 @@ describe('AdminNumistaFillSection', () => {
     expect(wrapper.text()).toContain('1 moeda tem uma composição sem material correspondente')
     const corrections = wrapper.get('[data-testid="numista-fill-corrections"]').text()
     expect(corrections).toContain('Prata → Cobre')
-    expect(wrapper.get('[data-testid="numista-fill-apply"]').text()).toBe('Guardar em 2 moedas')
+    expect(wrapper.get('[data-testid="numista-fill-apply"]').text()).toBe('Completar 2 moedas')
     expect(mocks.applyNumistaFill).not.toHaveBeenCalled()
   })
 
@@ -86,7 +86,7 @@ describe('AdminNumistaFillSection', () => {
     expect(mocks.previewNumistaFill).toHaveBeenCalledTimes(2)
 
     await wrapper.get('[data-testid="numista-fill-corrections-toggle"]').setValue(true)
-    expect(wrapper.get('[data-testid="numista-fill-apply"]').text()).toBe('Guardar em 3 moedas')
+    expect(wrapper.get('[data-testid="numista-fill-apply"]').text()).toBe('Completar 3 moedas')
     await wrapper.get('[data-testid="numista-fill-apply"]').trigger('click')
     await flushPromises()
     expect(mocks.applyNumistaFill).toHaveBeenLastCalledWith(true)

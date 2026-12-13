@@ -14,6 +14,8 @@ export default {
   select: 'Select banknotes',
   classification: 'Banknote type',
   bulk: {
+    gradeTitle: { one: 'Grade of {count} banknote', other: 'Grade of {count} banknotes' },
+    themeTitle: { one: 'Theme of {count} banknote', other: 'Theme of {count} banknotes' },
     selected: { one: '{count} banknote selected', other: '{count} banknotes selected' },
     confirmDelete: { one: 'Delete {count} banknote? This cannot be undone.', other: 'Delete {count} banknotes? This cannot be undone.' },
     deleteFailed: 'The banknotes could not be deleted',

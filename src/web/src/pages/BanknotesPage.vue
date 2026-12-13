@@ -53,10 +53,13 @@
         v-model:classification="classification"
         :era="era"
         @update:era="chooseEra"
+        :theme="theme"
+        @update:theme="chooseTheme"
         v-model:layout="layout"
         :country-choices="countryChoices"
         :classifications="classifications"
         :era-options="eraOptions"
+        :theme-options="themeOptions"
         stacked
       />
       <button type="button" class="btn btn-secondary btn-sm w-full justify-center" @click="showExport = true">
@@ -89,10 +92,13 @@
           v-model:classification="classification"
           :era="era"
           @update:era="chooseEra"
+          :theme="theme"
+          @update:theme="chooseTheme"
           v-model:layout="layout"
           :country-choices="countryChoices"
           :classifications="classifications"
           :era-options="eraOptions"
+          :theme-options="themeOptions"
           :show-layout="false"
           stacked
         />
@@ -184,7 +190,15 @@
       </div>
     </div>
 
-    <BulkActionBar kind="banknote" :visible="selectMode && selectedIds.size > 0" :selected-count="selectedIds.size" @set="showSetPicker = true" @delete="deleteSelected" />
+    <BulkActionBar kind="banknote" :visible="selectMode && selectedIds.size > 0" :selected-count="selectedIds.size" @set="showSetPicker = true" @grade="bulkPicking = 'grade'" @theme="bulkPicking = 'theme'" @delete="deleteSelected" />
+    <BulkValuePickerModal
+      :open="bulkPicking !== null"
+      :title="bulkPickerTitle"
+      :options="bulkPickerOptions"
+      :unset-label="bulkPickerUnset"
+      @select="setSelectedValue"
+      @close="bulkPicking = null"
+    />
     <BulkSetPickerModal :open="showSetPicker" :sets="standardSets" @select="addSelectedToSet" @close="showSetPicker = false" />
     <ExportDialog :open="showExport" kind="banknote" :params="listParams()" :count="total" :filtered="filtered" @close="showExport = false" />
   </div>
@@ -199,11 +213,13 @@
 // adds a banknote.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { bulkAction, getCoinCountries, getCoinEras, getCoins, getCollectionSummary, getSets, type CoinCountryCount, type CoinEraCount, type CollectionClassification } from '@/api/client'
+import { bulkAction, getCoinCountries, getCoinEras, getCoinThemes, getCoins, getCollectionSummary, getSets, type CoinCountryCount, type CoinEraCount, type CoinThemeCount, type CollectionClassification } from '@/api/client'
 import { normalizeCoinSetType, type Coin, type CollectionSetOption } from '@/types'
 import { CheckSquare, FileSpreadsheet, LayoutGrid, List, X } from 'lucide-vue-next'
 import BulkActionBar from '@/components/BulkActionBar.vue'
 import BulkSetPickerModal from '@/components/BulkSetPickerModal.vue'
+import BulkValuePickerModal from '@/components/BulkValuePickerModal.vue'
+import { useBulkValuePicker } from '@/composables/useBulkValuePicker'
 import CoinCard from '@/components/CoinCard.vue'
 import DesktopPageContext from '@/components/DesktopPageContext.vue'
 import AppIconButton from '@/components/ui/AppIconButton.vue'
@@ -223,7 +239,7 @@ import type { CountrySelectOption } from '@/components/CountrySelect.vue'
 import ExportDialog from '@/components/collection/ExportDialog.vue'
 import { rememberBrowseSequence } from '@/utils/browseSequence'
 import { hasCountryFlag } from '@/utils/countryFlags'
-import { extinctCountryFilter, extinctQuery, isExtinctFilter } from '@/utils/countryFilter'
+import { byCountryName, extinctCountryFilter, extinctQuery, isExtinctFilter } from '@/utils/countryFilter'
 import { extinctCountryName } from '@/utils/setAlbum'
 
 // Every banknote is loaded, to show each country's together: pages of 100, up to 2000.
@@ -260,7 +276,10 @@ const circulationLabel = computed(() => (circulation.value === 'demonetized' ? t
 const classification = ref('')
 // One era, from the filters or the statistics' eras: "?era=modern".
 const era = ref(typeof route.query.era === 'string' ? route.query.era : '')
+// One theme, from the filters or the statistics' themes: "?theme=People".
+const theme = ref(typeof route.query.theme === 'string' ? route.query.theme : '')
 const eraOptions = ref<CoinEraCount[]>([])
+const themeOptions = ref<CoinThemeCount[]>([])
 const classifications = ref<CollectionClassification[]>([])
 const groupBy = ref<BanknoteGrouping>(readGroupBy())
 const sortKey = ref('updated_at_desc')
@@ -277,9 +296,9 @@ const countryChoices = computed((): CountrySelectOption[] => [
   ...(extinctQuery(country.value) ? [{ value: country.value, label: extinctCountryName(extinctQuery(country.value)) }] : []),
   ...countries.value.map((option) => ({ value: option.country, label: `${option.country} (${option.count})`, country: option.country })),
 ])
-const filtered = computed(() => Boolean(search.value.trim() || country.value || repeated.value || circulation.value || ungraded.value || classification.value || era.value))
+const filtered = computed(() => Boolean(search.value.trim() || country.value || repeated.value || circulation.value || ungraded.value || classification.value || era.value || theme.value))
 // How many filters are on (not the search), shown on the phone's filter button.
-const activeFilterCount = computed(() => [country.value, repeated.value, circulation.value, ungraded.value, classification.value, era.value].filter(Boolean).length)
+const activeFilterCount = computed(() => [country.value, repeated.value, circulation.value, ungraded.value, classification.value, era.value, theme.value].filter(Boolean).length)
 // The spreadsheet of the banknotes shown, or of the whole collection.
 const showExport = ref(false)
 // By country (by name), year (oldest first) or rarity, as the coin gallery; those without one last.
@@ -362,6 +381,28 @@ async function addSelectedToSet(setId: number) {
   }
 }
 
+// One grade or theme for every banknote selected.
+const {
+  picking: bulkPicking,
+  options: bulkPickerOptions,
+  title: bulkPickerTitle,
+  unsetLabel: bulkPickerUnset,
+} = useBulkValuePicker('banknote', () => selectedIds.value.size)
+
+async function setSelectedValue(value: string) {
+  const action = bulkPicking.value
+  if (!action) return
+  bulkPicking.value = null
+  try {
+    await bulkAction([...selectedIds.value], action, { value })
+    leaveSelectMode()
+    void load()
+    if (action === 'theme') void loadEras()
+  } catch {
+    await showAlert(t('collection.bulk.updateFailed'), { title: t('common.error') })
+  }
+}
+
 function clearCirculation() {
   circulation.value = ''
   const query = { ...route.query }
@@ -392,11 +433,21 @@ function chooseEra(value: string) {
   void router.replace({ query })
 }
 
+// Another theme chosen: the address no longer keeps the one the statistics opened it with.
+function chooseTheme(value: string) {
+  theme.value = value
+  if (route.query.theme === undefined) return
+  const query = { ...route.query }
+  delete query.theme
+  void router.replace({ query })
+}
+
 /** Every filter off, those the address brought too; the search and the order stay. */
 function clearFilters() {
   country.value = ''
   classification.value = ''
   era.value = ''
+  theme.value = ''
   repeated.value = false
   circulation.value = ''
   ungraded.value = false
@@ -407,6 +458,7 @@ function clearFilters() {
   delete query.extinct
   delete query.country
   delete query.era
+  delete query.theme
   void router.replace({ query })
 }
 
@@ -457,6 +509,7 @@ function listParams() {
     ungraded: ungraded.value ? 'true' : undefined,
     classification: classification.value || undefined,
     era: era.value || undefined,
+    theme: theme.value || undefined,
     sort,
     order,
   }
@@ -494,18 +547,23 @@ async function load() {
 
 async function loadCountries() {
   try {
-    countries.value = (await getCoinCountries('banknote')).data
+    countries.value = byCountryName((await getCoinCountries('banknote')).data ?? [])
   } catch {
     // Without them the list is still shown, unfiltered.
   }
 }
 
-// The banknotes' eras, for their filter.
+// The banknotes' eras and themes, for their filters.
 async function loadEras() {
   try {
     eraOptions.value = (await getCoinEras('banknote')).data ?? []
   } catch {
     eraOptions.value = []
+  }
+  try {
+    themeOptions.value = (await getCoinThemes('banknote')).data ?? []
+  } catch {
+    themeOptions.value = []
   }
 }
 
@@ -523,7 +581,7 @@ watch(search, () => {
   clearTimeout(searchTimer)
   searchTimer = setTimeout(() => void load(), 300)
 })
-watch([country, sortKey, repeated, circulation, ungraded, classification, era], () => void load())
+watch([country, sortKey, repeated, circulation, ungraded, classification, era, theme], () => void load())
 
 // Another country chosen: the address no longer keeps the one it opened with.
 watch(country, (value) => {

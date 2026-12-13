@@ -82,7 +82,8 @@ func (s *ValuationScheduler) GetStatus() SchedulerStatus {
 	running := s.isRunning
 	s.statusMu.RUnlock()
 
-	enabled := s.settingsSvc.GetSetting(SettingValuationCheckEnabled) == "true"
+	// Without an AI there is nothing to value with: never on.
+	enabled := s.settingsSvc.GetSetting(SettingValuationCheckEnabled) == "true" && s.aiConfigured()
 	return SchedulerStatus{
 		Name:      "valuation",
 		Enabled:   enabled,
@@ -140,7 +141,19 @@ func (s *ValuationScheduler) runCycle() {
 	s.runCycleWithTrigger("scheduled", nil)
 }
 
+// aiConfigured tells whether an AI provider is set up (Admin › IA): the
+// valuation asks it, so without one a cycle would only fail for every user.
+func (s *ValuationScheduler) aiConfigured() bool {
+	_, err := s.settingsSvc.ResolveLLMConfig()
+	return err == nil
+}
+
 func (s *ValuationScheduler) runCycleWithTrigger(triggerType string, triggerUserID *uint) {
+	if !s.aiConfigured() {
+		s.logger.Info("valuation-scheduler", "No AI provider is configured, skipping the %s valuation cycle", triggerType)
+		return
+	}
+
 	s.statusMu.Lock()
 	s.isRunning = true
 	s.statusMu.Unlock()

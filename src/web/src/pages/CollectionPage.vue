@@ -65,11 +65,13 @@
           v-model:period="selectedPeriod"
           v-model:classification="selectedClassification"
           v-model:era="selectedEra"
+          v-model:theme="selectedTheme"
           v-model:presentation="selectedPresentation"
           v-model:rarity="selectedRarity"
           :country-options="countryOptions"
           :period-options="periodOptions"
           :era-options="eraOptions"
+          :theme-options="themeOptions"
           :extinct-countries="summary?.extinctCountries ?? 0"
           :classifications="summary?.classifications ?? []"
           :show-layout="false"
@@ -119,11 +121,13 @@
             v-model:period="selectedPeriod"
             v-model:classification="selectedClassification"
             v-model:era="selectedEra"
+            v-model:theme="selectedTheme"
             v-model:presentation="selectedPresentation"
             v-model:rarity="selectedRarity"
             :country-options="countryOptions"
             :period-options="periodOptions"
             :era-options="eraOptions"
+            :theme-options="themeOptions"
             :classifications="summary?.classifications ?? []"
             :show-layout="false"
             only="more"
@@ -231,7 +235,18 @@
       :visible="selectMode && selectedCoinIds.size > 0"
       :selected-count="selectedCoinIds.size"
       @set="showSetPicker = true"
+      @grade="bulkPicking = 'grade'"
+      @theme="bulkPicking = 'theme'"
       @delete="bulkDelete"
+    />
+
+    <BulkValuePickerModal
+      :open="bulkPicking !== null"
+      :title="bulkPickerTitle"
+      :options="bulkPickerOptions"
+      :unset-label="bulkPickerUnset"
+      @select="bulkSetValue"
+      @close="bulkPicking = null"
     />
 
     <BulkSetPickerModal
@@ -263,6 +278,8 @@ import DesktopPageContext from '@/components/DesktopPageContext.vue'
 import CollectionPagination from '@/components/CollectionPagination.vue'
 import BulkActionBar from '@/components/BulkActionBar.vue'
 import BulkSetPickerModal from '@/components/BulkSetPickerModal.vue'
+import BulkValuePickerModal from '@/components/BulkValuePickerModal.vue'
+import { useBulkValuePicker } from '@/composables/useBulkValuePicker'
 import NeedsAttentionQueue from '@/components/collection/NeedsAttentionQueue.vue'
 import ExportDialog from '@/components/collection/ExportDialog.vue'
 import AppIconButton from '@/components/ui/AppIconButton.vue'
@@ -275,17 +292,17 @@ const router = useRouter()
 const {
   search, page, sortKey, selectedSet, userSets,
   selectedDenomination, denominationOptions,
-  selectedCountry, selectedPeriod, selectedPresentation, selectedRarity, selectedCirculation, selectedCommemorative, selectedClassification, selectedRepeated, selectedUngraded, selectedEra, groupBy, countryOptions, periodOptions, eraOptions, fillingCountries,
-  fetchUserSets, loadCoins, loadCountryOptions, loadEraOptions, fillCountriesOnce, listParams, clearFilters,
+  selectedCountry, selectedPeriod, selectedPresentation, selectedRarity, selectedCirculation, selectedCommemorative, selectedClassification, selectedRepeated, selectedUngraded, selectedEra, selectedTheme, groupBy, countryOptions, periodOptions, eraOptions, themeOptions, fillingCountries,
+  fetchUserSets, loadCoins, loadCountryOptions, loadEraOptions, loadThemeOptions, fillCountriesOnce, listParams, clearFilters,
 } = useCollectionFilters()
 
 // How many filters are on (not the search), shown on the phone's filter button;
 // a button beside them turns them all off.
 const activeFilterCount = computed(() => [
   selectedDenomination.value, selectedSet.value, selectedCountry.value, selectedPeriod.value, selectedPresentation.value,
-  selectedRarity.value, selectedCirculation.value, selectedCommemorative.value, selectedClassification.value, selectedRepeated.value, selectedUngraded.value, selectedEra.value,
+  selectedRarity.value, selectedCirculation.value, selectedCommemorative.value, selectedClassification.value, selectedRepeated.value, selectedUngraded.value, selectedEra.value, selectedTheme.value,
 ].filter(Boolean).length)
-const hasFilters = computed(() => !!(search.value || selectedDenomination.value || selectedSet.value || selectedCountry.value || selectedPeriod.value || selectedPresentation.value || selectedRarity.value || selectedCirculation.value || selectedCommemorative.value || selectedClassification.value || selectedRepeated.value || selectedUngraded.value || selectedEra.value))
+const hasFilters = computed(() => !!(search.value || selectedDenomination.value || selectedSet.value || selectedCountry.value || selectedPeriod.value || selectedPresentation.value || selectedRarity.value || selectedCirculation.value || selectedCommemorative.value || selectedClassification.value || selectedRepeated.value || selectedUngraded.value || selectedEra.value || selectedTheme.value))
 // The spreadsheet of the coins shown, or of the whole collection.
 const showExport = ref(false)
 
@@ -302,6 +319,7 @@ async function loadSummary() {
   // Countries and eras feed their filters; they change with the collection too.
   void loadCountryOptions()
   void loadEraOptions()
+  void loadThemeOptions()
 }
 
 const coinsAnchor = ref<HTMLElement | null>(null)
@@ -471,6 +489,29 @@ async function bulkAddToSet(setId: number) {
     loadCoins()
   } catch {
     alert(t('collection.bulk.applySetFailed'))
+  }
+}
+
+// One grade or theme for every coin selected.
+const {
+  picking: bulkPicking,
+  options: bulkPickerOptions,
+  title: bulkPickerTitle,
+  unsetLabel: bulkPickerUnset,
+} = useBulkValuePicker('coin', () => selectedCoinIds.value.size)
+
+async function bulkSetValue(value: string) {
+  const action = bulkPicking.value
+  if (!action) return
+  bulkPicking.value = null
+  try {
+    await bulkAction([...selectedCoinIds.value], action, { value })
+    selectedCoinIds.value = new Set()
+    selectMode.value = false
+    bulkSelectActive.value = false
+    loadCoins()
+  } catch {
+    alert(t('collection.bulk.updateFailed'))
   }
 }
 

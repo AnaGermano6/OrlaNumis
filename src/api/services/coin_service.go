@@ -13,6 +13,8 @@ import (
 var (
 	ErrCoinInvalidEra             = errors.New("era is not supported")
 	ErrCoinInvalidCategory        = errors.New("category is not supported")
+	ErrCoinInvalidTheme           = errors.New("theme is not one of the configured themes")
+	ErrCoinInvalidGrade           = errors.New("grade is not one of the grades")
 	ErrCoinInvalidPresentation    = errors.New("presentation is not supported")
 	ErrCoinInvalidRarity          = errors.New("rarity is not supported")
 	ErrCoinInvalidCirculation     = errors.New("circulation is not supported")
@@ -143,6 +145,10 @@ func (s *CoinService) prepareCoinForCreate(coin *models.Coin) error {
 	}
 	coin.Category = models.Category(strings.TrimSpace(string(coin.Category)))
 	if err := s.validateCoinCategory(coin.Category); err != nil {
+		return err
+	}
+	coin.Theme = strings.TrimSpace(coin.Theme)
+	if err := s.validateCoinTheme(coin.Theme); err != nil {
 		return err
 	}
 	coin.ReferenceURL = strings.TrimSpace(coin.ReferenceURL)
@@ -308,6 +314,15 @@ func (s *CoinService) updateCoin(existing *models.Coin, updates *models.Coin, up
 			return err
 		}
 	}
+	themeProvided := updateFields == nil || containsString(updateFields, "Theme")
+	if themeProvided {
+		updates.Theme = strings.TrimSpace(updates.Theme)
+		if updates.Theme != strings.TrimSpace(existing.Theme) {
+			if err := s.validateCoinTheme(updates.Theme); err != nil {
+				return err
+			}
+		}
+	}
 
 	err := s.repo.DB().Transaction(func(tx *gorm.DB) error {
 		txRepo := s.repo.WithTx(tx)
@@ -431,6 +446,39 @@ func (s *CoinService) BulkDeleteCoins(coinIDs []uint, userID uint) (int64, error
 	return affected, err
 }
 
+// BulkGrades are the grades several coins or banknotes can be given at
+// once: the conservation grades, the collector finishes and the banknotes'
+// Poor; "" takes the grade away.
+var BulkGrades = []string{"UNC", "AU", "XF", "VF", "F", "VG", "G", "BNC", "PRF", "P"}
+
+// BulkSetGrade gives the user's coins among coinIDs one grade (one of
+// BulkGrades, or none), and returns how many changed.
+func (s *CoinService) BulkSetGrade(coinIDs []uint, userID uint, grade string) (int64, error) {
+	grade = strings.TrimSpace(grade)
+	if grade != "" && !containsString(BulkGrades, grade) {
+		return 0, ErrCoinInvalidGrade
+	}
+	return s.repo.BulkSetColumn(coinIDs, userID, "grade", grade)
+}
+
+// BulkSetTheme gives the user's coins among coinIDs one theme (one of Admin
+// › Propriedades', written as there, or none), and returns how many changed.
+func (s *CoinService) BulkSetTheme(coinIDs []uint, userID uint, theme string) (int64, error) {
+	theme = strings.TrimSpace(theme)
+	if err := s.validateCoinTheme(theme); err != nil {
+		return 0, err
+	}
+	if theme != "" && s.settingsSvc != nil {
+		for _, option := range SplitSettingList(s.settingsSvc.GetSetting(SettingCoinThemes)) {
+			if strings.EqualFold(option, theme) {
+				theme = option
+				break
+			}
+		}
+	}
+	return s.repo.BulkSetColumn(coinIDs, userID, "theme", theme)
+}
+
 func (s *CoinService) validateMintLocation(mintLocationID *uint, userID uint) error {
 	if mintLocationID == nil || s.mintLocationRepo == nil {
 		return nil
@@ -498,6 +546,67 @@ func (s *CoinService) validateCoinCategory(category models.Category) error {
 		return nil
 	}
 	return ErrCoinInvalidCategory
+}
+
+// ErrCoinPropertyUnknown is a property other than category, theme or era.
+var ErrCoinPropertyUnknown = errors.New("property must be category, theme or era")
+
+// CoinPropertyUsage counts the coins of every user by category, by theme
+// and by era.
+func (s *CoinService) CoinPropertyUsage() (categories, themes, eras []repository.PropertyCount, err error) {
+	if categories, err = s.repo.PropertyCounts("category"); err != nil {
+		return nil, nil, nil, err
+	}
+	if themes, err = s.repo.PropertyCounts("theme"); err != nil {
+		return nil, nil, nil, err
+	}
+	if eras, err = s.repo.PropertyCounts("era"); err != nil {
+		return nil, nil, nil, err
+	}
+	return categories, themes, eras, nil
+}
+
+// MoveCoinProperty gives the coins of every user that have from as their
+// category, theme or era the value to, when that option is renamed or taken out in
+// Admin › Propriedades. to must be a value a coin may have (saved first), or
+// empty to leave it unset. It returns how many coins changed.
+func (s *CoinService) MoveCoinProperty(property, from, to string) (int64, error) {
+	to = strings.TrimSpace(to)
+	switch property {
+	case "category":
+		if err := s.validateCoinCategory(models.Category(to)); err != nil {
+			return 0, err
+		}
+	case "era":
+		if err := s.validateCoinEra(models.Era(to)); err != nil {
+			return 0, err
+		}
+	case "theme":
+		if err := s.validateCoinTheme(to); err != nil {
+			return 0, err
+		}
+	default:
+		return 0, ErrCoinPropertyUnknown
+	}
+	if from == to {
+		return 0, nil
+	}
+	return s.repo.MoveProperty(property, from, to)
+}
+
+// validateCoinTheme accepts no theme, or one of Admin › Propriedades'
+// themes (whatever its case). Without settings, any short one.
+func (s *CoinService) validateCoinTheme(theme string) error {
+	if theme == "" {
+		return nil
+	}
+	if len(theme) > 64 {
+		return ErrCoinInvalidTheme
+	}
+	if s.settingsSvc == nil || settingListContains(s.settingsSvc.GetSetting(SettingCoinThemes), theme) {
+		return nil
+	}
+	return ErrCoinInvalidTheme
 }
 
 func settingListContains(value, needle string) bool {

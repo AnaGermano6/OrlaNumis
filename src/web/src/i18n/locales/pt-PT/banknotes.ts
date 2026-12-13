@@ -16,6 +16,8 @@ const messages: Messages['banknotes'] = {
   select: 'Selecionar notas',
   classification: 'Tipo de nota',
   bulk: {
+    gradeTitle: { one: 'Grau de {count} nota', other: 'Grau de {count} notas' },
+    themeTitle: { one: 'Tema de {count} nota', other: 'Tema de {count} notas' },
     selected: { one: '{count} nota selecionada', other: '{count} notas selecionadas' },
     confirmDelete: { one: 'Eliminar {count} nota? Esta ação não pode ser anulada.', other: 'Eliminar {count} notas? Esta ação não pode ser anulada.' },
     deleteFailed: 'Não foi possível eliminar as notas',

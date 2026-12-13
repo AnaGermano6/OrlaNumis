@@ -37,7 +37,7 @@ func validateExplorationDatabasePath(path, allowedRoot string) error {
 		return fmt.Errorf("database path must be beneath the supplied ephemeral root")
 	}
 	lower := strings.ToLower(filepath.ToSlash(absolutePath))
-	if filepath.Base(lower) == "ancientcoins.db" || strings.Contains(lower, "/production/") || strings.Contains(lower, "/prod/") || strings.Contains(lower, "/beta/") {
+	if base := filepath.Base(lower); base == "orlanumis.db" || base == "ancientcoins.db" || strings.Contains(lower, "/production/") || strings.Contains(lower, "/prod/") || strings.Contains(lower, "/beta/") {
 		return fmt.Errorf("production-like database path is forbidden")
 	}
 	return nil

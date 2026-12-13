@@ -19,30 +19,33 @@
       {{ t('admin.properties.intro') }}
     </p>
 
-    <form id="coin-properties-form" class="grid gap-4" @submit.prevent="$emit('save')">
-      <div class="rounded-md border border-border-subtle bg-card-hover p-4">
+    <form id="coin-properties-form" class="grid gap-4" @submit.prevent="submit">
+      <div class="rounded-md border border-border-subtle bg-card-hover p-4" data-testid="theme-options-card">
         <div class="mb-3 flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
           <div>
-            <label class="form-label text-heading" for="category-options">{{ t('admin.properties.categoryOptions') }}</label>
-            <p class="mt-1 text-body text-text-secondary">{{ t('admin.properties.categoryHint') }}</p>
+            <label class="form-label text-heading" for="theme-options">{{ t('admin.properties.themeOptions') }}</label>
+            <p class="mt-1 text-body text-text-secondary">{{ t('admin.properties.themeHint') }}</p>
           </div>
-          <span class="chip-sm">{{ t('admin.properties.optionCount', { count: categoryPreview.length }) }}</span>
+          <span class="chip-sm">{{ t('admin.properties.optionCount', { count: themePreview.length }) }}</span>
         </div>
         <textarea
-          id="category-options"
-          v-model="localCategoryOptions"
+          id="theme-options"
+          v-model="localThemeOptions"
           class="form-textarea min-h-44 resize-y bg-input text-body leading-6"
           rows="7"
-          placeholder="Modern&#10;Other"
+          placeholder="Sport&#10;Fauna&#10;People"
         />
-        <div class="mt-3 flex flex-wrap gap-[0.35rem]" :aria-label="t('admin.properties.categoryPreview')">
-          <span v-for="option in categoryPreview" :key="option" class="chip-sm">{{ option }}</span>
+        <div class="mt-3 flex flex-wrap gap-[0.35rem]" :aria-label="t('admin.properties.themePreview')">
+          <span class="chip-sm">{{ chipText('', usage.themes, t('coinFields.noTheme')) }}</span>
+          <span v-for="option in themePreview" :key="option" class="chip-sm">{{ chipText(option, usage.themes) }}</span>
         </div>
+        <CoinOptionMoves v-model="themeTargets" :stranded="strandedThemes" :options="themePreview" allow-unset :unset-label="t('coinFields.noTheme')" id-prefix="theme" />
         <CoinOptionNamesEditor
-          :options="categoryPreview"
-          :model-value="categoryLabelsPt"
-          heading-id="category-pt-names"
-          @update:model-value="$emit('update:categoryLabelsPt', $event)"
+          :options="themePreview"
+          :model-value="themeLabelsPt"
+          :built-in="builtInThemeLabel"
+          heading-id="theme-pt-names"
+          @update:model-value="$emit('update:themeLabelsPt', $event)"
         />
       </div>
 
@@ -54,6 +57,32 @@
           </div>
           <span class="chip-sm">{{ t('admin.properties.optionCount', { count: eraPreview.length }) }}</span>
         </div>
+        <!-- How the app shows the era: the period in its place (a modern collection has one era), as it is, or not at all. -->
+        <fieldset class="mb-4 min-w-0 border-0 p-0" data-testid="era-display">
+          <legend class="form-label text-heading">{{ t('admin.properties.eraDisplay') }}</legend>
+          <div class="mt-2 grid gap-2 md:grid-cols-3">
+            <label
+              v-for="choice in ERA_DISPLAYS"
+              :key="choice"
+              class="flex cursor-pointer items-start gap-2 rounded-sm border bg-input p-3 transition-colors"
+              :class="eraDisplay === choice ? 'border-gold-dim' : 'border-border-subtle hover:border-gold-dim'"
+            >
+              <input
+                type="radio"
+                name="era-display"
+                class="mt-1 h-4 w-4 shrink-0 accent-[var(--accent-gold)]"
+                :value="choice"
+                :checked="eraDisplay === choice"
+                :data-testid="`era-display-${choice}`"
+                @change="emit('update:eraDisplay', choice)"
+              />
+              <span class="min-w-0">
+                <span class="block text-body text-text-primary">{{ t(`admin.properties.eraDisplays.${choice}`) }}</span>
+                <span class="block text-sm text-text-secondary">{{ t(`admin.properties.eraDisplayHints.${choice}`) }}</span>
+              </span>
+            </label>
+          </div>
+        </fieldset>
         <textarea
           id="era-options"
           v-model="localEraOptions"
@@ -62,9 +91,10 @@
           placeholder="ancient&#10;medieval&#10;modern"
         />
         <div class="mt-3 flex flex-wrap gap-[0.35rem]" :aria-label="t('admin.properties.eraPreview')">
-          <span class="chip-sm">{{ t('coinForm.eraUnspecified') }}</span>
-          <span v-for="option in eraPreview" :key="option" class="chip-sm">{{ option }}</span>
+          <span class="chip-sm">{{ chipText('', usage.eras, t('coinForm.eraUnspecified')) }}</span>
+          <span v-for="option in eraPreview" :key="option" class="chip-sm">{{ chipText(option, usage.eras) }}</span>
         </div>
+        <CoinOptionMoves v-model="eraTargets" :stranded="strandedEras" :options="eraPreview" allow-unset id-prefix="era" />
         <CoinOptionNamesEditor
           :options="eraPreview"
           :model-value="eraLabelsPt"
@@ -74,6 +104,7 @@
       </div>
 
       <p v-if="msg" class="mt-2 text-body text-gold" :class="{ 'text-byzantine': error }">{{ msg }}</p>
+      <p v-if="moveMsg" class="m-0 text-body text-gold" :class="{ 'text-byzantine': moveError }" data-testid="coin-properties-moved">{{ moveMsg }}</p>
     </form>
 
     <section class="mt-4 rounded-md border border-border-subtle bg-card-hover p-4" aria-labelledby="custom-locations-heading">
@@ -181,23 +212,32 @@ import {
   adminCreateMintLocation,
   adminDeleteMintLocation,
   adminUpdateMintLocation,
+  getCoinPropertyUsage,
   getMintLocations,
+  moveCoinProperty,
+  type CoinPropertyCount,
+  type CoinPropertyMove,
+  type EraDisplay,
   type MintLocationInput,
   type MintLocationsResponse,
 } from '@/api/client'
 import { useDialog } from '@/composables/useDialog'
 import { parseOptionList } from '@/utils/options'
-import { CATEGORIES, COIN_ERAS } from '@/types'
+import { COIN_ERAS, COIN_THEMES } from '@/types'
+import { builtInThemeLabel } from '@/i18n/coinVocabulary'
 import type { MintLocation } from '@/types'
 import CoinOptionNamesEditor from '@/components/admin/CoinOptionNamesEditor.vue'
+import CoinOptionMoves from '@/components/admin/CoinOptionMoves.vue'
 import { t } from '@/i18n'
 
 const props = defineProps<{
-  categoryOptions: string
+  themeOptions: string
   eraOptions: string
   /** "Value=Name" lines with Portuguese display names (see CoinOptionNamesEditor). */
-  categoryLabelsPt: string
+  themeLabelsPt: string
   eraLabelsPt: string
+  /** How the app shows the era: the period in its place, as it is, or hidden. */
+  eraDisplay: EraDisplay
   saving: boolean
   msg: string
   error: boolean
@@ -205,13 +245,17 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   save: []
-  'update:categoryOptions': [value: string]
+  'update:themeOptions': [value: string]
   'update:eraOptions': [value: string]
-  'update:categoryLabelsPt': [value: string]
+  'update:themeLabelsPt': [value: string]
   'update:eraLabelsPt': [value: string]
+  'update:eraDisplay': [value: EraDisplay]
 }>()
 
-const localCategoryOptions = ref(props.categoryOptions)
+/** The ways to show the era, the default first. */
+const ERA_DISPLAYS: EraDisplay[] = ['period', 'era', 'hidden']
+
+const localThemeOptions = ref(props.themeOptions)
 const localEraOptions = ref(props.eraOptions)
 const mintLocations = ref<MintLocation[]>([])
 const mintLocationsLoading = ref(false)
@@ -229,14 +273,107 @@ const mintLocationForm = reactive({
 const { showConfirm } = useDialog()
 
 
-watch(() => props.categoryOptions, (v) => { localCategoryOptions.value = v })
-watch(() => props.eraOptions, (v) => { localEraOptions.value = v })
+// A value from outside (the saved settings loading) is the saved list.
+watch(() => props.themeOptions, (v) => {
+  if (v !== localThemeOptions.value) savedThemes.value = parseOptionList(v, COIN_THEMES)
+  localThemeOptions.value = v
+})
+watch(() => props.eraOptions, (v) => {
+  if (v !== localEraOptions.value) savedEras.value = parseOptionList(v, COIN_ERAS)
+  localEraOptions.value = v
+})
 
-watch(localCategoryOptions, (v) => emit('update:categoryOptions', v))
+watch(localThemeOptions, (v) => emit('update:themeOptions', v))
 watch(localEraOptions, (v) => emit('update:eraOptions', v))
 
-const categoryPreview = computed(() => parseOptionList(localCategoryOptions.value, CATEGORIES))
+const themePreview = computed(() => parseOptionList(localThemeOptions.value, COIN_THEMES))
 const eraPreview = computed(() => parseOptionList(localEraOptions.value, COIN_ERAS))
+
+// How many coins hold each theme and era, and where those of a value
+// taken out of the list go when the list is saved (renamed: to the new name).
+const usage = ref<{ themes: CoinPropertyCount[]; eras: CoinPropertyCount[] }>({ themes: [], eras: [] })
+const savedThemes = ref(parseOptionList(props.themeOptions, COIN_THEMES))
+const savedEras = ref(parseOptionList(props.eraOptions, COIN_ERAS))
+const themeTargets = ref<Record<string, string | null>>({})
+const eraTargets = ref<Record<string, string | null>>({})
+const moveMsg = ref('')
+const moveError = ref(false)
+let pendingMoves: CoinPropertyMove[] = []
+
+function stranded(counts: CoinPropertyCount[], options: string[]): CoinPropertyCount[] {
+  return counts.filter((item) => item.value !== '' && item.count > 0 && !options.includes(item.value))
+}
+
+const strandedThemes = computed(() => stranded(usage.value.themes, themePreview.value))
+const strandedEras = computed(() => stranded(usage.value.eras, eraPreview.value))
+
+// A single value out and a single new one in reads as a rename.
+function defaultTargets(
+  out: CoinPropertyCount[],
+  options: string[],
+  saved: string[],
+  targets: Record<string, string | null>,
+): Record<string, string | null> {
+  const added = options.filter((option) => !saved.includes(option))
+  const guess = out.length === 1 && added.length === 1 ? added[0]! : null
+  const next: Record<string, string | null> = {}
+  for (const item of out) next[item.value] = item.value in targets ? targets[item.value]! : guess
+  return next
+}
+
+watch([strandedThemes, themePreview], () => {
+  themeTargets.value = defaultTargets(strandedThemes.value, themePreview.value, savedThemes.value, themeTargets.value)
+})
+watch([strandedEras, eraPreview], () => {
+  eraTargets.value = defaultTargets(strandedEras.value, eraPreview.value, savedEras.value, eraTargets.value)
+})
+
+function chipText(option: string, counts: CoinPropertyCount[], label = option): string {
+  const count = counts.find((item) => item.value === option)?.count ?? 0
+  return count > 0 ? t('admin.properties.optionWithCoins', { value: label, count }) : label
+}
+
+async function loadUsage() {
+  try {
+    const { data } = await getCoinPropertyUsage()
+    usage.value = { themes: data.themes ?? [], eras: data.eras ?? [] }
+  } catch { /* the counts are only a help */ }
+}
+
+function chosenMoves(property: CoinPropertyMove['property'], targets: Record<string, string | null>, out: CoinPropertyCount[]): CoinPropertyMove[] {
+  return out
+    .filter((item) => targets[item.value] != null)
+    .map((item) => ({ property, from: item.value, to: targets[item.value]! }))
+}
+
+function submit() {
+  moveMsg.value = ''
+  moveError.value = false
+  pendingMoves = [
+    ...chosenMoves('theme', themeTargets.value, strandedThemes.value),
+    ...chosenMoves('era', eraTargets.value, strandedEras.value),
+  ]
+  emit('save')
+}
+
+// Once the list is saved the coins can move to the new options.
+watch(() => props.saving, async (now, before) => {
+  if (!before || now) return
+  const moves = pendingMoves
+  pendingMoves = []
+  if (props.error) return
+  savedThemes.value = themePreview.value
+  savedEras.value = eraPreview.value
+  let moved = 0
+  try {
+    for (const move of moves) moved += (await moveCoinProperty(move)).data.moved
+    if (moves.length > 0) moveMsg.value = t('admin.properties.moved', { count: moved })
+  } catch {
+    moveMsg.value = t('admin.properties.moveFailed')
+    moveError.value = true
+  }
+  await loadUsage()
+})
 const sortedMintLocations = computed(() =>
   [...mintLocations.value].sort((a, b) => a.displayName.localeCompare(b.displayName)),
 )
@@ -362,6 +499,7 @@ async function deleteMintLocation(location: MintLocation) {
 
 onMounted(() => {
   loadMintLocations()
+  void loadUsage()
 })
 
 </script>

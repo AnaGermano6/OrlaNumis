@@ -36,11 +36,12 @@ describe('coinShareCard', () => {
   })
 
   it('returns only approved public metadata fields for a share card', () => {
-    const coin = buildRomanDenariusCore()
+    const coin = buildRomanDenariusCore({ theme: 'History' })
     const metadata = getShareCardMetadata(coin)
 
     expect(metadata.title).toBe(coin.name)
-    expect(metadata.category).toBe(coin.category)
+    expect(metadata.theme).toBe('History')
+    expect(getShareCardMetadata(buildRomanDenariusCore({ theme: '' })).theme).toBe('')
     expect(metadata.fields.map((field) => field.label)).toEqual([
       'Ruler',
       'Denomination',

@@ -14,7 +14,6 @@ vi.mock('@/api/client', () => ({
   createTag: vi.fn(),
   updateTag: vi.fn(),
   deleteTag: vi.fn(),
-  migrateLegacyReferences: vi.fn(),
   getMintLocations: () => mockGetMintLocations(),
   createMintLocation: (data: unknown) => mockCreateMintLocation(data),
   updateMintLocation: (id: number, data: unknown) => mockUpdateMintLocation(id, data),
@@ -90,7 +89,7 @@ describe('SettingsDataSection — Custom Mint Locations', () => {
     await flushPromises()
 
     const inputs = wrapper.findAll('input[type="text"]')
-    const displayNameInput = inputs.find((i) => (i.element as HTMLInputElement).placeholder === 'e.g. Rome')
+    const displayNameInput = inputs.find((i) => (i.element as HTMLInputElement).placeholder === 'e.g. Lisbon')
     expect(displayNameInput).toBeTruthy()
     await displayNameInput!.setValue('Athens Mint')
 
@@ -196,7 +195,7 @@ describe('SettingsDataSection — Custom Mint Locations', () => {
     await flushPromises()
 
     const inputs = wrapper.findAll('input[type="text"]')
-    await inputs.find((i) => (i.element as HTMLInputElement).placeholder === 'e.g. Rome')!.setValue('Test')
+    await inputs.find((i) => (i.element as HTMLInputElement).placeholder === 'e.g. Lisbon')!.setValue('Test')
     await wrapper.findAll('input[type="number"]')[0]?.setValue('10')
     await wrapper.findAll('input[type="number"]')[1]?.setValue('10')
 

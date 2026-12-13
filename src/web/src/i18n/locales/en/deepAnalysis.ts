@@ -112,7 +112,6 @@ export default {
     viewRunning: 'View running analysis',
     start: 'Start Deep Analysis',
     ngcLinkOut: 'NGC (link-out only)',
-    rpcUnavailable: 'RPC (unavailable)',
     transcriptShortened: 'The transcript was shortened to the 2,000-character notes limit.',
     optionalUpTo: 'Optional, up to {max}',
     selectedOf: '{count} of {max} selected',

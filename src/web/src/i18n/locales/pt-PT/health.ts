@@ -8,7 +8,6 @@ const messages: Messages['health'] = {
     country: 'País',
     monetarySystem: 'Sistema monetário',
     mint: 'Casa da moeda',
-    category: 'Categoria',
     material: 'Material',
     grade: 'Grau',
     anyImage: 'Pelo menos uma fotografia',

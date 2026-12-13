@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/briandenicola/ancient-coins-api/models"
 	"github.com/briandenicola/ancient-coins-api/services"
 	"github.com/gin-gonic/gin"
 )
@@ -19,6 +20,8 @@ import (
 const (
 	importImageMaxBytes = 20 << 20
 	maxCoinNotesLength  = 5000
+	// maxPhotoCreditLength is the longest credit line a saved photo may add to the notes.
+	maxPhotoCreditLength = 500
 )
 
 // importImageExtensions maps the content types accepted from photo sources.
@@ -172,18 +175,7 @@ func (h *ImageHandler) ImportRemote(c *gin.Context) {
 		return
 	}
 
-	if credit := strings.TrimSpace(req.Credit); credit != "" {
-		notes := strings.TrimRight(coin.Notes, "\n")
-		if notes != "" {
-			notes += "\n"
-		}
-		notes += credit
-		if len(notes) <= maxCoinNotesLength {
-			if err := h.repo.UpdateCoinNotes(coin.ID, notes); err != nil {
-				h.logger.Warn("images", "Could not record photo credit for coin %d: %v", coinID, err)
-			}
-		}
-	}
+	h.recordPhotoCredit(coin, req.Credit)
 
 	h.logger.Info("images", "Imported %s photo for coin %d from %s", req.ImageType, coinID, source.Host)
 	c.JSON(http.StatusCreated, image)
@@ -222,4 +214,24 @@ func (h *ImageHandler) downloadPhoto(ctx context.Context, source *url.URL) ([]by
 		return nil, "", resp.StatusCode, fmt.Errorf("image exceeds %d bytes", importImageMaxBytes)
 	}
 	return data, ext, resp.StatusCode, nil
+}
+
+// recordPhotoCredit adds a saved photo's credit line to the coin's notes,
+// unless the notes would grow too long.
+func (h *ImageHandler) recordPhotoCredit(coin *models.Coin, credit string) {
+	credit = strings.TrimSpace(credit)
+	if credit == "" {
+		return
+	}
+	notes := strings.TrimRight(coin.Notes, "\n")
+	if notes != "" {
+		notes += "\n"
+	}
+	notes += credit
+	if len(notes) > maxCoinNotesLength {
+		return
+	}
+	if err := h.repo.UpdateCoinNotes(coin.ID, notes); err != nil {
+		h.logger.Warn("images", "Could not record photo credit for coin %d: %v", coin.ID, err)
+	}
 }

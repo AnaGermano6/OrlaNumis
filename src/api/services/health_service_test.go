@@ -720,8 +720,8 @@ func TestHealthScore_FitsModernCoinsAndBanknotes(t *testing.T) {
 		Kind: models.CoinKindCoin, Denomination: "2 euro", Country: "Portugal", MonetarySystem: "Euro",
 		Category: "Modern", Material: "Bimetallic", Grade: "UNC",
 	}
-	if got := svc.scoreCoinMetadata(coin); got != 85 {
-		t.Errorf("a coin without its mint = %d, want 6 of 7 fields (85)", got)
+	if got := svc.scoreCoinMetadata(coin); got != 83 {
+		t.Errorf("a coin without its mint = %d, want 5 of 6 fields (83)", got)
 	}
 	banknote := *coin
 	banknote.Kind = models.CoinKindBanknote

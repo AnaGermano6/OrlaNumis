@@ -60,7 +60,7 @@
         {{ coin.name }}
       </h3>
       <p v-if="details.length || badge" class="m-0 truncate text-chip text-text-secondary max-md:text-micro" data-testid="coin-card-details">
-        <template v-for="detail in details" :key="detail">{{ detail }} · </template>
+        <template v-for="(detail, index) in details" :key="detail">{{ detail }}<template v-if="badge || index < details.length - 1"> · </template></template>
         <span v-if="badge" :title="coin.monetarySystem?.trim() || undefined" data-testid="coin-card-badge">{{ badge }}</span>
       </p>
       <SafeExternalLink
@@ -100,7 +100,7 @@ import { formatCurrency, materialLabel } from '@/utils/format'
 import SafeExternalLink from '@/components/SafeExternalLink.vue'
 import AuthenticatedImage from '@/components/AuthenticatedImage.vue'
 import { t } from '@/i18n'
-import { categoryLabel } from '@/i18n/coinVocabulary'
+import { themeLabel } from '@/i18n/coinVocabulary'
 import { coinGradeLabel, monetarySystemShortName } from '@/utils/coinAttributes'
 import { numistaGradeForCoinGrade } from '@/utils/numistaGrades'
 import { formatNumistaYear } from '@/utils/numistaCatalog'
@@ -134,11 +134,11 @@ function handleClick() {
   }
 }
 
-// The coin's monetary system, without its dates ("Escudo"), or else its category.
+// The coin's monetary system, without its dates ("Escudo"), or else its theme.
 const badge = computed(() => {
   const system = props.coin.monetarySystem?.trim()
   if (system) return monetarySystemShortName(system)
-  return props.coin.category ? categoryLabel(props.coin.category) : ''
+  return props.coin.theme ? themeLabel(props.coin.theme) : ''
 })
 
 const primaryImage = computed(() => {

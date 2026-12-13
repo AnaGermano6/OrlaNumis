@@ -67,6 +67,7 @@ func (h *ImageHandler) ServeUpload(c *gin.Context) {
 //	@Param			imageType	formData	string	false	"Image type"	Enums(obverse, reverse, detail, other)	default(other)
 //	@Param			isPrimary	formData	string	false	"Set as primary image"	Enums(true, false)	default(false)
 //	@Param			circleClip	formData	string	false	"Clip to circular transparent PNG"	Enums(true, false)	default(false)
+//	@Param			credit		formData	string	false	"Where the photo comes from, added to the coin's notes (at most 500 characters)"
 //	@Success		201			{object}	models.CoinImage
 //	@Failure		400			{object}	ErrorResponse
 //	@Failure		401			{object}	ErrorResponse
@@ -102,8 +103,15 @@ func (h *ImageHandler) Upload(c *gin.Context) {
 		return
 	}
 
+	credit := strings.TrimSpace(c.PostForm("credit"))
+	if len(credit) > maxPhotoCreditLength {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "credit must be at most 500 characters"})
+		return
+	}
+
 	// Verify coin ownership BEFORE reading/decoding file data
-	if _, err := h.repo.FindCoinByOwner(uint(coinID), userID); err != nil {
+	coin, err := h.repo.FindCoinByOwner(uint(coinID), userID)
+	if err != nil {
 		logger.Warn("images", "Ownership check failed for coin %d (user %d): %v", coinID, userID, err)
 		c.JSON(http.StatusNotFound, gin.H{"error": "Coin not found"})
 		return
@@ -161,6 +169,8 @@ func (h *ImageHandler) Upload(c *gin.Context) {
 		}
 		return
 	}
+
+	h.recordPhotoCredit(coin, credit)
 
 	logger.Info("images", "Uploaded %s image for coin %d: %s", imageType, coinID, image.FilePath)
 	c.JSON(http.StatusCreated, image)

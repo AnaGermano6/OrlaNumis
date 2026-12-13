@@ -836,6 +836,11 @@ func (r *SetRepository) applyCriteria(query *gorm.DB, node map[string]interface{
 		return nil, fmt.Errorf("criteria field is not allowed")
 	}
 	value := node["value"]
+	if field == "denomination" && (op == "eq" || op == "neq") {
+		// Face values are saved a capital first: "2 euro" finds "2 Euro".
+		column = "LOWER(TRIM(" + column + "))"
+		value = strings.ToLower(strings.TrimSpace(fmt.Sprint(value)))
+	}
 	switch op {
 	case "eq":
 		return query.Where(column+" = ?", value), nil

@@ -277,7 +277,8 @@ describe('CoinDetailPage', () => {
     expect(fetchCoin).toHaveBeenCalledTimes(2)
   })
 
-  it('labels commemorative coins beside their category', async () => {
+  it('labels commemorative coins beside their theme', async () => {
+    coin.theme = 'History'
     vi.mocked(getCoinStatus).mockResolvedValueOnce({ data: { current: true, commemorative: true } } as Awaited<ReturnType<typeof getCoinStatus>>)
     const commemorative = mount(CoinDetailPage, { global: { stubs: pageStubs() } })
     await flushPromises()
@@ -288,7 +289,16 @@ describe('CoinDetailPage', () => {
     const regular = mount(CoinDetailPage, { global: { stubs: pageStubs() } })
     await flushPromises()
     expect(regular.find('[data-testid="commemorative-badge"]').exists()).toBe(false)
-    expect(regular.find('.badge').exists()).toBe(true)
+    expect(regular.get('[data-testid="theme-badge"]').text()).toBe('History')
+    regular.unmount()
+
+    // No theme, no badge: the category is no longer shown.
+    coin.theme = ''
+    const plain = mount(CoinDetailPage, { global: { stubs: pageStubs() } })
+    await flushPromises()
+    expect(plain.find('[data-testid="theme-badge"]').exists()).toBe(false)
+    expect(plain.text()).not.toContain(coin.category)
+    plain.unmount()
   })
 
   it('deletes the coin, and offers neither selling nor shipment tracking', async () => {

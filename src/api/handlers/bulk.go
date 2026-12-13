@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/briandenicola/ancient-coins-api/repository"
@@ -13,6 +14,8 @@ type BulkActionRequest struct {
 	CoinIDs []uint `json:"coinIds" binding:"required"`
 	Action  string `json:"action" binding:"required"`
 	SetID   *uint  `json:"setId"`
+	// Value is the grade or the theme of the grade and theme actions ("" takes it away).
+	Value *string `json:"value"`
 }
 
 // BulkHandler handles bulk operations on coins.
@@ -35,7 +38,7 @@ func NewBulkHandler(coinRepo *repository.CoinRepository, setRepo *repository.Set
 // BulkAction performs a bulk operation on the selected coins.
 //
 //	@Summary		Bulk coin action
-//	@Description	Performs a bulk action (set, delete, export) on selected coins.
+//	@Description	Performs a bulk action on selected coins: set (add them to a set), delete, export, grade (give them one grade: UNC, AU, XF, VF, F, VG, G, BNC, PRF or P, "" for none) or theme (one of Admin › Propriedades' themes, "" for none).
 //	@Tags			Coins
 //	@Accept			json
 //	@Produce		json
@@ -97,7 +100,30 @@ func (h *BulkHandler) BulkAction(c *gin.Context) {
 		}
 		c.JSON(http.StatusOK, gin.H{"coins": coins, "total": len(coins)})
 
+	case "grade", "theme":
+		if req.Value == nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "value is required for the " + req.Action + " action"})
+			return
+		}
+		if h.coinService == nil {
+			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Bulk edits are not available"})
+			return
+		}
+		update := h.coinService.BulkSetGrade
+		if req.Action == "theme" {
+			update = h.coinService.BulkSetTheme
+		}
+		affected, err := update(req.CoinIDs, userID, *req.Value)
+		switch {
+		case errors.Is(err, services.ErrCoinInvalidGrade), errors.Is(err, services.ErrCoinInvalidTheme):
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		case err != nil:
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update coins"})
+		default:
+			c.JSON(http.StatusOK, gin.H{"message": "Coins updated", "affected": affected})
+		}
+
 	default:
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid action. Must be: set, delete or export"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid action. Must be: set, delete, export, grade or theme"})
 	}
 }

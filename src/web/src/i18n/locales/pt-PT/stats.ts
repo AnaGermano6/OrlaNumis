@@ -4,10 +4,10 @@ const messages: Messages['stats'] = {
   insights: 'Análise da coleção',
   backToStats: 'Voltar às estatísticas',
   charts: {
-    byCoinType: 'Por tipo de moeda',
+    byPeriod: 'Por período',
     byEra: 'Por época',
     topRulers: 'Principais governantes',
-    byCategory: 'Por categoria',
+    byTheme: 'Por tema',
     byMonetarySystem: 'Por sistema monetário',
     otherMonetarySystems: { one: 'Outro sistema', other: 'Outros {count} sistemas' },
     byMaterial: 'Por material',
@@ -52,7 +52,6 @@ const messages: Messages['stats'] = {
       country: 'País em falta',
       monetarySystem: 'Sistema monetário em falta',
       mint: 'Casa da moeda em falta',
-      category: 'Categoria em falta',
       material: 'Material em falta',
       grade: 'Estado de conservação em falta',
       noImage: 'Sem fotografia',
@@ -76,11 +75,17 @@ const messages: Messages['stats'] = {
       aiCoverage: 'Cobertura de IA',
     },
   },
+  periods: {
+    hint: 'Os períodos de cada país, como o uCoin os divide. Clique num para ver as suas moedas.',
+    open: 'Ver as moedas de {period}',
+    showAll: { one: 'Ver mais {count} período', other: 'Ver mais {count} períodos' },
+  },
   heatMap: {
+    byPeriod: 'Cada período de cada país, cruzado com os temas das suas moedas.',
     title: 'Distribuição da coleção',
     aria: 'Mapa de calor da distribuição da coleção',
-    cell: '{era} / {category}: {count} moedas',
-    empty: 'Adicione moedas com época e categoria para ver a distribuição.',
+    cell: '{era} / {theme}: {count} moedas',
+    empty: 'Adicione moedas com época e tema para ver a distribuição.',
   },
   summary: {
     coinsOwned: 'Moedas na posse',
@@ -130,6 +135,10 @@ const messages: Messages['stats'] = {
     beforeShort: '<{year}',
     beforeHint: 'Antes de {year}: {count}',
     hint: '{from}–{to}: {count}',
+  },
+  themes: {
+    hint: 'Toque num tema para ver as suas moedas e notas.',
+    open: 'Ver só o tema «{theme}»',
   },
   eras: {
     hint: 'Toque numa época para ver as suas moedas e notas.',

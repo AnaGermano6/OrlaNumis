@@ -315,7 +315,7 @@ flowchart TB
   Analysis page and choose, field by field, what to save.
 - Leaving the page doesn't stop the job. One reference source failing doesn't
   throw away the others' evidence.
-- RPC (Roman Provincial Coinage) isn't automated: it has no supported API.
+- NGC is only a verification link: its terms forbid automated queries.
   See [Deep Analysis](deep-analysis.md) for details.
 
 ## Reading the results

@@ -162,7 +162,7 @@ class DeepAnalysisHandoffDisagreement(StrictResponseModel):
 
 
 class DeepAnalysisHandoffCoverage(StrictResponseModel):
-    provider: Literal["numista", "ngc", "rpc"]
+    provider: Literal["numista", "ngc"]
     status: Literal[
         "pending",
         "running",
@@ -177,7 +177,7 @@ class DeepAnalysisHandoffCoverage(StrictResponseModel):
 
 
 class DeepAnalysisHandoffAttribution(StrictResponseModel):
-    provider: Literal["numista", "ngc", "rpc"]
+    provider: Literal["numista", "ngc"]
     label: Annotated[str, StringConstraints(min_length=1, max_length=200)]
 
 
@@ -723,7 +723,7 @@ class SetBuilderResponse(StrictResponseModel):
 
 
 # Deep Agentic Coin Identification DTOs.
-ProviderName = Literal["numista", "ngc", "rpc"]
+ProviderName = Literal["numista", "ngc"]
 ProviderStatus = Literal["contributed", "no_match", "failed", "timed_out", "not_automated", "unavailable", "skipped"]
 ProviderErrorKind = Literal[
     "timeout", "quota", "unconfigured", "upstream", "invalid_response", "insufficient_query_evidence"

@@ -821,8 +821,8 @@ describe('CoinLookupPage', () => {
     expect((inputs[0]!.element as HTMLInputElement).value).toBe('Trajan Denarius')
     expect((inputs[1]!.element as HTMLInputElement).value).toBe('Trajan')
     expect((inputs[2]!.element as HTMLInputElement).value).toBe('Denarius')
-    expect((inputs[3]!.element as HTMLInputElement).value).toBe('Roman')
-    expect((inputs[4]!.element as HTMLInputElement).value).toBe('VF')
+    // The category is no longer asked for.
+    expect((inputs[3]!.element as HTMLInputElement).value).toBe('VF')
 
     const actionButtons = findActionButtons(wrapper)
     await actionButtons[2]!.trigger('click')
@@ -832,7 +832,7 @@ describe('CoinLookupPage', () => {
     expect(payload?.notes).toContain('**Extracted fields**')
     expect(payload?.notes).toContain('Ruler: Trajan')
     expect(payload?.notes).toContain('Denomination: Denarius')
-    expect(payload?.notes).toContain('Category: Roman')
+    expect(payload?.notes).not.toContain('Category:')
     expect(payload?.notes).toContain('Grade: VF')
     expect(payload?.notes).toContain('**Observed:** Laureate bust of Trajan right')
     expect(payload?.notes).toContain('**Reverse:** Victory standing left')
@@ -1082,19 +1082,17 @@ describe('CoinLookupPage', () => {
     expect(wrapper.text()).toContain('Verify on NGC')
 
     const textInputs = wrapper.findAll('input[type="text"]')
-    expect(textInputs).toHaveLength(6)
+    expect(textInputs).toHaveLength(5)
     expect((textInputs[0]!.element as HTMLInputElement).value).toBe('Augustus Denarius')
     expect((textInputs[1]!.element as HTMLInputElement).value).toBe('Augustus')
     expect((textInputs[2]!.element as HTMLInputElement).value).toBe('Denarius')
-    expect((textInputs[3]!.element as HTMLInputElement).value).toBe('Roman')
-    expect((textInputs[4]!.element as HTMLInputElement).value).toBe('Ch VF')
-    expect((textInputs[5]!.element as HTMLInputElement).value).toBe('1234567001')
+    expect((textInputs[3]!.element as HTMLInputElement).value).toBe('Ch VF')
+    expect((textInputs[4]!.element as HTMLInputElement).value).toBe('1234567001')
 
     await textInputs[0]!.setValue('Augustus AR Denarius')
     await textInputs[1]!.setValue('Octavian Augustus')
     await textInputs[2]!.setValue('AR Denarius')
-    await textInputs[3]!.setValue('Roman Imperial')
-    await textInputs[4]!.setValue('Choice VF')
+    await textInputs[3]!.setValue('Choice VF')
 
     const actionButtons = findActionButtons(wrapper)
     await actionButtons[2]!.trigger('click')
@@ -1111,9 +1109,6 @@ describe('CoinLookupPage', () => {
     }))
     expect(createQuickCaptureDraft).toHaveBeenCalledWith(expect.objectContaining({
       notes: expect.stringContaining('Denomination: AR Denarius'),
-    }))
-    expect(createQuickCaptureDraft).toHaveBeenCalledWith(expect.objectContaining({
-      notes: expect.stringContaining('Category: Roman Imperial'),
     }))
     expect(createQuickCaptureDraft).toHaveBeenCalledWith(expect.objectContaining({
       notes: expect.stringContaining('Grade: Choice VF'),
@@ -1326,11 +1321,11 @@ describe('CoinLookupPage', () => {
       await flushPromises()
 
       const textInputs = wrapper.findAll('input[type="text"]')
-      expect(textInputs).toHaveLength(6)
+      expect(textInputs).toHaveLength(5)
       expect((textInputs[0]!.element as HTMLInputElement).value).toBe('Constantine I Reduced Nummus')
-      expect((textInputs[5]!.element as HTMLInputElement).value).toBe('6828608004')
+      expect((textInputs[4]!.element as HTMLInputElement).value).toBe('6828608004')
       await textInputs[0]!.setValue('Constantine I BI Reduced Nummus')
-      await textInputs[4]!.setValue('Choice VF')
+      await textInputs[3]!.setValue('Choice VF')
 
       expect(wrapper.text()).not.toContain('ROMAN EMPIRE / Constantine I')
 

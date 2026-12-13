@@ -99,7 +99,7 @@ func setupCoinHandlerRouter(t *testing.T) (*gin.Engine, *gorm.DB) {
 		WithCatalogRegistrySupport(catalogRegistryRepo).
 		WithSettingsSupport(settingsSvc)
 	handler := NewCoinHandler(coinRepo, coinSvc, services.NewLogger(100)).WithSettingsSupport(settingsSvc)
-	coinReferenceHandler := NewCoinReferenceHandler(coinReferenceRepo, coinReferenceSvc, nil)
+	coinReferenceHandler := NewCoinReferenceHandler(coinReferenceRepo, coinReferenceSvc)
 
 	r := gin.New()
 	protected := r.Group("/api")
@@ -570,12 +570,34 @@ func TestCoinHandler_GetCoinOptions_Defaults(t *testing.T) {
 	if !slices.Equal(resp.Eras, []string{"ancient", "medieval", "modern"}) {
 		t.Fatalf("eras = %v", resp.Eras)
 	}
+	if len(resp.Themes) != 11 || resp.Themes[0] != "Sport" {
+		t.Fatalf("themes = %v", resp.Themes)
+	}
 	pt, ok := resp.Labels["pt-PT"]
 	if !ok || len(pt.Categories) != 0 || len(pt.Eras) != 0 {
 		t.Fatalf("expected empty pt-PT labels, got %+v", resp.Labels)
 	}
 	if resp.Currency != "USD" {
 		t.Fatalf("currency = %q", resp.Currency)
+	}
+	if resp.EraDisplay != "period" {
+		t.Fatalf("era display = %q, want period", resp.EraDisplay)
+	}
+}
+
+// The era is shown as set in Admin › Propriedades; an unknown value reads as
+// the period.
+func TestCoinHandler_GetCoinOptions_EraDisplay(t *testing.T) {
+	router, db := setupCoinHandlerRouter(t)
+	createTestUser(t, db, 1, "options-reader")
+	settingsRepo := repository.NewSettingsRepository(db)
+	for value, want := range map[string]string{"era": "era", " Hidden ": "hidden", "period": "period", "sideways": "period"} {
+		if err := settingsRepo.Upsert(services.SettingCoinEraDisplay, value); err != nil {
+			t.Fatal(err)
+		}
+		if got := getCoinOptions(t, router).EraDisplay; got != want {
+			t.Errorf("%q: era display %q, want %q", value, got, want)
+		}
 	}
 }
 
@@ -589,6 +611,8 @@ func TestCoinHandler_GetCoinOptions_ConfiguredListsAndLabels(t *testing.T) {
 		services.SettingCoinCategoryLabelsPtPT: "Celtic=Celta",
 		services.SettingCoinEraLabelsPtPT:      "Republican=Republicana",
 		services.SettingCollectionCurrency:     "EUR",
+		services.SettingCoinThemes:             "Rivers\nSport",
+		services.SettingCoinThemeLabelsPtPT:    "Rivers=Rios",
 	}
 	for key, value := range seed {
 		if err := settingsRepo.Upsert(key, value); err != nil {
@@ -605,9 +629,13 @@ func TestCoinHandler_GetCoinOptions_ConfiguredListsAndLabels(t *testing.T) {
 		t.Fatalf("eras = %v", resp.Eras)
 	}
 	pt := resp.Labels["pt-PT"]
-	if pt.Categories["Celtic"] != "Celta" || pt.Eras["Republican"] != "Republicana" {
+	if pt.Categories["Celtic"] != "Celta" || pt.Eras["Republican"] != "Republicana" || pt.Themes["Rivers"] != "Rios" {
 		t.Fatalf("pt-PT labels = %+v", pt)
 	}
+	if !slices.Equal(resp.Themes, []string{"Rivers", "Sport"}) {
+		t.Fatalf("themes = %v", resp.Themes)
+	}
+
 	if resp.Currency != "EUR" {
 		t.Fatalf("currency = %q", resp.Currency)
 	}

@@ -91,17 +91,19 @@
           <!-- T012: Title hierarchy -->
           <h1 class="mb-0 mt-6 font-display text-2xl font-semibold text-heading">{{ coin.name }}</h1>
           <p v-if="coin.ruler" class="mb-0 mt-1 text-md text-text-secondary">{{ coin.ruler }}</p>
-          <div v-if="coin.category || coinStatus?.commemorative || isBanknote" class="mt-3 flex flex-wrap gap-2">
+          <div v-if="coin.theme || coinStatus?.commemorative || isBanknote" class="mt-3 flex flex-wrap gap-2">
             <span v-if="isBanknote" class="chip-sm" data-testid="banknote-badge">{{ t('banknotes.badge') }}</span>
             <span
-              v-if="coin.category"
+              v-if="coin.theme"
               class="badge"
+              data-testid="theme-badge"
+              :title="t('coinFields.theme')"
               :style="{
-                backgroundColor: colorForLabelBackground(coin.category),
-                color: colorForLabel(coin.category),
-                border: `1px solid ${colorForLabelBackground(coin.category, 30)}`,
+                backgroundColor: colorForLabelBackground(coin.theme),
+                color: colorForLabel(coin.theme),
+                border: `1px solid ${colorForLabelBackground(coin.theme, 30)}`,
               }"
-            >{{ categoryLabel(coin.category) }}</span>
+            >{{ themeLabel(coin.theme) }}</span>
             <!-- Commemorative coins, as Numista says of their type or as set by hand. -->
             <span
               v-if="coinStatus?.commemorative"
@@ -253,7 +255,7 @@ import { useCoinShareCard } from '@/composables/useCoinShareCard'
 import { useCoinDetailSwipeNav } from '@/composables/useCoinDetailSwipeNav'
 import type { CoinImage } from '@/types'
 import { t } from '@/i18n'
-import { categoryLabel } from '@/i18n/coinVocabulary'
+import { themeLabel } from '@/i18n/coinVocabulary'
 
 const { showConfirm, showAlert } = useDialog()
 const route = useRoute()

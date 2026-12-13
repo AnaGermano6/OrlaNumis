@@ -20,18 +20,18 @@ func exportCoins() []models.Coin {
 	return []models.Coin{
 		{
 			ID: 7, Name: "1 Escudo 1986 & Açores", Country: "Portugal", MonetarySystem: "Escudo (1911-2001)", Denomination: "1 Escudo",
-			Year: &year, Material: models.MaterialNickelBrass, WeightGrams: &weight, Grade: "UNC", Presentation: "coincard",
+			Year: &year, Material: models.MaterialNickelBrass, WeightGrams: &weight, Grade: "UNC", Presentation: "coincard", Theme: "Navigation",
 			Rarity: "scarce", Quantity: 2, PurchasePrice: &price, PurchaseDate: &bought, CurrentValue: &value,
 			References: []models.CoinReference{{Catalog: "KM", Number: "631"}, {Catalog: "Numista", Number: "1234"}},
 			Sets:       []models.CoinSet{{Name: "Escudos"}, {Name: "Açores"}},
 			Notes:      "=SUM(A1)",
 		},
-		{ID: 8, Name: "100 Escudos", Kind: models.CoinKindBanknote, Country: "Angola", Material: "Paper", SerialNumber: "AB123", Quantity: 1},
+		{ID: 8, Name: "100 Escudos", Kind: models.CoinKindBanknote, Country: "Angola", Material: "Paper", SerialNumber: "AB123", Quantity: 1, Theme: "Rivers"},
 	}
 }
 
 func TestBuildCollectionExport_Columns(t *testing.T) {
-	export := BuildCollectionExport(exportCoins(), "pt", "EUR", time.Date(2026, 10, 21, 0, 0, 0, 0, time.UTC))
+	export := BuildCollectionExport(exportCoins(), "pt", "EUR", nil, time.Date(2026, 10, 21, 0, 0, 0, 0, time.UTC))
 	header := strings.Join(export.Columns, "|")
 	for _, want := range []string{"Sistema monetário", "Preço de compra (EUR)", "Valor atual (EUR)", "Número de série", "Notas"} {
 		if !strings.Contains(header, want) {
@@ -72,19 +72,19 @@ func TestBuildCollectionExport_Columns(t *testing.T) {
 		t.Errorf("banknote row: %+v", export.Rows[1])
 	}
 
-	coinsOnly := BuildCollectionExport(exportCoins()[:1], "en", "USD", time.Now())
+	coinsOnly := BuildCollectionExport(exportCoins()[:1], "en", "USD", nil, time.Now())
 	if header := strings.Join(coinsOnly.Columns, "|"); strings.Contains(header, "Serial number") || !strings.Contains(header, "Current value (USD)") {
 		t.Errorf("coins only, in English: %s", header)
 	}
 	wished := exportCoins()[:1]
 	wished[0].IsWishlist = true
-	if header := strings.Join(BuildCollectionExport(wished, "en", "USD", time.Now()).Columns, "|"); !strings.Contains(header, "Wishlist") {
+	if header := strings.Join(BuildCollectionExport(wished, "en", "USD", nil, time.Now()).Columns, "|"); !strings.Contains(header, "Wishlist") {
 		t.Errorf("a wished coin brings the wishlist column: %s", header)
 	}
 }
 
 func TestCollectionExport_CSV(t *testing.T) {
-	export := BuildCollectionExport(exportCoins(), "pt", "EUR", time.Now())
+	export := BuildCollectionExport(exportCoins(), "pt", "EUR", nil, time.Now())
 	body, err := export.CSV()
 	if err != nil {
 		t.Fatal(err)
@@ -104,14 +104,14 @@ func TestCollectionExport_CSV(t *testing.T) {
 			t.Errorf("no %q in %s", want, line)
 		}
 	}
-	english, _ := BuildCollectionExport(exportCoins(), "en", "EUR", time.Now()).CSV()
+	english, _ := BuildCollectionExport(exportCoins(), "en", "EUR", nil, time.Now()).CSV()
 	if !strings.Contains(string(english), ",7.5,") {
 		t.Errorf("english csv uses commas and points: %s", english)
 	}
 }
 
 func TestCollectionExport_XLSX(t *testing.T) {
-	export := BuildCollectionExport(exportCoins(), "pt", "EUR", time.Now())
+	export := BuildCollectionExport(exportCoins(), "pt", "EUR", nil, time.Now())
 	body, err := export.XLSX()
 	if err != nil {
 		t.Fatal(err)
@@ -172,5 +172,30 @@ func TestSpreadsheetHelpers(t *testing.T) {
 	}
 	if ExportLang("pt-PT") != "pt" || ExportLang("en-GB") != "en" || ExportLang("") != "pt" {
 		t.Error("ExportLang")
+	}
+}
+
+// The theme reads in the export's language: the admin's own name first,
+// then the default theme's, else as stored.
+func TestBuildCollectionExport_ThemeNames(t *testing.T) {
+	theme := func(export CollectionExport, row int) string {
+		for i, name := range export.Columns {
+			if name == "Tema" || name == "Theme" {
+				return export.Rows[row][i].text
+			}
+		}
+		t.Fatal("no theme column")
+		return ""
+	}
+	pt := BuildCollectionExport(exportCoins(), "pt", "EUR", nil, time.Now())
+	if theme(pt, 0) != "Navegação" || theme(pt, 1) != "Rivers" {
+		t.Errorf("themes = %q, %q", theme(pt, 0), theme(pt, 1))
+	}
+	named := BuildCollectionExport(exportCoins(), "pt", "EUR", map[string]string{"rivers": "Rios"}, time.Now())
+	if theme(named, 1) != "Rios" {
+		t.Errorf("admin's name = %q", theme(named, 1))
+	}
+	if en := BuildCollectionExport(exportCoins(), "en", "EUR", nil, time.Now()); theme(en, 0) != "Navigation" {
+		t.Errorf("english = %q", theme(en, 0))
 	}
 }

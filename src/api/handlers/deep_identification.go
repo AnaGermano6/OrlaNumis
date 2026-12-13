@@ -47,7 +47,6 @@ func (h *DeepIdentificationHandler) WithProposalSupport(proposalSvc *services.De
 var deepProviderIDs = map[string]bool{
 	"numista": true,
 	"ngc":     true,
-	"rpc":     true,
 }
 
 func validateDeepProviderIDs(providers []string) bool {

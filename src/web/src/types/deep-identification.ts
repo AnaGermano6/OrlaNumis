@@ -19,7 +19,7 @@ export interface DeepIdentificationObservabilitySummary {
 
 // Deep Agentic Coin Identification: the shapes of the /deep-identification
 // routes in docs/openapi.json.
-export type DeepProviderId = 'numista' | 'ngc' | 'rpc'
+export type DeepProviderId = 'numista' | 'ngc'
 
 export type DeepJobStatus = 'queued' | 'running' | 'partial' | 'completed' | 'failed' | 'cancelled'
 

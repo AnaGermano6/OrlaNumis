@@ -445,7 +445,7 @@ func boundedDeepEvidenceURL(value string) string {
 func deepProviderName(value string) (models.DeepProviderName, bool) {
 	provider := models.DeepProviderName(value)
 	switch provider {
-	case models.DeepProviderNumista, models.DeepProviderNGC, models.DeepProviderRPC:
+	case models.DeepProviderNumista, models.DeepProviderNGC:
 		return provider, true
 	default:
 		return "", false
@@ -528,8 +528,7 @@ func deepProgressMessage(phase string) string {
 
 // loadCatalogRegistry loads the full CatalogRegistry once per job (plan.md
 // Phase 4 design note: "the registry must be loaded once per job, not once
-// per claim"), mirroring ReferenceMigrationService.MigrateLegacyReferences'
-// same load-once-then-pass-the-map pattern. A nil catalogRegistry (older
+// per claim"): load once, then pass the map. A nil catalogRegistry (older
 // call sites/tests that never wired one in) or a lookup failure yields an
 // empty, non-nil map so catalogReferences building degrades to "nothing
 // emitted" rather than failing the whole run.
@@ -646,8 +645,8 @@ func deepPipelineApplyRemainingBudget(ctx context.Context, bounds DeepIdentifyBo
 
 // deepPipelineProviderCatalog builds the fixed provider catalog (contract
 // §2 example): Numista automated via the existing Go internal tools; NGC is
-// OCR/link-out only; RPC is always typed not_automated/unavailable (deferred
-// T156 gate, flag not read here).
+// OCR/link-out only. (Roman Provincial Coinage, a stub for ancient coins
+// that was never automated, is gone.)
 func deepPipelineProviderCatalog(settings DeepIdentificationSettings) []DeepProviderCatalogEntryProxy {
 	return []DeepProviderCatalogEntryProxy{
 		{Provider: "numista", Automatable: true, CallBudget: settings.NumistaCallBudget},
@@ -657,7 +656,6 @@ func deepPipelineProviderCatalog(settings DeepIdentificationSettings) []DeepProv
 			Reason:      "terms_prohibit_automated_access",
 			LinkOut:     "https://www.ngccoin.com/verify/",
 		},
-		{Provider: "rpc", Automatable: false, Reason: "no_public_api"},
 	}
 }
 
@@ -739,7 +737,6 @@ func deepProviderResultPublicPayloadJSON(provider, status string, confidence flo
 var deepCitationHostAllowlist = map[string]map[string]bool{
 	"numista": {"en.numista.com": true, "api.numista.com": true},
 	"ngc":     {"www.ngccoin.com": true},
-	"rpc":     {"rpc.ashmus.ox.ac.uk": true},
 }
 
 // deepCitationHostAllowed reports whether citation is an absolute http(s)
@@ -786,10 +783,10 @@ type deepSynthesisProposedField struct {
 }
 
 // deepSynthesisImageHypothesis mirrors just the one sub-field of the
-// synthesis' `image_hypothesis` (CoinHypothesis, contract §5) that Phase 4
-// opportunistically scans for RPC-shaped text (FR-020) — it carries no
-// citation and is never converted into a Claim, so it is read directly off
-// the report rather than through providerClaims.
+// synthesis' `image_hypothesis` (CoinHypothesis, contract §5) that an
+// intake proposal takes its working title from — it carries no citation and
+// is never converted into a Claim, so it is read directly off the report
+// rather than through providerClaims.
 type deepSynthesisImageHypothesis struct {
 	CoinType *struct {
 		Value string `json:"value"`
@@ -872,14 +869,14 @@ func buildDeepProposalDocumentJSON(reportJSON json.RawMessage, targetCoinID *uin
 
 	// Feature 352 Phase 4 (FR-006/FR-010/FR-020): populate catalogReferences
 	// from evidence that already exists — NGC cert (direct construction,
-	// never through the parser), the top-ranked coin_type claim (RIC/etc via
-	// the shared parser), and an opportunistic RPC-shaped match. When the
+	// never through the parser) and the top-ranked coin_type claim (through
+	// the shared parser). When the
 	// coin_type claim parse succeeds, the scalar "coin_type" -> ReferenceText
 	// entry's default accepted is set to false (FR-011.2) rather than left
 	// nil like every other scalar field — it is still visible and the owner
 	// may still opt into it, but the structured entry becomes the default
 	// home for the value.
-	catalogRefs, coinTypeSuperseded := buildDeepCatalogReferenceField(quickEvidence, hypothesisCoinType, providerClaims, catalogRegistry)
+	catalogRefs, coinTypeSuperseded := buildDeepCatalogReferenceField(quickEvidence, providerClaims, catalogRegistry)
 	if len(catalogRefs) > 0 {
 		fields["catalogReferences"] = &deepProposalFieldEntry{
 			Proposed:    catalogRefs,
@@ -984,7 +981,7 @@ func buildDeepIntakeProposalFields(
 	// There is no scalar "coin_type" entry on this branch to supersede
 	// (the draft allowlist has no coin_type mapping), so only the field
 	// itself needs adding.
-	if catalogRefs, _ := buildDeepCatalogReferenceField(quickEvidence, hypothesisCoinType, providerClaims, catalogRegistry); len(catalogRefs) > 0 {
+	if catalogRefs, _ := buildDeepCatalogReferenceField(quickEvidence, providerClaims, catalogRegistry); len(catalogRefs) > 0 {
 		fields["catalogReferences"] = &deepProposalFieldEntry{
 			Proposed: catalogRefs, OwnerEdited: false, OwnerValue: nil, Accepted: nil,
 		}
@@ -1052,8 +1049,8 @@ func rankedDeepCoinTypeClaims(providerClaims map[string][]deepProposalClaim) []d
 // field from evidence that already exists in the current job's run —
 // plan.md Phase 4:
 //
-//  1. NGC — quickEvidence.NGC.CertNumber is used to construct an NGC
-//     element directly (FR-006/FR-007); it is never routed through the
+//  1. NGC — while NGC is registered, quickEvidence.NGC.CertNumber is used
+//     to construct an NGC element directly (FR-006/FR-007); it is never routed through the
 //     shared parser and normalizeCatalogAlias is never taught to recognise
 //     "NGC" (F-6).
 //  2. RIC/coin_type — only the single top-ranked "coin_type" claim across
@@ -1061,27 +1058,32 @@ func rankedDeepCoinTypeClaims(providerClaims map[string][]deepProposalClaim) []d
 //     claims to preserve ambiguity; parsing every one of them would flood
 //     the array, so only the top-ranked one is attempted). It reports whether that parse succeeded so the caller can
 //     supersede the scalar coin_type entry's default acceptance (FR-011.2).
-//  3. RPC — an opportunistic, leading/word-boundaried match reusing the
-//     exact same shared parser (never a bespoke regex, plan.md Phase 4
-//     Risk 3) against hypothesis.coin_type, quick_evidence.label_text, and
-//     each coin_type claim in ranked order (FR-020); RPC's provider stays an
-//     untouched typed stub (FR-021), so this is read-off-existing-evidence
-//     only, never a new network call.
 //
 // The returned elements are deduplicated case-insensitively on
 // (Catalog, Volume, Number) and capped at 10 (FR-005).
+// registeredCatalog finds a catalogue of the registry whatever its case.
+func registeredCatalog(registry map[string]*models.CatalogRegistry, code string) (*models.CatalogRegistry, bool) {
+	for catalog, entry := range registry {
+		if entry != nil && strings.EqualFold(catalog, code) {
+			return entry, true
+		}
+	}
+	return nil, false
+}
+
 func buildDeepCatalogReferenceField(
 	quickEvidence *DeepQuickEvidenceProxy,
-	hypothesisCoinType string,
 	providerClaims map[string][]deepProposalClaim,
 	catalogRegistry map[string]*models.CatalogRegistry,
 ) ([]deepProposalCatalogReference, bool) {
 	var elements []deepProposalCatalogReference
 
-	if quickEvidence != nil && quickEvidence.NGC != nil {
+	// Only while NGC is a registered catalogue (the app stopped registering
+	// it in 2026-12): a reference to one that is not could not be saved.
+	if ngc, registered := registeredCatalog(catalogRegistry, "NGC"); registered && quickEvidence != nil && quickEvidence.NGC != nil {
 		if cert := strings.TrimSpace(quickEvidence.NGC.CertNumber); cert != "" {
 			elements = append(elements, deepProposalCatalogReference{
-				Catalog:        "NGC",
+				Catalog:        ngc.Catalog,
 				Number:         cert,
 				URI:            quickEvidence.NGC.LookupURL,
 				SourceProvider: string(models.DeepProviderNGC),
@@ -1100,10 +1102,6 @@ func buildDeepCatalogReferenceField(
 			elements = append(elements, el)
 			coinTypeSuperseded = true
 		}
-	}
-
-	if rpcEl, ok := buildDeepOpportunisticRPCReference(hypothesisCoinType, quickEvidence, ranked, catalogRegistry); ok {
-		elements = append(elements, rpcEl)
 	}
 
 	elements = dedupeDeepCatalogReferences(elements)
@@ -1136,48 +1134,6 @@ func buildDeepCatalogReferenceElementFromText(text, provider string, catalogRegi
 		RawText:        parsed.RawText,
 		NeedsVolume:    parsed.NeedsVolume,
 	}, true
-}
-
-// buildDeepOpportunisticRPCReference scans, in order, hypothesis.coin_type,
-// quick_evidence.label_text, and each ranked coin_type claim (FR-020) for a
-// leading, word-boundaried "RPC" catalog token, and returns the first match.
-// "Leading, word-boundaried" is enforced by ParseCatalogReferenceText itself
-// (it only ever inspects the first whitespace-delimited token), so this
-// reuses the shared parser rather than writing a second, divergent one
-// (plan.md Phase 4 Risk 3). A hypothesis/label match's sourceProvider is
-// "image" (FR-044: evidence-provenance-only, image-derived text); a claim
-// match's sourceProvider is that claim's contributing provider.
-func buildDeepOpportunisticRPCReference(
-	hypothesisCoinType string,
-	quickEvidence *DeepQuickEvidenceProxy,
-	rankedCoinTypeClaims []deepCatalogReferenceCoinTypeClaim,
-	catalogRegistry map[string]*models.CatalogRegistry,
-) (deepProposalCatalogReference, bool) {
-	tryText := func(text, provider string) (deepProposalCatalogReference, bool) {
-		if strings.TrimSpace(text) == "" {
-			return deepProposalCatalogReference{}, false
-		}
-		el, ok := buildDeepCatalogReferenceElementFromText(text, provider, catalogRegistry)
-		if !ok || !strings.EqualFold(el.Catalog, "RPC") {
-			return deepProposalCatalogReference{}, false
-		}
-		return el, true
-	}
-
-	if el, ok := tryText(hypothesisCoinType, "image"); ok {
-		return el, true
-	}
-	if quickEvidence != nil {
-		if el, ok := tryText(quickEvidence.LabelText, "image"); ok {
-			return el, true
-		}
-	}
-	for _, ranked := range rankedCoinTypeClaims {
-		if el, ok := tryText(ranked.claim.Value, ranked.provider); ok {
-			return el, true
-		}
-	}
-	return deepProposalCatalogReference{}, false
 }
 
 // dedupeDeepCatalogReferences drops elements whose (Catalog, Volume, Number)

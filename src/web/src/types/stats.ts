@@ -5,10 +5,14 @@ export interface StatsResponse {
   totalCoins: number
   totalWishlist: number
   byCategory: { category: string; count: number }[]
+  /** Items of each theme, most first (those without one left out); coins and banknotes split the count. */
+  byTheme?: { theme: string; count: number; coins?: number; banknotes?: number }[]
   byMaterial: { material: string; count: number }[]
   byGrade: { grade: string; count: number }[]
   /** Items of each era, most first; coins and banknotes split the count (banknotes omitted when none). */
   byEra: { era: string; count: number; coins?: number; banknotes?: number }[]
+  /** Coins of each period of each country, most first (banknotes have none). */
+  byPeriod?: { country: string; period: string; count: number }[]
   /** Coins of each monetary system, most first. */
   byMonetarySystem?: { monetarySystem: string; count: number }[]
   byRuler: { ruler: string; count: number }[]

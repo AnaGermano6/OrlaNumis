@@ -15,13 +15,14 @@ describe('CoinCard badge', () => {
   beforeEach(() => setLocale('pt-PT'))
   afterEach(() => setLocale('en'))
 
-  it("shows the coin's monetary system without its dates, in place of the category", () => {
+  it("shows the coin's monetary system without its dates, in place of the theme", () => {
     const badge = card({ monetarySystem: 'Escudo (1911-2001)' }).get('[data-testid="coin-card-badge"]')
     expect(badge.text()).toBe('Escudo')
     expect(badge.attributes('title')).toBe('Escudo (1911-2001)')
   })
 
-  it('shows the category while the coin has no monetary system', () => {
-    expect(card({}).get('[data-testid="coin-card-badge"]').text()).toBe('Moderna')
+  it('shows the theme while the coin has no monetary system, and nothing without either', () => {
+    expect(card({ theme: 'Sport' }).get('[data-testid="coin-card-badge"]').text()).toBe('Desporto')
+    expect(card({}).find('[data-testid="coin-card-badge"]').exists()).toBe(false)
   })
 })

@@ -97,10 +97,15 @@ describe('SetsPage', () => {
     const wrapper = mount(SetsPage, { global: { stubs: { Teleport: true } } })
     await flushPromises()
 
-    expect(wrapper.get('[data-testid="sets-view-sets"]').attributes('aria-pressed')).toBe('true')
+    // As tabs, like the wishlist's, each with how many it shows.
+    expect(wrapper.get('[data-testid="sets-view"]').attributes('role')).toBe('tablist')
+    expect(wrapper.findAll('[role="tab"]').map((tab) => tab.text())).toEqual(['Sets (2)', 'By country (1)'])
+    expect(wrapper.get('[data-testid="sets-tab-sets"]').attributes('aria-selected')).toBe('true')
+    expect(wrapper.get('[role="tabpanel"]').attributes('aria-labelledby')).toBe('sets-tab-sets')
     expect(wrapper.find('[data-testid="sets-by-country"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="sets-country-search"]').exists()).toBe(false)
-    await wrapper.get('[data-testid="sets-view-countries"]').trigger('click')
+    await wrapper.get('[data-testid="sets-tab-countries"]').trigger('click')
+    expect(wrapper.get('[role="tabpanel"]').attributes('id')).toBe('sets-panel-countries')
     expect(wrapper.get('[data-testid="sets-country-PT"]').text()).toContain('24 missing')
     expect(localStorage.getItem('sets:view')).toBe('countries')
     // By country: a country searched for and their order, in place of the sets' choice.
@@ -121,6 +126,7 @@ describe('SetsPage', () => {
     const wrapper = mount(SetsPage, { global: { stubs: { Teleport: true } } })
     await flushPromises()
     expect(wrapper.find('[data-testid="sets-view"]').exists()).toBe(false)
+    expect(wrapper.find('[role="tabpanel"]').exists()).toBe(false)
   })
 
   it('creates a challenge set and opens it', async () => {

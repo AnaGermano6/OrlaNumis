@@ -78,6 +78,7 @@ From the repository root:
 task check:go       # build, vet, gofmt, tests
 task check:web      # lint, type-check, tests, build
 task check:agent    # Ruff and pytest in the locked environment
+task test:agent:docker  # Ruff and pytest in Docker (no local venv needed)
 task check:openapi  # regenerates the OpenAPI artifacts and fails on drift (writes files)
 task check          # all of the above
 ```

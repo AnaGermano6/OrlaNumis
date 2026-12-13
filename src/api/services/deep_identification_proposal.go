@@ -104,7 +104,6 @@ const deepProposalCatalogReferencesMaxElements = 10
 var deepProposalCatalogReferenceSourceProviders = map[string]struct{}{
 	string(models.DeepProviderNumista): {},
 	string(models.DeepProviderNGC):     {},
-	string(models.DeepProviderRPC):     {},
 	"image":                            {},
 }
 

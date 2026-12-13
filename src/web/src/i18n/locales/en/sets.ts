@@ -146,8 +146,8 @@ export default {
     title: 'Completion by country',
     viewLabel: 'View',
     views: {
-      sets: 'Sets',
-      countries: 'By country',
+      sets: { one: 'Sets ({count})', other: 'Sets ({count})' },
+      countries: { one: 'By country ({count})', other: 'By country ({count})' },
     },
     intro: "Your collection's progress by country, coins in more than one set included.",
     empty: 'None of your sets has places by country yet: sets from the catalogue and the challenges have them.',

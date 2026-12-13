@@ -98,7 +98,7 @@ func (h *AdminBackupHandler) Create(c *gin.Context) {
 // Download godoc
 //
 //	@Summary		Download a full backup
-//	@Description	The backup's zip: manifest.json, the database (database/ancientcoins.db) and every upload (uploads/…). It holds every user's data, password hashes included: keep it safe. Admin only.
+//	@Description	The backup's zip: manifest.json, the database (database/orlanumis.db; database/ancientcoins.db in a backup of an older version) and every upload (uploads/…). It holds every user's data, password hashes included: keep it safe. Admin only.
 //	@Tags			Admin
 //	@Produce		application/zip
 //	@Param			name	path	string	true	"The backup's name"

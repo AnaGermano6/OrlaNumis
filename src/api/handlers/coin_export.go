@@ -78,7 +78,12 @@ func (h *CoinHandler) Export(c *gin.Context) {
 	if h.settingsSvc != nil {
 		currency = h.settingsSvc.CollectionCurrency()
 	}
-	export := services.BuildCollectionExport(coins, services.ExportLang(c.Query("lang")), currency, time.Now())
+	lang := services.ExportLang(c.Query("lang"))
+	var themeNames map[string]string
+	if h.settingsSvc != nil && lang == "pt" {
+		themeNames = services.ParseSettingLabelMap(h.settingsSvc.GetSetting(services.SettingCoinThemeLabelsPtPT))
+	}
+	export := services.BuildCollectionExport(coins, lang, currency, themeNames, time.Now())
 	var body []byte
 	var err error
 	contentType := "text/csv; charset=utf-8"

@@ -51,11 +51,11 @@ func oversizedDeepAnalysisHandoffResult() DeepAnalysisHandoffResult {
 			UnresolvedQuestions: []string{"Question one?", "Question two?"},
 			Coverage: []DeepAnalysisHandoffCoverage{
 				{Provider: "numista", Status: "contributed"},
-				{Provider: "rpc", Status: "no_match"},
+				{Provider: "ngc", Status: "not_automated"},
 			},
 			Attributions: []DeepAnalysisHandoffAttribution{
 				{Provider: "numista", Label: "Numista"},
-				{Provider: "rpc", Label: "RPC"},
+				{Provider: "ngc", Label: "NGC"},
 			},
 			Limitations: []string{"Required result limitation."},
 		},
@@ -155,7 +155,7 @@ func TestFeature362BuildsOnlyValidatedPersistedDeepResultVariants(t *testing.T) 
 			"unresolved_questions":["Reverse legend remains uncertain."],
 			"coverage":[
 				{"provider":"numista","status":"contributed"},
-				{"provider":"rpc","status":"unavailable"}
+				{"provider":"ngc","status":"not_automated"}
 			],
 			"attributions":[{"provider":"numista","text":"Numista attribution"}],
 			"face_analyses":[

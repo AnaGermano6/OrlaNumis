@@ -3,6 +3,7 @@ import { defineComponent, h } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import BanknotesPage from '../BanknotesPage.vue'
 import { setLocale } from '@/i18n'
+import { coinVocabulary, resetCoinVocabulary } from '@/i18n/coinVocabulary'
 import type { Coin } from '@/types'
 import { useFloatingButtons } from '@/composables/useFloatingButtons'
 
@@ -83,6 +84,7 @@ describe('BanknotesPage', () => {
   })
 
   afterEach(() => {
+    resetCoinVocabulary()
     vi.clearAllMocks()
     vi.useRealTimers()
     mocks.mobile = false
@@ -249,6 +251,35 @@ describe('BanknotesPage', () => {
     expect(wrapper.findAll('[data-testid="list"]').map((list) => list.attributes('data-presentation'))).toEqual(['false', 'false', 'false', 'false'])
   })
 
+  it('gives every banknote selected one grade or one theme', async () => {
+    mocks.getSets.mockResolvedValue({ data: { sets: [] } })
+    mocks.bulkAction.mockResolvedValue({ data: { affected: 2 } })
+    const wrapper = mountPage()
+    await flushPromises()
+    await wrapper.get('[data-testid="banknotes-select"]').trigger('click')
+    await wrapper.findAll('[data-testid="banknotes-select-bar"] button').find((button) => button.text() === 'Selecionar tudo')!.trigger('click')
+
+    await wrapper.get('[data-testid="bulk-grade"]').trigger('click')
+    const picker = wrapper.findComponent({ name: 'BulkValuePickerModal' })
+    expect(picker.props('open')).toBe(true)
+    expect(picker.props('title')).toBe('Grau de 2 notas')
+    expect((picker.props('options') as Array<{ value: string }>).map((option) => option.value)).toContain('P')
+    picker.vm.$emit('select', 'VF')
+    await flushPromises()
+
+    expect(mocks.bulkAction).toHaveBeenCalledWith([1, 2], 'grade', { value: 'VF' })
+    expect(wrapper.find('[data-testid="banknotes-select-bar"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="banknotes-select"]').trigger('click')
+    await wrapper.findAll('[data-testid="banknotes-select-bar"] button').find((button) => button.text() === 'Selecionar tudo')!.trigger('click')
+    await wrapper.get('[data-testid="bulk-theme"]').trigger('click')
+    expect(wrapper.findComponent({ name: 'BulkValuePickerModal' }).props('unsetLabel')).toBe('Sem tema')
+    wrapper.findComponent({ name: 'BulkValuePickerModal' }).vm.$emit('select', '')
+    await flushPromises()
+
+    expect(mocks.bulkAction).toHaveBeenLastCalledWith([1, 2], 'theme', { value: '' })
+  })
+
   it('selects banknotes, every one at once, to add to a set or delete, as in the coin gallery', async () => {
     mocks.getSets.mockResolvedValue({ data: { sets: [{ id: 3, name: 'Notas de Portugal', color: '#c9a84c', setType: 'standard' }, { id: 4, name: 'Catálogo', color: '#fff', setType: 'checklist' }] } })
     mocks.bulkAction.mockResolvedValue({ data: {} })
@@ -393,6 +424,7 @@ describe('BanknotesPage', () => {
   })
 
   it("shows only an era's banknotes when opened from the statistics', and offers the eras when there are several", async () => {
+    coinVocabulary.eraDisplay = 'era'
     mocks.route.query = { era: 'modern', from: 'stats' }
     const wrapper = mountPage()
     await flushPromises()
@@ -411,6 +443,7 @@ describe('BanknotesPage', () => {
   })
 
   it('has no era filter when every banknote is of one era', async () => {
+    coinVocabulary.eraDisplay = 'era'
     const wrapper = mountPage()
     await flushPromises()
     expect(wrapper.find('[data-testid="banknotes-era"]').exists()).toBe(false)

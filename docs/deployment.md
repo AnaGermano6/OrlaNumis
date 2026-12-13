@@ -189,7 +189,7 @@ AGENT_ALLOW_LOCAL_OUTBOUND=true
 |---|---|---|
 | `JWT_SECRET` | — | JWT signing key (**at least 32 characters**) |
 | `GIN_MODE` | debug (`release` in the published image) | Set `release` for an internet-facing deployment: it turns on the production startup checks |
-| `DB_PATH` | `./ancientcoins.db` | SQLite database file |
+| `DB_PATH` | `./orlanumis.db` | SQLite database file (`/app/data/orlanumis.db` in the image). The `ancientcoins.db` of an older version takes this name at the first start, with its `-wal`/`-shm` files; a `DB_PATH` set by hand keeps its name. An older version started on the same data afterwards needs `DB_PATH=/app/data/orlanumis.db`. |
 | `PORT` | `8080` | HTTP port |
 | `UPLOAD_DIR` | `./uploads` | Uploaded images |
 | `BACKUP_DIR` | — | Folder of the full backups (`/app/backups` in the images) |
@@ -432,7 +432,7 @@ A backup holds every user's data, password hashes and saved provider keys includ
 
 ```sh
 docker compose -f docker-compose.dev.yml stop app
-# Copy the database (ancientcoins.db plus any -wal/-shm files) and the uploads
+# Copy the database (orlanumis.db plus any -wal/-shm files) and the uploads
 # from the named volumes or bind mounts, together.
 docker compose -f docker-compose.dev.yml start app
 ```

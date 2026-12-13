@@ -1,6 +1,7 @@
-// The catalogue search's results as shown: kept to the years and the place in
-// the collection chosen beside them, in the order chosen. Numista sends them
-// page by page; these choices apply to the pages loaded.
+// The catalogue search's results as shown: kept to the place in the
+// collection chosen beside them, in the order chosen. Numista sends them page
+// by page; these choices apply to the pages loaded (the year is asked of
+// Numista itself).
 import type { CatalogSavedSearch, NumistaCatalogSearchItem, NumistaTypeHolding } from '@/api/client'
 import { formatNumistaYear } from '@/utils/numistaCatalog'
 
@@ -13,18 +14,7 @@ export const CATALOG_SORTS = ['relevance', 'yearAsc', 'yearDesc', 'name'] as con
 export type CatalogSort = typeof CATALOG_SORTS[number]
 
 export interface CatalogResultFilters {
-  yearFrom?: number
-  yearTo?: number
   status: CatalogStatus
-}
-
-/** Whether a type was issued in any year of the range (one without years is not). */
-export function issuedWithin(item: NumistaCatalogSearchItem, from?: number, to?: number): boolean {
-  if (from === undefined && to === undefined) return true
-  const first = item.minYear ?? item.maxYear
-  const last = item.maxYear ?? item.minYear
-  if (first === undefined || last === undefined) return false
-  return (from === undefined || last >= from) && (to === undefined || first <= to)
 }
 
 function statusOf(item: NumistaCatalogSearchItem, holdings: Map<number, NumistaTypeHolding>): { held: boolean; wished: boolean } {
@@ -34,7 +24,6 @@ function statusOf(item: NumistaCatalogSearchItem, holdings: Map<number, NumistaT
 
 export function filterCatalogResults(items: NumistaCatalogSearchItem[], filters: CatalogResultFilters, holdings: Map<number, NumistaTypeHolding>): NumistaCatalogSearchItem[] {
   return items.filter((item) => {
-    if (!issuedWithin(item, filters.yearFrom, filters.yearTo)) return false
     const { held, wished } = statusOf(item, holdings)
     switch (filters.status) {
       case 'held': return held
@@ -64,20 +53,14 @@ export function sortCatalogResults(items: NumistaCatalogSearchItem[], sort: Cata
   })
 }
 
-/** The earliest and the latest year of the results, for the years' slider; none without years. */
-export function catalogYearBounds(items: NumistaCatalogSearchItem[]): { min: number; max: number } | null {
-  const years = items.flatMap((item) => [item.minYear, item.maxYear]).filter((year): year is number => year !== undefined)
-  if (!years.length) return null
-  return { min: Math.min(...years), max: Math.max(...years) }
-}
-
-/** A saved search as a line: "Portugal · 100 escudos · 1970–1990". */
+/**
+ * A saved search as a line: "Portugal · 100 escudos · 1985". Its year is one
+ * (the first and the last the same); a range saved before is searched without
+ * it, so it is not shown.
+ */
 export function savedSearchLabel(search: Pick<CatalogSavedSearch, 'issuerName' | 'query' | 'yearFrom' | 'yearTo'>, souvenirLabel = ''): string {
-  const years = search.yearFrom !== undefined && search.yearTo !== undefined
-    ? search.yearFrom === search.yearTo ? formatNumistaYear(search.yearFrom) : `${formatNumistaYear(search.yearFrom)}–${formatNumistaYear(search.yearTo)}`
-    : search.yearFrom !== undefined ? `≥ ${formatNumistaYear(search.yearFrom)}`
-      : search.yearTo !== undefined ? `≤ ${formatNumistaYear(search.yearTo)}` : ''
-  return [search.issuerName, souvenirLabel, search.query, years].filter(Boolean).join(' · ')
+  const year = search.yearFrom !== undefined && search.yearFrom === search.yearTo ? formatNumistaYear(search.yearFrom) : ''
+  return [search.issuerName, souvenirLabel, search.query, year].filter(Boolean).join(' · ')
 }
 
 /** A year typed: a whole number, not 0 (there was no year 0), within -5000..3000; else none. */

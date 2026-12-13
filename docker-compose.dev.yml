@@ -22,7 +22,7 @@ services:
     image: aurearia-app:dev
     environment:
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
-      DB_PATH: /app/data/ancientcoins.db
+      DB_PATH: /app/data/orlanumis.db
       UPLOAD_DIR: /app/uploads
       BACKUP_DIR: /app/backups
       BACKUP_DIR_LABEL: ${AUREARIA_BACKUP_DIR:-~/Aurearia-backups/${COMPOSE_PROJECT_NAME}}

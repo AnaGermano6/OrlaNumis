@@ -29,24 +29,8 @@
           </template>
         </StatsBarChart>
 
-        <!-- Categories and eras only tell something when the collection has more than one. -->
-        <StatsBarChart
-          v-if="categoryItems.length > 1"
-          :title="t('stats.charts.byCategory')"
-          :items="categoryItems"
-          :fill-class="(label: string) => label"
-        >
-          <template #label="{ item }">
-            <span
-              class="badge"
-              :style="{
-                backgroundColor: colorForLabelBackground(item.label),
-                color: colorForLabel(item.label),
-                border: `1px solid ${colorForLabelBackground(item.label, 30)}`,
-              }"
-            >{{ categoryLabel(item.label) }}</span>
-          </template>
-        </StatsBarChart>
+        <!-- The themes, once a coin has one; eras only tell something when the collection has more than one. -->
+        <StatsThemes v-if="stats.byTheme?.length" :themes="stats.byTheme" />
 
         <StatsBarChart
           :title="t('stats.charts.byMaterial')"
@@ -65,7 +49,9 @@
           :fill-class="() => 'fill-grade'"
         />
 
-        <StatsEras v-if="eraItems.length > 1" :eras="stats.byEra" />
+        <!-- The eras, or each country's periods in their place (Admin › Propriedades). -->
+        <StatsEras v-if="showsEra() && eraItems.length > 1" :eras="stats.byEra" />
+        <StatsPeriods v-else-if="periodsInEraPlace() && (stats.byPeriod?.length ?? 0) > 1" :periods="stats.byPeriod ?? []" />
 
         <StatsBarChart
           v-if="stats.byRuler?.length"
@@ -82,7 +68,7 @@
           :fill-class="() => 'fill-price'"
         />
 
-        <StatsHeatMap v-if="categoryItems.length > 1 || eraItems.length > 1" ref="heatMapRef" />
+        <StatsHeatMap v-if="heatMapBy && stats.byTheme?.length" :key="heatMapBy" ref="heatMapRef" :by="heatMapBy" />
       </div>
     </div>
   </PullToRefresh>
@@ -95,15 +81,16 @@ import PullToRefresh from '@/components/PullToRefresh.vue'
 import StatsSummaryCards from '@/components/stats/StatsSummaryCards.vue'
 import StatsBarChart from '@/components/stats/StatsBarChart.vue'
 import StatsEras from '@/components/stats/StatsEras.vue'
+import StatsPeriods from '@/components/stats/StatsPeriods.vue'
+import { periodsInEraPlace, showsEra } from '@/i18n/coinVocabulary'
 import type { BarItem } from '@/components/stats/StatsBarChart.vue'
 import StatsHeatMap from '@/components/stats/StatsHeatMap.vue'
-import { colorForLabel, colorForLabelBackground } from '@/utils/categoryColor'
 import DesktopPageContext from '@/components/DesktopPageContext.vue'
 import { materialClass, materialLabel } from '@/utils/format'
 import { monetarySystemBarLabel, monetarySystemBars } from '@/utils/monetarySystems'
 import { t } from '@/i18n'
 import { priceRangeLabel } from '@/utils/priceRanges'
-import { categoryLabel } from '@/i18n/coinVocabulary'
+import StatsThemes from '@/components/stats/StatsThemes.vue'
 
 const store = useCoinsStore()
 const stats = computed(() => store.stats)
@@ -111,9 +98,6 @@ const heatMapRef = ref<InstanceType<typeof StatsHeatMap>>()
 
 const priceRangeOrder = ['Under $50', '$50 - $200', '$200 - $500', '$500 - $1K', '$1K+']
 
-const categoryItems = computed<BarItem[]>(() =>
-  stats.value?.byCategory.map((c) => ({ label: c.category, count: c.count })) ?? [],
-)
 const materialItems = computed<BarItem[]>(() =>
   stats.value?.byMaterial.map((m) => ({ label: m.material, count: m.count })) ?? [],
 )
@@ -124,6 +108,12 @@ const monetarySystems = computed(() => monetarySystemBars(stats.value?.byMonetar
 const eraItems = computed<BarItem[]>(() =>
   stats.value?.byEra?.map((e) => ({ label: e.era, count: e.count })) ?? [],
 )
+// The heat map's rows: the eras when there is more than one, or each
+// country's periods in their place; none when the era is hidden.
+const heatMapBy = computed<'era' | 'period' | null>(() => {
+  if (showsEra()) return eraItems.value.length > 1 ? 'era' : null
+  return periodsInEraPlace() && (stats.value?.byPeriod?.length ?? 0) > 1 ? 'period' : null
+})
 const rulerItems = computed<BarItem[]>(() =>
   stats.value?.byRuler?.map((r) => ({ label: r.ruler, count: r.count })) ?? [],
 )

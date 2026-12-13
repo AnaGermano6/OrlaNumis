@@ -22,7 +22,6 @@ import type {
   IntakeCommitRequest,
   IntakeCommitResponse,
   IntakeDraft,
-  LegacyMigrationResult,
   Material,
   NumistaEnrichmentRequest,
   NumistaLookupOutcome,
@@ -45,6 +44,8 @@ export const getCoins = (params?: {
   /** Only coins or only banknotes; every item when omitted. */
   kind?: CoinKind
   category?: string
+  /** Only coins of one theme. */
+  theme?: string
   era?: string
   country?: string
   /** Only coins of one face value, as written ("2 euro"). */
@@ -183,19 +184,27 @@ export const matchCategoryEra = (type: 'category' | 'era', value: string) =>
 
 export interface CoinOptionLabels {
   categories: Record<string, string>
+  themes?: Record<string, string>
   eras: Record<string, string>
 }
 
 export interface CoinOptionsResponse {
   categories: string[]
+  /** The themes a coin may have, in the admin's order. */
+  themes?: string[]
   eras: string[]
   /** Admin-defined display names keyed by locale (e.g. `pt-PT`), then by stored value. */
   labels: Record<string, CoinOptionLabels>
   /** Collection currency coin prices and values are kept in. */
   currency?: string
+  /** How the app shows the era: as it is, hidden, or with the period in its place. */
+  eraDisplay?: EraDisplay
 }
 
-/** Configured category and era choices; readable by every signed-in user. */
+/** How the app shows the era (Admin › Propriedades). */
+export type EraDisplay = 'era' | 'hidden' | 'period'
+
+/** Configured category, theme and era choices; readable by every signed-in user. */
 export const getCoinOptions = () => api.get<CoinOptionsResponse>('/coin-options')
 
 export type NumistaDataStatus =
@@ -373,9 +382,6 @@ export const updateCoinReference = (coinId: number, referenceId: number, referen
 export const deleteCoinReference = (coinId: number, referenceId: number) =>
   api.delete(`/coins/${coinId}/references/${referenceId}`)
 
-export const migrateLegacyReferences = () =>
-  api.post<LegacyMigrationResult>('/references/migrate-legacy')
-
 export const getCoinRecommendations = (coinId: number) =>
   api.get<{ recommendations: CoinRecommendation[] }>(`/coins/${coinId}/recommendations`)
 
@@ -395,13 +401,14 @@ export const listCatalogs = async () => {
 export const bulkAction = (
   coinIds: number[],
   action: string,
-  opts?: { setId?: number }
+  opts?: { setId?: number; value?: string }
 ) => {
-  const payload: { coinIds: number[]; action: string; setId?: number } = {
+  const payload: { coinIds: number[]; action: string; setId?: number; value?: string } = {
     coinIds,
     action,
   }
   if (opts?.setId !== undefined) payload.setId = opts.setId
+  if (opts?.value !== undefined) payload.value = opts.value
   return api.post<{ message: string; affected: number; coins?: Coin[] }>('/coins/bulk', payload)
 }
 
@@ -442,13 +449,17 @@ export async function lookupCoin(
 
 
 // Images
-export const uploadImage = (coinId: number, file: File, imageType: string, isPrimary: boolean, circleClip?: boolean) => {
+/** `credit`, when given, says where the photo comes from; the server adds it to the coin's notes. */
+export const uploadImage = (coinId: number, file: File, imageType: string, isPrimary: boolean, circleClip?: boolean, credit?: string) => {
   const formData = new FormData()
   formData.append('image', file)
   formData.append('imageType', imageType)
   formData.append('isPrimary', String(isPrimary))
   if (circleClip) {
     formData.append('circleClip', 'true')
+  }
+  if (credit) {
+    formData.append('credit', credit)
   }
   return api.post<CoinImage>(`/coins/${coinId}/images`, formData)
 }
@@ -542,6 +553,15 @@ export interface CoinEraCount {
 
 /** The collection's eras (not the wishlist's), of its coins or its banknotes, the most common first. */
 export const getCoinEras = (kind: CoinKind) => api.get<CoinEraCount[]>('/coins/eras', { params: { kind } })
+
+/** A theme of the collection with how many of its coins (or banknotes) have it. */
+export interface CoinThemeCount {
+  theme: string
+  count: number
+}
+
+/** The collection's themes (not the wishlist's), of its coins or its banknotes, the most common first. */
+export const getCoinThemes = (kind: CoinKind) => api.get<CoinThemeCount[]>('/coins/themes', { params: { kind } })
 
 /** Face values of the collection (not the wishlist) with coin counts, the most common first. */
 export const getCoinDenominations = (kind?: CoinKind) => api.get<CoinDenominationCount[]>('/coins/denominations', kind ? { params: { kind } } : undefined)

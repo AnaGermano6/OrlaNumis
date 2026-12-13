@@ -47,7 +47,7 @@ and update the tables below from `docs/openapi.json`.
 | `GET` | `/coin-catalogue/joint-issues` | Joint issues of the euro area |
 | `PUT` | `/coin-catalogue/overrides` | Hide a coin of the catalogue, or join it to another |
 | `DELETE` | `/coin-catalogue/overrides` | Show a coin of the catalogue again |
-| `GET` | `/coin-options` | Get coin category and era options |
+| `GET` | `/coin-options` | Get coin category and era options, and how the era is shown (`eraDisplay`) |
 | `GET` | `/coin-photos/search` | Search real coin photos |
 | `GET` | `/coin-releases` | List new and upcoming coins |
 | `GET` | `/coin-releases/numista-type` | Find the Numista type of a new coin |
@@ -84,7 +84,7 @@ and update the tables below from `docs/openapi.json`.
 | `GET` | `/coins/{id}/wishlist-matches` | Find a collection coin on the wishlist |
 | `GET` | `/exchange-rates` | Get exchange rates |
 | `GET` | `/stats` | Get collection statistics |
-| `GET` | `/stats/distribution` | Get collection distribution |
+| `GET` | `/stats/distribution` | Get collection distribution (era × theme, or `?by=period`: period × theme) |
 | `GET` | `/suggestions` | Get autocomplete suggestions |
 
 ## Images
@@ -105,7 +105,6 @@ and update the tables below from `docs/openapi.json`.
 | `POST` | `/coins/{id}/references` | Create coin reference |
 | `PUT` | `/coins/{id}/references/{referenceId}` | Update coin reference |
 | `DELETE` | `/coins/{id}/references/{referenceId}` | Delete coin reference |
-| `POST` | `/references/migrate-legacy` | Migrate legacy references |
 
 ## Analysis
 

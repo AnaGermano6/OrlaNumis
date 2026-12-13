@@ -13,7 +13,7 @@ func TestValidateExplorationDatabasePath(t *testing.T) {
 	if err := validateExplorationDatabasePath(valid, root); err != nil {
 		t.Fatalf("ephemeral path rejected: %v", err)
 	}
-	for _, unsafe := range []string{"", "ancientcoins.db", filepath.Join(root, "..", "production.db")} {
+	for _, unsafe := range []string{"", "orlanumis.db", "ancientcoins.db", filepath.Join(root, "..", "production.db")} {
 		if err := validateExplorationDatabasePath(unsafe, root); err == nil {
 			t.Fatalf("unsafe path accepted: %q", unsafe)
 		}

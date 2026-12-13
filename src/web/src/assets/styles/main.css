@@ -291,6 +291,15 @@
   background: rgba(192, 57, 43, 0.35);
 }
 
+/* A button that cannot be used looks it, and does not light up under the pointer. */
+.btn:disabled,
+.btn[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: not-allowed;
+  filter: none;
+  box-shadow: none;
+}
+
 .btn-sm {
   padding: 0.4rem 0.8rem;
   font-size: 0.8rem;

@@ -67,6 +67,12 @@ func loadAppVersion() string {
 func main() {
 	cfg := config.Load()
 
+	// The database of an older version (ancientcoins.db) takes its new
+	// name before anything opens it.
+	if err := database.MoveLegacyDatabase(cfg.DBPath); err != nil {
+		log.Fatalf("Could not rename the database: %v", err)
+	}
+
 	docs.SwaggerInfo.Version = loadAppVersion()
 
 	// A backup restored from the admin pages replaces the database and the

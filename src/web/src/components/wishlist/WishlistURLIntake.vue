@@ -55,10 +55,8 @@
             <input v-model.trim="draft.name" class="form-input" maxlength="200" required />
           </label>
           <label class="form-group">
-            <span>{{ t('collection.menu.category') }}</span>
-            <select v-model="draft.category" class="form-input">
-              <option v-for="category in categoryOptions" :key="category" :value="category">{{ categoryLabel(category) }}</option>
-            </select>
+            <span>{{ t('coinFields.theme') }}</span>
+            <ThemeSelect v-model="draft.theme" />
           </label>
           <label class="form-group">
             <span>{{ t('coinFields.era') }}</span>
@@ -154,7 +152,8 @@ import type { Category, CoinMutationPayload, Material, WishlistURLAnalysis, Wish
 import { useCoinOptions } from '@/composables/useCoinOptions'
 import { materialLabel } from '@/utils/format'
 import { t } from '@/i18n'
-import { categoryLabel, eraLabel } from '@/i18n/coinVocabulary'
+import { eraLabel } from '@/i18n/coinVocabulary'
+import ThemeSelect from '@/components/coin/ThemeSelect.vue'
 
 const props = withDefaults(defineProps<{
   embedded?: boolean
@@ -178,6 +177,7 @@ type DraftKey = typeof textFields[number]['key']
 type Draft = Record<DraftKey, string> & {
   name: string
   category: Category
+  theme: string
   era: string
   material: string
   weightGrams: string
@@ -206,7 +206,7 @@ const draft = reactive<Draft>(emptyDraft())
 
 function emptyDraft(): Draft {
   return {
-    name: '', category: 'Other', era: '', ruler: '', denomination: '', material: 'Other',
+    name: '', category: 'Other', theme: '', era: '', ruler: '', denomination: '', material: 'Other',
     mint: '', dateRange: '', grade: '', rarityRating: '', weightGrams: '', diameterMm: '',
     currentValue: '', listingStatus: '', references: '',
     obverseInscription: '', obverseDescription: '', reverseInscription: '',
@@ -323,6 +323,7 @@ async function confirmCreate() {
   const payload: CoinMutationPayload = {
     name: draft.name,
     category: draft.category,
+    theme: draft.theme || undefined,
     era: draft.era,
     ruler: draft.ruler,
     denomination: draft.denomination,

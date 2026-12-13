@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"fmt"
+	"html"
 	"io"
 	"net/http"
 	"regexp"
@@ -25,7 +26,73 @@ const (
 	maxBodyReadBytes = 512 * 1024 // 512KB
 )
 
-var soldHTMLPattern = regexp.MustCompile(`(?i)>\s*sold\s*<`)
+// soldHTMLPattern is a word alone in an element: "<span>Sold</span>", "<div>Esgotado</div>",
+// "<p>Vendu</p>" (a menu's "Esgotados" or "Sold items" is not).
+var soldHTMLPattern = regexp.MustCompile(`(?i)>\s*(sold|sold out|vendido|vendida|esgotado|esgotada|agotado|agotada|vendu|vendue|épuisé|épuisée|ausverkauft|verkauft)\s*<`)
+
+// productAvailabilityPattern is a product's availability in the structured
+// data most shops put in their pages (schema.org in JSON-LD or microdata,
+// Open Graph's product:availability), whatever the page's language.
+var productAvailabilityPattern = regexp.MustCompile(`(?i)schema\.org/(instock|limitedavailability|onlineonly|instoreonly|preorder|presale|outofstock|soldout|discontinued)\b|product:availability"\s+content="(in stock|instock|available for order|preorder|out of stock|oos|outofstock|discontinued)"`)
+
+// soldIndicators say a listing is sold or gone, in English, Portuguese,
+// Spanish, French and German.
+var soldIndicators = []string{
+	"status: sold", // VCoins and others
+	"this item is sold",
+	"no longer available",
+	"item has been sold",
+	"sold out",
+	"out of stock",
+	// Portuguese
+	"produto esgotado", "artigo esgotado", "sem stock", "fora de stock", "esgotado temporariamente",
+	"já foi vendido", "já não está disponível", "produto indisponível", "artigo vendido",
+	// Spanish
+	"producto agotado", "artículo agotado", "sin stock", "fuera de stock", "ya no está disponible", "artículo vendido",
+	// French
+	"rupture de stock", "produit épuisé", "article vendu", "n'est plus disponible", "plus disponible à la vente",
+	// German
+	"nicht mehr verfügbar", "nicht vorrätig", "nicht lieferbar",
+}
+
+// availIndicators say a listing can be bought (lower confidence than a sold one).
+var availIndicators = []string{
+	"add to cart",
+	"add to basket",
+	"buy now",
+	"available for purchase",
+	"in stock",
+	// Portuguese
+	"adicionar ao carrinho", "adicionar ao cesto", "comprar agora", "em stock",
+	// Spanish
+	"añadir al carrito", "añadir a la cesta", "agregar al carrito", "comprar ahora", "en stock",
+	// French
+	"ajouter au panier", "acheter maintenant",
+	// German
+	"in den warenkorb", "jetzt kaufen", "auf lager", "sofort lieferbar",
+}
+
+// productAvailability reads what the page's product data says: "available",
+// "unavailable", or "" when it says nothing or says both (a page listing
+// other products too).
+func productAvailability(bodyLower string) string {
+	available, unavailable := false, false
+	for _, match := range productAvailabilityPattern.FindAllStringSubmatch(bodyLower, -1) {
+		switch value := match[1] + match[2]; value {
+		case "outofstock", "soldout", "discontinued", "out of stock", "oos":
+			unavailable = true
+		default:
+			available = true
+		}
+	}
+	switch {
+	case unavailable && !available:
+		return "unavailable"
+	case available && !unavailable:
+		return "available"
+	}
+	return ""
+}
 
 // URLCheckResult holds the outcome of checking a single URL.
 type URLCheckResult struct {
@@ -133,21 +200,26 @@ func (s *AvailabilityService) CheckURL(url string) (*URLCheckResult, error) {
 		return result, nil
 	}
 
-	bodyLower := strings.ToLower(string(bodyBytes))
+	// Accents may be written as entities ("esgotad&atilde;o", "&eacute;puis&eacute;").
+	bodyLower := strings.ToLower(html.UnescapeString(string(bodyBytes)))
+
+	// The product's own data first: the same in every language.
+	switch productAvailability(bodyLower) {
+	case "unavailable":
+		result.Status = "unavailable"
+		result.Reason = "Product data says out of stock or sold"
+		return result, nil
+	case "available":
+		result.Status = "available"
+		result.Reason = "Product data says in stock"
+		return result, nil
+	}
 
 	// Check for strong sold indicators.
 	if soldHTMLPattern.MatchString(bodyLower) {
 		result.Status = "unavailable"
 		result.Reason = "Detected as sold/unavailable"
 		return result, nil
-	}
-
-	soldIndicators := []string{
-		"status: sold", // VCoins and others
-		"this item is sold",
-		"no longer available",
-		"item has been sold",
-		"sold out",
 	}
 
 	for _, indicator := range soldIndicators {
@@ -159,14 +231,6 @@ func (s *AvailabilityService) CheckURL(url string) (*URLCheckResult, error) {
 	}
 
 	// Check for availability indicators (lower confidence, but helpful)
-	availIndicators := []string{
-		"add to cart",
-		"add to basket",
-		"buy now",
-		"available for purchase",
-		"in stock",
-	}
-
 	hasAvailIndicator := false
 	for _, indicator := range availIndicators {
 		if strings.Contains(bodyLower, indicator) {

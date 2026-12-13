@@ -125,7 +125,7 @@ func TestRetireOldCatalogsRemovesUnusedOnesOnce(t *testing.T) {
 		}
 		return out
 	}
-	if got := strings.Join(codes(), " "); got != "KM NGC Numista Pick REDBOOK Y" {
+	if got := strings.Join(codes(), " "); got != "KM Numista Pick Y" {
 		t.Fatalf("registered at start = %s", got)
 	}
 
@@ -153,7 +153,7 @@ func TestRetireOldCatalogsRemovesUnusedOnesOnce(t *testing.T) {
 	if err := retireOldCatalogs(DB); err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.Join(codes(), " "); got != "KM NGC Numista Pick REDBOOK RIC Y" {
+	if got := strings.Join(codes(), " "); got != "KM Numista Pick RIC Y" {
 		t.Fatalf("after retiring = %s", got)
 	}
 	if err := DB.Create(&models.CatalogRegistry{Catalog: "SNG", DisplayName: "SNG", Era: models.EraAncient}).Error; err != nil {
@@ -162,7 +162,71 @@ func TestRetireOldCatalogsRemovesUnusedOnesOnce(t *testing.T) {
 	if err := retireOldCatalogs(DB); err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.Join(codes(), " "); got != "KM NGC Numista Pick REDBOOK RIC SNG Y" {
+	if got := strings.Join(codes(), " "); got != "KM Numista Pick RIC SNG Y" {
 		t.Fatalf("registered again = %s", got)
+	}
+}
+
+// A database the first retirement already went over loses the Red Book and
+// NGC's certificates, when no coin cites them, and keeps the ancient
+// catalogues the admin registered again; the next start changes nothing.
+func TestRetireOldCatalogsRemovesTheRedBookAndNGCLater(t *testing.T) {
+	Connect(filepath.Join(t.TempDir(), "catalogs.db"))
+	sqlDB, _ := DB.DB()
+	t.Cleanup(func() { sqlDB.Close() })
+	codes := func() string {
+		var entries []models.CatalogRegistry
+		if err := DB.Order("catalog").Find(&entries).Error; err != nil {
+			t.Fatal(err)
+		}
+		out := []string{}
+		for _, entry := range entries {
+			out = append(out, entry.Catalog)
+		}
+		return strings.Join(out, " ")
+	}
+
+	for _, code := range []string{"REDBOOK", "NGC", "RIC"} {
+		if err := DB.Create(&models.CatalogRegistry{Catalog: code, DisplayName: code, Era: models.EraModern}).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := DB.Save(&models.AppSetting{Key: retiredCatalogsVersionKey, Value: "1"}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := retireOldCatalogs(DB); err != nil {
+		t.Fatal(err)
+	}
+	if got := codes(); got != "KM Numista Pick RIC Y" {
+		t.Fatalf("after the second retirement = %s", got)
+	}
+
+	// One cited by a coin stays.
+	user := models.User{Username: "collector", Email: "collector@example.test"}
+	if err := DB.Create(&user).Error; err != nil {
+		t.Fatal(err)
+	}
+	coin := models.Coin{Name: "1 dollar", UserID: user.ID}
+	if err := DB.Create(&coin).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := DB.Create(&models.CatalogRegistry{Catalog: "NGC", DisplayName: "NGC", Era: models.EraModern}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := DB.Create(&models.CoinReference{CoinID: coin.ID, Catalog: "ngc", Number: "6379244-002"}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := DB.Save(&models.AppSetting{Key: retiredCatalogsVersionKey, Value: "1"}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := retireOldCatalogs(DB); err != nil {
+		t.Fatal(err)
+	}
+	if got := codes(); got != "KM NGC Numista Pick RIC Y" {
+		t.Fatalf("cited = %s", got)
+	}
+	var marker models.AppSetting
+	if err := DB.First(&marker, "key = ?", retiredCatalogsVersionKey).Error; err != nil || marker.Value != "2" {
+		t.Fatalf("marker = %q, %v", marker.Value, err)
 	}
 }

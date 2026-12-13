@@ -20,6 +20,8 @@ export default {
   purchaseLocation: 'Purchase Location',
   weightG: 'Weight (g)',
   category: 'Category',
+  theme: 'Theme',
+  noTheme: 'No theme',
   dateRange: 'Date Range',
   obverseInscription: 'Obverse Inscription',
   reverseInscription: 'Reverse Inscription',

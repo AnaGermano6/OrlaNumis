@@ -2,10 +2,10 @@ export default {
   insights: 'Collection Insights',
   backToStats: 'Back to Stats',
   charts: {
-    byCoinType: 'By Coin Type',
+    byPeriod: 'By period',
     byEra: 'By Era',
     topRulers: 'Top Rulers',
-    byCategory: 'By Category',
+    byTheme: 'By Theme',
     byMonetarySystem: 'By Monetary System',
     otherMonetarySystems: { one: 'One other system', other: '{count} other systems' },
     byMaterial: 'By Material',
@@ -50,7 +50,6 @@ export default {
       country: 'Country missing',
       monetarySystem: 'Monetary system missing',
       mint: 'Mint missing',
-      category: 'Category missing',
       material: 'Material missing',
       grade: 'Grade missing',
       noImage: 'No photo',
@@ -74,11 +73,17 @@ export default {
       aiCoverage: 'AI Coverage',
     },
   },
+  periods: {
+    hint: "Each country's periods, as uCoin divides them. Click one to see its coins.",
+    open: 'See the coins of {period}',
+    showAll: { one: 'Show {count} more period', other: 'Show {count} more periods' },
+  },
   heatMap: {
+    byPeriod: "Each country's periods, crossed with their coins' themes.",
     title: 'Collection Distribution',
     aria: 'Collection distribution heat map',
-    cell: '{era} / {category}: {count} coins',
-    empty: 'Add coins with era and category to see distribution.',
+    cell: '{era} / {theme}: {count} coins',
+    empty: 'Add coins with an era and a theme to see distribution.',
   },
   summary: {
     coinsOwned: 'Coins Owned',
@@ -128,6 +133,10 @@ export default {
     beforeShort: '<{year}',
     beforeHint: 'Before {year}: {count}',
     hint: '{from}–{to}: {count}',
+  },
+  themes: {
+    hint: 'Tap a theme to see its coins and banknotes.',
+    open: 'Show only the “{theme}” theme',
   },
   eras: {
     hint: 'Tap an era to see its coins and banknotes.',

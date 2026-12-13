@@ -61,6 +61,28 @@ export const getAppSettingDefaults = () => api.get<AppSettings>('/admin/settings
 export const updateAppSettings = (settings: { key: string; value: string }[]) =>
   api.put('/admin/settings', settings)
 
+/** How many coins (of every user, the wishlist's too) hold one category, theme or era value. */
+export interface CoinPropertyCount {
+  value: string
+  count: number
+}
+
+export type CoinProperty = 'category' | 'theme' | 'era'
+
+/** One theme or era taken out of the list, and where its coins go ('' leaves them unset). */
+export interface CoinPropertyMove {
+  property: CoinProperty
+  from: string
+  to: string
+}
+
+export const getCoinPropertyUsage = () =>
+  api.get<{ categories: CoinPropertyCount[]; themes?: CoinPropertyCount[]; eras: CoinPropertyCount[] }>('/admin/coin-properties/usage')
+
+/** Save the option list first: the coins can only move to an option they may have. */
+export const moveCoinProperty = (move: CoinPropertyMove) =>
+  api.post<{ moved: number }>('/admin/coin-properties/move', move)
+
 /** Which version runs, the latest released one (with its Markdown notes) and whether Watchtower can update the container. */
 export interface UpdateStatus {
   current: string

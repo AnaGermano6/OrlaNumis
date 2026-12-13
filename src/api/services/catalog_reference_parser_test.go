@@ -120,8 +120,8 @@ func TestParseCatalogReferenceText_ConfidenceTable(t *testing.T) {
 
 // TestParseCatalogReferenceText_NeverEmitsVolumeZeroSentinel asserts FR-019:
 // the shared helper must never emit the "0" placeholder volume itself. That
-// substitution is migration-specific policy that lives only in
-// ReferenceMigrationService.parseLegacyReference.
+// substitution was policy of the legacy reference migration (since removed),
+// not of the helper.
 func TestParseCatalogReferenceText_NeverEmitsVolumeZeroSentinel(t *testing.T) {
 	registry := catalogParserTestRegistry()
 
@@ -145,8 +145,7 @@ func TestParseCatalogReferenceText_NeverEmitsVolumeZeroSentinel(t *testing.T) {
 }
 
 // TestParseCatalogReferenceText_NotFoundCases covers the "not found" branches
-// used by ReferenceMigrationService to reconstruct its own journal messages:
-// empty input, unrecognized catalog alias, catalog not in registry, and
+// (the reasons a reference is not read): empty input, unrecognized catalog alias, catalog not in registry, and
 // (volume not required) no number found.
 func TestParseCatalogReferenceText_NotFoundCases(t *testing.T) {
 	registry := catalogParserTestRegistry()
@@ -252,8 +251,7 @@ func TestParseCatalogReferenceText_ReasonOKOnSuccess(t *testing.T) {
 
 // TestParseCatalogReferenceText_MultiReferenceRawText asserts the shared
 // helper's RawText only reflects the segment before the first ";", matching
-// the origin-text logic ReferenceMigrationService relies on for its journal
-// messages.
+// the origin text of a reference.
 func TestParseCatalogReferenceText_MultiReferenceRawText(t *testing.T) {
 	registry := catalogParserTestRegistry()
 

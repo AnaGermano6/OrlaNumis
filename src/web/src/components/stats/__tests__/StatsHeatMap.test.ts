@@ -3,14 +3,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import StatsHeatMap from '@/components/stats/StatsHeatMap.vue'
 
 const mockGetDistribution = vi.fn()
-const mockPush = vi.fn()
+const mockOpenGallery = vi.fn()
 
 vi.mock('@/api/client', () => ({
-  getDistribution: () => mockGetDistribution(),
+  getDistribution: (by?: string) => mockGetDistribution(by),
 }))
 
-vi.mock('vue-router', () => ({
-  useRouter: () => ({ push: mockPush }),
+vi.mock('@/composables/useOpenGallery', () => ({
+  useOpenGallery: () => mockOpenGallery,
 }))
 
 function exposedFetchDistribution(wrapper: ReturnType<typeof mount>): Promise<void> {
@@ -20,13 +20,13 @@ function exposedFetchDistribution(wrapper: ReturnType<typeof mount>): Promise<vo
 describe('StatsHeatMap', () => {
   beforeEach(() => {
     mockGetDistribution.mockReset()
-    mockPush.mockReset()
+    mockOpenGallery.mockReset()
     mockGetDistribution.mockResolvedValue({
       data: {
         cells: [
-          { era: 'ancient', category: 'Roman', count: 3 },
-          { era: 'ancient', category: 'Greek', count: 0 },
-          { era: 'medieval', category: 'Byzantine', count: 1 },
+          { era: 'modern', theme: 'Sport', count: 3 },
+          { era: 'modern', theme: 'Fauna', count: 0 },
+          { era: 'medieval', theme: 'History', count: 1 },
         ],
       },
     })
@@ -42,21 +42,21 @@ describe('StatsHeatMap', () => {
 
     expect(mockGetDistribution).toHaveBeenCalledTimes(2)
     expect(wrapper.text()).toContain('Collection Distribution')
-    expect(wrapper.text()).toContain('Roman')
-    expect(wrapper.text()).toContain('Greek')
-    expect(wrapper.text()).toContain('ancient')
-    expect(wrapper.find('[title="ancient / Roman: 3 coins"]').text()).toBe('3')
-    expect(wrapper.find('[title="medieval / Byzantine: 1 coins"]').text()).toBe('1')
+    expect(wrapper.text()).toContain('Sport')
+    expect(wrapper.text()).toContain('Fauna')
+    expect(wrapper.text()).toContain('modern')
+    expect(wrapper.find('[title="modern / Sport: 3 coins"]').text()).toBe('3')
+    expect(wrapper.find('[title="medieval / History: 1 coins"]').text()).toBe('1')
   })
 
-  it('navigates to the category filter when a populated heatmap cell is clicked', async () => {
+  it('opens the gallery with the era and theme filters when a populated heatmap cell is clicked', async () => {
     const wrapper = mount(StatsHeatMap)
 
     await exposedFetchDistribution(wrapper)
     await flushPromises()
-    await wrapper.find('[title="ancient / Roman: 3 coins"]').trigger('click')
+    await wrapper.find('[title="modern / Sport: 3 coins"]').trigger('click')
 
-    expect(mockPush).toHaveBeenCalledWith({ path: '/', query: { category: 'Roman' } })
+    expect(mockOpenGallery).toHaveBeenCalledWith({ era: 'modern', theme: 'Sport' })
   })
 
   it('does not navigate when an empty heatmap cell is clicked', async () => {
@@ -64,8 +64,28 @@ describe('StatsHeatMap', () => {
 
     await exposedFetchDistribution(wrapper)
     await flushPromises()
-    await wrapper.find('[title="ancient / Greek: 0 coins"]').trigger('click')
+    await wrapper.find('[title="modern / Fauna: 0 coins"]').trigger('click')
 
-    expect(mockPush).not.toHaveBeenCalled()
+    expect(mockOpenGallery).not.toHaveBeenCalled()
+  })
+
+  it('crosses each period of each country with the themes, and opens both filters', async () => {
+    mockGetDistribution.mockResolvedValue({
+      data: {
+        cells: [
+          { era: '', country: 'Portugal', period: 'União Europeia (Euro)', theme: 'Sport', count: 4 },
+          { era: '', country: 'Reino Unido', period: 'Rainha Isabel II', theme: 'Fauna', count: 2 },
+        ],
+      },
+    })
+    const wrapper = mount(StatsHeatMap, { props: { by: 'period' } })
+    await flushPromises()
+
+    expect(mockGetDistribution).toHaveBeenCalledWith('period')
+    expect(wrapper.text()).toContain('Rainha Isabel II')
+    expect(wrapper.find('[title="Rainha Isabel II · Reino Unido"]').exists()).toBe(true)
+    await wrapper.find('[title="União Europeia (Euro) · Portugal / Sport: 4 coins"]').trigger('click')
+
+    expect(mockOpenGallery).toHaveBeenCalledWith({ country: 'Portugal', period: 'União Europeia (Euro)', theme: 'Sport' })
   })
 })

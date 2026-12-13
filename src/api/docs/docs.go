@@ -439,7 +439,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "The backup's zip: manifest.json, the database (database/ancientcoins.db) and every upload (uploads/…). It holds every user's data, password hashes included: keep it safe. Admin only.",
+                "description": "The backup's zip: manifest.json, the database (database/orlanumis.db; database/ancientcoins.db in a backup of an older version) and every upload (uploads/…). It holds every user's data, password hashes included: keep it safe. Admin only.",
                 "produces": [
                     "application/zip"
                 ],
@@ -793,6 +793,88 @@ const docTemplate = `{
                 }
             }
         },
+        "/admin/coin-properties/move": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Gives every coin of every user that has the category, theme or era \"from\" the value \"to\", after the option was renamed or taken out of the list (save the list first: \"to\" must be an option a coin may have, or empty to leave it unset). The coins' update time is left alone. Admin only.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Admin"
+                ],
+                "summary": "Move coins to another category, theme or era",
+                "parameters": [
+                    {
+                        "description": "What to move",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handlers.CoinPropertyMoveRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.CoinPropertyMoveResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/coin-properties/usage": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Counts the coins of every user, the wishlist's too, by category, by theme and by era, the most used first, so Admin › Propriedades can show which options are in use. Admin only.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Admin"
+                ],
+                "summary": "Coins by category, theme and era",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.CoinPropertyUsageResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/admin/collection-currency": {
             "post": {
                 "security": [
@@ -943,7 +1025,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns recent in-memory application logs, optionally filtered by level. Admin only.",
+                "description": "Returns the recent application logs (in memory, with the warnings and errors kept from before the last restart) and the AI agent's, optionally only those of a level and above. Admin only.",
                 "produces": [
                     "application/json"
                 ],
@@ -968,7 +1050,7 @@ const docTemplate = `{
                             "error"
                         ],
                         "type": "string",
-                        "description": "Filter by log level",
+                        "description": "Only this level and those above it",
                         "name": "level",
                         "in": "query"
                     }
@@ -3877,14 +3959,14 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns the admin-configured category and era choices with translated display names, and the collection currency (EUR, USD, GBP…) coin prices and values are kept in",
+                "description": "Returns the admin-configured category, theme and era choices with translated display names, and the collection currency (EUR, USD, GBP…) coin prices and values are kept in",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "Coins"
                 ],
-                "summary": "Get coin category and era options",
+                "summary": "Get coin category, theme and era options",
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -4145,6 +4227,12 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
+                        "description": "Filter by theme, one of the admin-configured themes",
+                        "name": "theme",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
                         "description": "Filter by era (ancient, medieval, modern)",
                         "name": "era",
                         "in": "query"
@@ -4163,7 +4251,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "Filter by face value, as written (\\",
+                        "description": "Filter by face value, however each coin writes it (\\",
                         "name": "denomination",
                         "in": "query"
                     },
@@ -4402,7 +4490,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Performs a bulk action (set, delete, export) on selected coins.",
+                "description": "Performs a bulk action on selected coins: set (add them to a set), delete, export, grade (give them one grade: UNC, AU, XF, VF, F, VG, G, BNC, PRF or P, \"\" for none) or theme (one of Admin › Propriedades' themes, \"\" for none).",
                 "consumes": [
                     "application/json"
                 ],
@@ -4546,7 +4634,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns each face value of the user's collection coins (excluding the wishlist), as written, with how many coins have it, the most common first.",
+                "description": "Returns each face value of the user's collection coins (excluding the wishlist) with how many coins have it, the most common first; one written in more than one way (\"2 euro\", \"2 Euros\") is listed once, as most of its coins write it, and the coin list's face value filter keeps all of them.",
                 "produces": [
                     "application/json"
                 ],
@@ -5647,6 +5735,58 @@ const docTemplate = `{
                 }
             }
         },
+        "/coins/themes": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns each theme of the user's collection coins (excluding the wishlist) with how many coins have it, the most common first; the coin list takes one as its theme filter.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Coins"
+                ],
+                "summary": "List collection themes",
+                "parameters": [
+                    {
+                        "enum": [
+                            "coin",
+                            "banknote"
+                        ],
+                        "type": "string",
+                        "description": "Only coins or only banknotes (every item when omitted)",
+                        "name": "kind",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/repository.ThemeCount"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/coins/wishlist-filters": {
             "get": {
                 "security": [
@@ -6259,6 +6399,12 @@ const docTemplate = `{
                         "default": "false",
                         "description": "Clip to circular transparent PNG",
                         "name": "circleClip",
+                        "in": "formData"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Where the photo comes from, added to the coin's notes (at most 500 characters)",
+                        "name": "credit",
                         "in": "formData"
                     }
                 ],
@@ -10042,43 +10188,6 @@ const docTemplate = `{
                 }
             }
         },
-        "/references/migrate-legacy": {
-            "post": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Migrates legacy rarity_rating text to structured CoinReference records for the authenticated user's coins. Non-destructive operation.",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Coin References"
-                ],
-                "summary": "Migrate legacy references",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.MigrationResultDTO"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    }
-                }
-            }
-        },
         "/scrape-image": {
             "get": {
                 "security": [
@@ -11837,7 +11946,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns era × category counts for the heat map visualization.",
+                "description": "Returns era × theme counts for the heat map visualization (the coins with an era and a theme), or with by=period each period of each country × theme (the coins with a period and a theme).",
                 "produces": [
                     "application/json"
                 ],
@@ -11845,6 +11954,19 @@ const docTemplate = `{
                     "Coins"
                 ],
                 "summary": "Get collection distribution",
+                "parameters": [
+                    {
+                        "enum": [
+                            "era",
+                            "period"
+                        ],
+                        "type": "string",
+                        "default": "era",
+                        "description": "The heat map's rows",
+                        "name": "by",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -12577,6 +12699,10 @@ const docTemplate = `{
                 },
                 "setId": {
                     "type": "integer"
+                },
+                "value": {
+                    "description": "Value is the grade or the theme of the grade and theme actions (\"\" takes it away).",
+                    "type": "string"
                 }
             }
         },
@@ -13061,6 +13187,11 @@ const docTemplate = `{
                     "type": "string",
                     "maxLength": 300
                 },
+                "theme": {
+                    "description": "Theme is one of Admin › Propriedades' themes, or empty.",
+                    "type": "string",
+                    "maxLength": 64
+                },
                 "vendorInvoice": {
                     "type": "string",
                     "maxLength": 200
@@ -13177,6 +13308,12 @@ const docTemplate = `{
                     "additionalProperties": {
                         "type": "string"
                     }
+                },
+                "themes": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
                 }
             }
         },
@@ -13194,6 +13331,16 @@ const docTemplate = `{
                     "type": "string",
                     "example": "EUR"
                 },
+                "eraDisplay": {
+                    "description": "EraDisplay is how the app shows the era: as a property of its own,\nhidden, or with the coin's period in its place (the default).",
+                    "type": "string",
+                    "enum": [
+                        "era",
+                        "hidden",
+                        "period"
+                    ],
+                    "example": "period"
+                },
                 "eras": {
                     "type": "array",
                     "items": {
@@ -13204,6 +13351,71 @@ const docTemplate = `{
                     "type": "object",
                     "additionalProperties": {
                         "$ref": "#/definitions/handlers.CoinOptionLabels"
+                    }
+                },
+                "themes": {
+                    "description": "Themes are the themes a coin may have (Admin › Propriedades), in order.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "handlers.CoinPropertyMoveRequest": {
+            "type": "object",
+            "required": [
+                "property"
+            ],
+            "properties": {
+                "from": {
+                    "type": "string",
+                    "example": "Sport"
+                },
+                "property": {
+                    "type": "string",
+                    "enum": [
+                        "category",
+                        "theme",
+                        "era"
+                    ],
+                    "example": "theme"
+                },
+                "to": {
+                    "description": "To is empty to leave the theme or era unset.",
+                    "type": "string",
+                    "example": "Sports"
+                }
+            }
+        },
+        "handlers.CoinPropertyMoveResponse": {
+            "type": "object",
+            "properties": {
+                "moved": {
+                    "type": "integer",
+                    "example": 3
+                }
+            }
+        },
+        "handlers.CoinPropertyUsageResponse": {
+            "type": "object",
+            "properties": {
+                "categories": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/repository.PropertyCount"
+                    }
+                },
+                "eras": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/repository.PropertyCount"
+                    }
+                },
+                "themes": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/repository.PropertyCount"
                     }
                 }
             }
@@ -13590,6 +13802,11 @@ const docTemplate = `{
                 "signatures": {
                     "type": "string",
                     "maxLength": 300
+                },
+                "theme": {
+                    "description": "Theme is one of Admin › Propriedades' themes, or empty for none.",
+                    "type": "string",
+                    "maxLength": 64
                 },
                 "vendorInvoice": {
                     "type": "string",
@@ -14331,23 +14548,6 @@ const docTemplate = `{
                 "message": {
                     "type": "string",
                     "example": "Operation successful"
-                }
-            }
-        },
-        "handlers.MigrationResultDTO": {
-            "type": "object",
-            "properties": {
-                "failed": {
-                    "type": "integer",
-                    "example": 3
-                },
-                "skipped": {
-                    "type": "integer",
-                    "example": 45
-                },
-                "succeeded": {
-                    "type": "integer",
-                    "example": 12
                 }
             }
         },
@@ -15858,6 +16058,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "category": {
+                    "description": "Category is kept but no longer shown (every coin was Modern); see Theme.",
                     "maxLength": 64,
                     "allOf": [
                         {
@@ -16090,6 +16291,11 @@ const docTemplate = `{
                 },
                 "sourceAlertCandidateId": {
                     "type": "integer"
+                },
+                "theme": {
+                    "description": "Theme is what the coin shows or celebrates (Sport, Animals…), one of\nAdmin › Propriedades' themes, or empty.",
+                    "type": "string",
+                    "maxLength": 64
                 },
                 "updatedAt": {
                     "type": "string"
@@ -18185,13 +18391,19 @@ const docTemplate = `{
         "repository.DistributionCell": {
             "type": "object",
             "properties": {
-                "category": {
-                    "type": "string"
-                },
                 "count": {
                     "type": "integer"
                 },
+                "country": {
+                    "type": "string"
+                },
                 "era": {
+                    "type": "string"
+                },
+                "period": {
+                    "type": "string"
+                },
+                "theme": {
                     "type": "string"
                 }
             }
@@ -18243,6 +18455,17 @@ const docTemplate = `{
                 }
             }
         },
+        "repository.PropertyCount": {
+            "type": "object",
+            "properties": {
+                "count": {
+                    "type": "integer"
+                },
+                "value": {
+                    "type": "string"
+                }
+            }
+        },
         "repository.RulerCountryCount": {
             "type": "object",
             "properties": {
@@ -18257,6 +18480,26 @@ const docTemplate = `{
                 "ruler": {
                     "type": "string",
                     "example": "Terceira República"
+                }
+            }
+        },
+        "repository.ThemeCount": {
+            "type": "object",
+            "properties": {
+                "banknotes": {
+                    "type": "integer"
+                },
+                "coins": {
+                    "description": "Coins and Banknotes split Count by kind (in the statistics only).",
+                    "type": "integer"
+                },
+                "count": {
+                    "type": "integer",
+                    "example": 12
+                },
+                "theme": {
+                    "type": "string",
+                    "example": "Sport"
                 }
             }
         },

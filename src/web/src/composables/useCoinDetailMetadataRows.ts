@@ -7,7 +7,7 @@ import type { CoinStatus } from '@/api/client'
 import { formatCurrency, materialLabel } from '@/utils/format'
 import { sanitizeExternalUrl } from '@/composables/useSafeExternalLink'
 import { intlLocale, t } from '@/i18n'
-import { eraLabel } from '@/i18n/coinVocabulary'
+import { eraLabel, showsEra } from '@/i18n/coinVocabulary'
 import { presentationLabel, rarityLabel } from '@/utils/coinAttributes'
 import { banknoteGradeLabel, banknoteMaterialLabel, noteVariantLabel, pickNumber } from '@/utils/banknoteAttributes'
 import { numberFormat } from '@/utils/numberFormat'
@@ -145,7 +145,7 @@ export function useCoinDetailMetadataRows(coin: Coin | null, status?: CoinStatus
       }
     }
 
-    if (coin.era) {
+    if (coin.era && showsEra()) {
       result.push({
         key: 'era',
         label: t('coinFields.era'),

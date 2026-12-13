@@ -6,7 +6,6 @@ export default {
     country: 'Country',
     monetarySystem: 'Monetary system',
     mint: 'Mint',
-    category: 'Category',
     material: 'Material',
     grade: 'Grade',
     anyImage: 'At least one photo',

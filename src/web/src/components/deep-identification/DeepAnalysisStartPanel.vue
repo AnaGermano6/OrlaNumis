@@ -116,7 +116,6 @@ function providerLabel(id: DeepProviderId): string {
   switch (id) {
     case 'numista': return 'Numista'
     case 'ngc': return t('deepAnalysis.start.ngcLinkOut')
-    case 'rpc': return t('deepAnalysis.start.rpcUnavailable')
     default: return id
   }
 }

@@ -1,22 +1,47 @@
 <template>
-  <div class="grid min-w-0 gap-3">
+  <div class="grid min-w-0 content-start gap-3">
     <form class="flex min-w-0 gap-2" role="search" @submit.prevent="search">
-      <input
-        v-model="query"
-        class="form-input min-w-0 flex-1"
-        type="search"
-        maxlength="200"
-        :aria-label="t('photos.query')"
-        :placeholder="t('photos.queryPlaceholder')"
-      />
-      <button type="submit" class="btn btn-secondary shrink-0" :disabled="searching || !query.trim()">
+      <span class="relative block min-w-0 flex-1">
+        <Search :size="18" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" aria-hidden="true" />
+        <input
+          v-model="query"
+          class="h-11 w-full rounded-md border border-border-subtle bg-input pl-10 pr-3 text-body text-text-primary placeholder:text-text-muted focus:border-gold focus:outline-none"
+          type="search"
+          maxlength="200"
+          :aria-label="t('photos.query')"
+          :placeholder="t('photos.queryPlaceholder')"
+        />
+      </span>
+      <button type="submit" class="btn btn-secondary h-11 shrink-0" :disabled="searching || !query.trim()">
         {{ searching ? t('common.searching') : t('common.search') }}
       </button>
     </form>
 
     <p v-if="searching && !visiblePhotos.length" class="m-0 text-body text-text-secondary" role="status">{{ t('photos.searching') }}</p>
     <p v-else-if="failed" class="m-0 text-body text-text-secondary" role="status">{{ t('photos.searchFailed') }}</p>
-    <p v-else-if="searched && !visiblePhotos.length" class="m-0 text-body text-text-secondary" role="status">{{ t('photos.noneFound') }}</p>
+    <!-- Nothing found: shorter searches made of the words, to try with a click. -->
+    <div
+      v-else-if="searched && !visiblePhotos.length"
+      class="flex flex-col items-center gap-2 rounded-lg border border-border-subtle bg-input px-6 py-8 text-center"
+      role="status"
+      data-testid="real-photos-empty"
+    >
+      <ScanSearch :size="40" class="text-gold" aria-hidden="true" />
+      <p class="m-0 text-base font-medium text-text-primary">{{ t('photos.emptyTitle') }}</p>
+      <p class="m-0 text-body text-text-secondary">{{ suggestions.length ? t('photos.emptyTry') : t('photos.emptyHint') }}</p>
+      <div v-if="suggestions.length" class="mt-1 flex flex-wrap justify-center gap-2">
+        <button
+          v-for="suggestion in suggestions"
+          :key="suggestion"
+          type="button"
+          class="rounded-full border border-border-subtle bg-card px-3 py-1 text-chip text-text-secondary transition-colors hover:border-gold hover:text-text-primary"
+          data-testid="real-photos-suggestion"
+          @click="trySuggestion(suggestion)"
+        >
+          {{ t('photos.tryQuery', { query: suggestion }) }}
+        </button>
+      </div>
+    </div>
 
     <p v-if="hasMintChoices" class="m-0 text-chip text-text-muted" data-testid="real-photos-mint-hint">{{ t('photos.mintChoicesHint') }}</p>
     <ul v-if="visiblePhotos.length" class="m-0 grid list-none grid-cols-2 gap-3 p-0 sm:grid-cols-3 lg:grid-cols-4" :aria-label="t('photos.results')">
@@ -56,7 +81,7 @@
             :aria-pressed="isChosen(side, photo)"
             @click="toggle(side, photo)"
           >
-            {{ sideLabel(side) }}
+            {{ photoSideLabel(side, kind) }}
           </button>
         </div>
         <a v-if="photo.pageUrl" :href="photo.pageUrl" target="_blank" rel="noopener noreferrer" class="text-2xs text-gold underline">{{ t('photos.viewSource') }}</a>
@@ -73,11 +98,12 @@
 // Wikimedia Commons) and pick one for each side. Photos identified as this very
 // coin come chosen already. Nothing is saved here; the parent imports the choice.
 import { computed, reactive, ref, watch } from 'vue'
+import { ScanSearch, Search } from 'lucide-vue-next'
 import { searchCoinPhotos, type CoinPhotoCandidate } from '@/api/client'
 import { t } from '@/i18n'
 import CatalogPhoto from '@/components/catalog/CatalogPhoto.vue'
 import { numistaLang } from '@/utils/numistaCatalog'
-import { isMintPhoto, photoCaption, photoLoadVia, type CoinPhotoDetails, type PhotoSide, type RealPhotoChoice } from '@/utils/coinPhotos'
+import { isMintPhoto, photoCaption, photoLoadVia, photoQuerySuggestions, photoSideLabel, type CoinPhotoDetails, type PhotoSide, type RealPhotoChoice } from '@/utils/coinPhotos'
 
 const SIDES: PhotoSide[] = ['obverse', 'reverse']
 
@@ -95,19 +121,21 @@ const emit = defineEmits<{
   'update:modelValue': [value: RealPhotoChoice]
 }>()
 
-// A banknote has a front and a back; a coin an obverse and a reverse.
-function sideLabel(side: PhotoSide): string {
-  if (props.kind === 'banknote') return side === 'obverse' ? t('banknoteForm.front') : t('banknoteForm.back')
-  return side === 'obverse' ? t('common.obverse') : t('common.reverse')
-}
-
 const query = ref(props.initialQuery)
 const photos = ref<CoinPhotoCandidate[]>([])
 const unavailable = reactive(new Set<string>())
 const searching = ref(false)
 const searched = ref(false)
 const failed = ref(false)
+// The words last searched, for the shorter searches offered when nothing is found.
+const searchedQuery = ref('')
 let searchSeq = 0
+const suggestions = computed(() => photoQuerySuggestions(searchedQuery.value))
+
+function trySuggestion(suggestion: string) {
+  query.value = suggestion
+  void search()
+}
 
 const visiblePhotos = computed(() => photos.value.filter((photo) => !unavailable.has(photo.imageUrl)))
 const hasNumistaPhotos = computed(() => visiblePhotos.value.some((photo) => photo.source === 'numista'))
@@ -161,6 +189,7 @@ async function search() {
     const details = text === props.initialQuery.trim() ? props.details : {}
     const res = await searchCoinPhotos({ q: text || undefined, numistaTypeId: props.numistaTypeId ?? undefined, lang: numistaLang(), kind: props.kind, ...details })
     if (seq !== searchSeq) return
+    searchedQuery.value = text
     photos.value = res.data.photos
     failed.value = res.data.status !== 'ok' && !res.data.photos.length
     chooseExactPhotos(res.data.photos)

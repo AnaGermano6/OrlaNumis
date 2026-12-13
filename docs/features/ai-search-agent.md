@@ -251,7 +251,7 @@ Estimated Price: $485
 ### Candidate Catalog References
 
 Search results include structured references:
-- Catalog (RIC, RPC, SNG, Numista, etc.)
+- Catalog (KM, Y, Pick, Numista)
 - Volume number (if applicable)
 - Catalog entry number
 - Optional invoice number and authority URI

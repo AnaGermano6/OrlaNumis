@@ -463,7 +463,6 @@ func (s *HealthService) scoreCoinMetadata(coin *repository.EligibleCoinRow) int 
 		coin.Denomination,
 		coin.Country,
 		coin.MonetarySystem,
-		coin.Category,
 		coin.Material,
 		coin.Grade,
 	}
@@ -599,15 +598,6 @@ func (s *HealthService) generateCoinChecklist(coin *repository.EligibleCoinRow) 
 			Key:        "metadata.mint",
 			Dimension:  ChecklistDimensionMetadata,
 			Label:      "Mint",
-			Severity:   ChecklistSeverityMedium,
-			ActionHint: HealthActionEditMetadata,
-		})
-	}
-	if coin.Category == "" {
-		items = append(items, MissingChecklistItem{
-			Key:        "metadata.category",
-			Dimension:  ChecklistDimensionMetadata,
-			Label:      "Category",
 			Severity:   ChecklistSeverityMedium,
 			ActionHint: HealthActionEditMetadata,
 		})

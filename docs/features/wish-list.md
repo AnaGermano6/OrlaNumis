@@ -51,7 +51,21 @@ The Wish List helps collectors systematically track and acquire coins. It integr
 ### Availability of the Listings
 
 A wishlist coin added from a dealer's page keeps the page's link. The
-scheduled availability check (below) visits each link and marks the coin:
+scheduled availability check (below) visits each link and marks the coin.
+It needs no AI:
+
+1. A page that no longer exists (HTTP 404 or 410) is unavailable.
+2. The product data shops put in their pages (schema.org's `InStock`,
+   `OutOfStock`, `SoldOut`… in JSON-LD or microdata, or Open Graph's
+   `product:availability`) decides it, whatever the page's language; a page
+   whose data says both is left to the next steps.
+3. Otherwise its words: sold ("Sold", "Esgotado", "Agotado", "Épuisé",
+   "Ausverkauft", "sem stock", "rupture de stock"…) or for sale ("Add to
+   cart", "Adicionar ao carrinho", "Añadir al carrito", "Ajouter au panier",
+   "In den Warenkorb"…), in English, Portuguese, Spanish, French and German.
+4. A page with none of them is unknown; with an AI set up, the AI reads those.
+
+The check sends no alerts: the result is the mark on the wishlist coin.
 
 - ✅ **Green dot** — Listing is active and available
 - ❌ **Red "Unavailable"** — Listing is sold or removed
@@ -117,7 +131,7 @@ The agent uses a multi-team pipeline:
 1. **Search Team** — Searches dealer sites, auction listings, and catalogs
 2. **Fetch Team** — Retrieves detailed information (images, specs, prices)
 3. **Format Team** — Structures results with coin metadata
-4. **Candidate References** — Includes structured catalog references (RIC, RPC, Numista IDs)
+4. **Candidate References** — Includes structured catalog references (KM, Pick, Numista numbers)
 
 ### Agent Responses
 

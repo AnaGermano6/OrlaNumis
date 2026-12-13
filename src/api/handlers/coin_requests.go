@@ -16,12 +16,14 @@ type CoinReferenceRequest struct {
 type CoinCreateRequest struct {
 	Name string `json:"name" binding:"max=200"`
 	// Kind is a coin (default) or a banknote.
-	Kind         string          `json:"kind" binding:"max=16" enums:"coin,banknote"`
-	Category     models.Category `json:"category" binding:"omitempty,max=64"`
-	Denomination string          `json:"denomination" binding:"max=200"`
-	Ruler        string          `json:"ruler" binding:"max=200"`
-	Era          models.Era      `json:"era" binding:"omitempty,max=64"`
-	DateRange    string          `json:"dateRange" binding:"max=200"`
+	Kind     string          `json:"kind" binding:"max=16" enums:"coin,banknote"`
+	Category models.Category `json:"category" binding:"omitempty,max=64"`
+	// Theme is one of Admin › Propriedades' themes, or empty.
+	Theme        string     `json:"theme" binding:"max=64"`
+	Denomination string     `json:"denomination" binding:"max=200"`
+	Ruler        string     `json:"ruler" binding:"max=200"`
+	Era          models.Era `json:"era" binding:"omitempty,max=64"`
+	DateRange    string     `json:"dateRange" binding:"max=200"`
 	// Year is the coin's year (negative for BC); when omitted it is read from dateRange.
 	Year    *int   `json:"year" binding:"omitempty,min=-5000,max=3000"`
 	Country string `json:"country" binding:"max=120"`
@@ -74,12 +76,14 @@ type CoinCreateRequest struct {
 type CoinUpdateRequest struct {
 	Name *string `json:"name" binding:"omitempty,max=200"`
 	// Kind is a coin or a banknote.
-	Kind         *string          `json:"kind" binding:"omitempty,max=16" enums:"coin,banknote"`
-	Category     *models.Category `json:"category" binding:"omitempty,max=64"`
-	Denomination *string          `json:"denomination" binding:"omitempty,max=200"`
-	Ruler        *string          `json:"ruler" binding:"omitempty,max=200"`
-	Era          *models.Era      `json:"era" binding:"omitempty,max=64"`
-	DateRange    *string          `json:"dateRange" binding:"omitempty,max=200"`
+	Kind     *string          `json:"kind" binding:"omitempty,max=16" enums:"coin,banknote"`
+	Category *models.Category `json:"category" binding:"omitempty,max=64"`
+	// Theme is one of Admin › Propriedades' themes, or empty for none.
+	Theme        *string     `json:"theme" binding:"omitempty,max=64"`
+	Denomination *string     `json:"denomination" binding:"omitempty,max=200"`
+	Ruler        *string     `json:"ruler" binding:"omitempty,max=200"`
+	Era          *models.Era `json:"era" binding:"omitempty,max=64"`
+	DateRange    *string     `json:"dateRange" binding:"omitempty,max=200"`
 	// Year (negative for BC); null means "read it from dateRange".
 	Year    *int    `json:"year" binding:"omitempty,min=-5000,max=3000"`
 	Country *string `json:"country" binding:"omitempty,max=120"`
@@ -132,6 +136,7 @@ func (r CoinCreateRequest) toCoin(userID uint) models.Coin {
 		Name:                r.Name,
 		Kind:                r.Kind,
 		Category:            r.Category,
+		Theme:               r.Theme,
 		Denomination:        r.Denomination,
 		Ruler:               r.Ruler,
 		Era:                 r.Era,
@@ -199,6 +204,10 @@ func (r CoinUpdateRequest) toCoin(existing *models.Coin, nullableScalarProvided 
 	if r.Category != nil {
 		updates.Category = *r.Category
 		updateFields = append(updateFields, "Category")
+	}
+	if r.Theme != nil {
+		updates.Theme = *r.Theme
+		updateFields = append(updateFields, "Theme")
 	}
 	if r.Denomination != nil {
 		updates.Denomination = *r.Denomination

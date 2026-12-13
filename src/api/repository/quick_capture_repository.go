@@ -284,7 +284,14 @@ func (r *QuickCaptureRepository) PromoteDraftTransaction(
 			return err2
 		}
 
-		// Persist coin
+		// Persist coin, its face value and mint written as the user's other
+		// items write them, linked to the mint location its mint names
+		if err2 := writeSpellingsLikeOthers(tx, coin); err2 != nil {
+			return err2
+		}
+		if err2 := linkMintLocation(tx, coin); err2 != nil {
+			return err2
+		}
 		if err2 := tx.Create(coin).Error; err2 != nil {
 			return err2
 		}
