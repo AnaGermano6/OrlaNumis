@@ -4,7 +4,7 @@ Each version's section is its release notes: the release workflow publishes
 it on GitHub, and **Admin → Updates** shows it to the apps that can update.
 Versions follow [Semantic Versioning](https://semver.org).
 
-## [Unreleased]
+## [1.10.0] - 2026-12-13
 
 ### Added
 
