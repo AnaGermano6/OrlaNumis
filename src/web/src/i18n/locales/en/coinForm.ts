@@ -76,6 +76,7 @@ export default {
   yearPlaceholder: 'e.g. 1968',
   yearAuto: 'Automatic: {year}',
   yearHint: 'Left empty, the year is read from the date or range.',
+  themeAutomatic: 'Left empty, the app picks it from the name when saved ("Jogos Olímpicos" gives Sport).',
   circulationAuto: 'Automatic (as Numista says)',
   circulationHint: 'Choose by hand only when Numista does not know or is wrong; it counts in the KPIs and filters.',
   kind: 'Item',

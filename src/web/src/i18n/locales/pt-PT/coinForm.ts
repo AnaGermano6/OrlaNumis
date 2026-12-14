@@ -78,6 +78,7 @@ const messages: Messages['coinForm'] = {
   yearPlaceholder: 'ex.: 1968',
   yearAuto: 'Automático: {year}',
   yearHint: 'Se ficar vazio, o ano é lido da data ou intervalo.',
+  themeAutomatic: 'Se ficar vazio, a app escolhe-o pelo nome ao gravar («Jogos Olímpicos» dá Desporto).',
   circulationAuto: 'Automático (segundo o Numista)',
   circulationHint: 'Escolha à mão só quando o Numista não sabe ou se engana; conta nos KPIs e nos filtros.',
   kind: 'Tipo de peça',

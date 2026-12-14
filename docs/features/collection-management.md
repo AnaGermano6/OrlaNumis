@@ -87,7 +87,7 @@ GET    /api/coins/countries       # Countries with their counts
 - `search` — full-text search
 - `denomination`, `country`, `extinct`, `presentation`, `rarity`
 - `circulation`, `commemorative`, `classification`
-- `theme`, `era` (and `category`, no longer shown)
+- `theme`, `era` (and `category`, no longer shown); a coin added with no theme gets the one its name tells (see [Statistics](statistics.md#suggest-themes))
 - `set` — a set ID
 - `repeated` — only coins held more than once
 - `trade` — only coins on the trade list: held more than once, or offered to trade (`forTrade`)

@@ -22,7 +22,9 @@
         <div class="grid gap-3 md:grid-cols-2">
           <div class="form-group min-w-0">
             <label class="form-label" for="coin-theme">{{ t('coinFields.theme') }}</label>
-            <ThemeSelect id="coin-theme" v-model="form.theme" />
+            <ThemeSelect id="coin-theme" v-model="form.theme" :aria-describedby="automaticTheme ? 'coin-theme-hint' : undefined" />
+            <!-- Adding with no theme chosen: the server gives the one the name tells. -->
+            <p v-if="automaticTheme" id="coin-theme-hint" class="mt-1 mb-0 text-chip text-text-muted" data-testid="coin-theme-auto">{{ t('coinForm.themeAutomatic') }}</p>
           </div>
           <div class="form-group min-w-0">
             <label class="form-label">{{ t('coinFields.material') }}</label>
@@ -339,6 +341,9 @@ const props = defineProps<{
   loading?: boolean
   coinId?: number
 }>()
+
+// Adding (not editing) with no theme chosen: it is picked from the name when saved.
+const automaticTheme = computed(() => !props.coinId && !props.form.theme)
 
 // Coins saved before these fields existed may not carry them; edit them as ''.
 const monetarySystemModel = computed({

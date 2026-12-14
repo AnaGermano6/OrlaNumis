@@ -188,7 +188,7 @@
         <ul>
           <li><strong>How many</strong> — each country may issue two a year, besides the joint issues of all the countries, such as those for 50 years of the Treaty of Rome (2007), ten years of the euro (2012) and 35 years of Erasmus (2022).</li>
           <li><strong>Versions</strong> — the same commemorative is released in rolls for circulation and, for collectors, in coin cards, BU or proof.</li>
-          <li><strong>Theme</strong> — in Orla Numis, the <strong>Theme</strong> field (Sport, Fauna, People…) groups commemoratives by what they show, and the galleries filter by it.</li>
+          <li><strong>Theme</strong> — in Orla Numis, the <strong>Theme</strong> field (Sport, Fauna, People…) groups commemoratives by what they show, and the galleries filter by it. When you add an item with no theme, the app picks it from the name ("Jogos Olímpicos" gives Sport); you can change it afterwards.</li>
         </ul>
         <h4>Collector coins</h4>
         <p>Coins with face values of their own (in Portugal, for example, 5, 7.50 or 10 euros), many in silver or gold. They are legal tender only in the issuing country and sell above face value, from the mint or from coin shops.</p>

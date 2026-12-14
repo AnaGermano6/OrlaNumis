@@ -57,6 +57,8 @@ Mints with coordinates appear on the map with the coins struck there. Global min
 
 Each shows the words that gave the theme; its theme can be changed (which ticks it), a chip shows one suggested theme at a time, and **Apply** gives the ticked ones their themes at once (one bulk `theme` action per theme). Nothing is saved before. An admin's own theme is found by its name and its Portuguese name.
 
+A coin or banknote added later with no theme gets the one its name tells when it is saved (from the form, Numista, the uCoin import, a quick capture or an identification; not the JSON import): only from the name, never from the descriptions, and only when one is found. A theme chosen stays.
+
 ## API Endpoints
 
 ```

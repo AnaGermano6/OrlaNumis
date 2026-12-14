@@ -68,6 +68,12 @@ Versions follow [Semantic Versioning](https://semver.org).
   ones their themes at once. Nothing is saved before. Until a coin has a
   theme, the statistics show a card that opens it.
   `GET /api/coins/theme-suggestions`.
+- A coin or banknote added with no theme gets the one its name tells, when
+  one is found («2 euro 2024 – Jogos Olímpicos de Paris» → Desporto),
+  whichever way it is added: the form (which says so under the theme when
+  adding), Numista, the uCoin import, a quick capture or an
+  identification. Only its name is read, never its descriptions; a theme
+  chosen stays, and editing never changes it.
 - Mints for the marks of a few more countries, and the coins already saved
   linked to them once: Beaumont-le-Roger (a French «B»; «A» is Paris),
   Birmingham (an Italian «BI», struck by Heaton), São Petersburgo and

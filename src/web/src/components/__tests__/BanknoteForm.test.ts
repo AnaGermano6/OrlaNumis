@@ -36,6 +36,19 @@ describe('BanknoteForm', () => {
       .toEqual(['Papel', 'Polímero', 'Híbrido (papel e polímero)', 'Outro'])
   })
 
+  it('says the theme left empty is picked from the name, only when adding', async () => {
+    const adding = mountForm(reactive<Partial<Coin>>({ kind: 'banknote', name: 'Nota', references: [] }))
+    await flushPromises()
+    expect(adding.get('[data-testid="banknote-theme-auto"]').text()).toContain('a app escolhe-o pelo nome')
+    expect(adding.get('#banknote-theme').attributes('aria-describedby')).toBe('banknote-theme-hint')
+
+    const chosen = mountForm(reactive<Partial<Coin>>({ kind: 'banknote', name: 'Nota', references: [], theme: 'Fauna' }))
+    const editing = mountForm(reactive<Partial<Coin>>({ kind: 'banknote', name: 'Nota', references: [] }), 7)
+    await flushPromises()
+    expect(chosen.find('[data-testid="banknote-theme-auto"]').exists()).toBe(false)
+    expect(editing.find('[data-testid="banknote-theme-auto"]').exists()).toBe(false)
+  })
+
   it('keeps the Pick number as a reference and the certificate grade as one text', async () => {
     const form = reactive<Partial<Coin>>({ kind: 'banknote', name: 'Nota', references: [], certifiedGrade: '' })
     const wrapper = mountForm(form)

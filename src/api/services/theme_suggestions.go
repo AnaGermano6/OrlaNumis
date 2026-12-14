@@ -333,6 +333,37 @@ func SuggestThemes(coins []models.Coin, themes []string, labels map[string]strin
 	return suggestions
 }
 
+// AutomaticTheme is the theme a new item's name tells (see SuggestThemes),
+// among themes, with their Portuguese names in labels; "" when its name
+// tells none. Its descriptions are not read: their clues are too weak to be
+// given without asking.
+func AutomaticTheme(coin models.Coin, themes []string, labels map[string]string) string {
+	theme, _, ok := suggestThemeFor(themeSubject(coin), themes, themeKeywordsFor(themes, labels))
+	if !ok {
+		return ""
+	}
+	return theme
+}
+
+// themeVocabulary is Admin › Propriedades' themes and their Portuguese names.
+func (s *CoinService) themeVocabulary() ([]string, map[string]string) {
+	if s.settingsSvc == nil {
+		return SplitSettingList(DefaultCoinThemes), nil
+	}
+	return SplitSettingList(s.settingsSvc.GetSetting(SettingCoinThemes)),
+		ParseSettingLabelMap(s.settingsSvc.GetSetting(SettingCoinThemeLabelsPtPT))
+}
+
+// ApplyAutomaticTheme gives a new coin or banknote with no theme the one its
+// name tells (see AutomaticTheme), whichever way it is added.
+func (s *CoinService) ApplyAutomaticTheme(coin *models.Coin) {
+	if coin == nil || strings.TrimSpace(coin.Theme) != "" {
+		return
+	}
+	themes, labels := s.themeVocabulary()
+	coin.Theme = AutomaticTheme(*coin, themes, labels)
+}
+
 // ThemeSuggestions proposes a theme for each item of userID's collection
 // (not the wishlist) that has none, among Admin › Propriedades' themes (see
 // SuggestThemes).
@@ -341,11 +372,6 @@ func (s *CoinService) ThemeSuggestions(userID uint) ([]ThemeSuggestion, error) {
 	if err != nil {
 		return nil, err
 	}
-	themes := SplitSettingList(DefaultCoinThemes)
-	var labels map[string]string
-	if s.settingsSvc != nil {
-		themes = SplitSettingList(s.settingsSvc.GetSetting(SettingCoinThemes))
-		labels = ParseSettingLabelMap(s.settingsSvc.GetSetting(SettingCoinThemeLabelsPtPT))
-	}
+	themes, labels := s.themeVocabulary()
 	return SuggestThemes(coins, themes, labels), nil
 }

@@ -688,6 +688,27 @@ func TestQuickCaptureServicePromoteDraft_AcceptsAdminConfiguredEraAndCategoryWhe
 	}
 }
 
+// A quick capture becomes a coin with the theme its name tells, as any item added.
+func TestQuickCaptureServicePromoteDraft_GivesTheThemeItsNameTells(t *testing.T) {
+	svc, db := newQuickCaptureServiceAndDBForTest(t, t.TempDir())
+	svc = svc.WithCoinValidation(NewCoinService(repository.NewCoinRepository(db)))
+	draft, err := svc.CreateDraft(CreateQuickCaptureDraftInput{UserID: 1, WorkingTitle: "2 euro 2024 – Jogos Olímpicos de Paris"})
+	if err != nil {
+		t.Fatalf("create draft: %v", err)
+	}
+	result, err := svc.PromoteDraft(1, draft.ID, PromoteDraftInput{Confirm: true})
+	if err != nil {
+		t.Fatalf("promote: %v", err)
+	}
+	var coin models.Coin
+	if err := db.First(&coin, result.CoinID).Error; err != nil {
+		t.Fatalf("load promoted coin: %v", err)
+	}
+	if coin.Theme != "Sport" {
+		t.Fatalf("theme %q, want Sport", coin.Theme)
+	}
+}
+
 func TestQuickCaptureServicePromoteDraft_CustomEraFallback(t *testing.T) {
 	// Baseline: when no CoinService is wired (WithCoinValidation not called),
 	// promotion falls back to built-in defaults only - never laxer than

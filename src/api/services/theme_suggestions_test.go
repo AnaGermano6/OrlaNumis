@@ -94,3 +94,40 @@ func TestSuggestThemesOfTheConfiguredThemes(t *testing.T) {
 		t.Errorf("got %+v", got)
 	}
 }
+
+// A coin or banknote added with no theme gets the one its name tells; one
+// chosen stays, and nothing is guessed from its descriptions alone.
+func TestCreateCoinGivesTheThemeItsNameTells(t *testing.T) {
+	svc := newTestCoinService(setupTestDB(t))
+	for _, c := range []struct {
+		coin models.Coin
+		want string
+	}{
+		{models.Coin{Name: "2 euro 2024 – Jogos Olímpicos de Paris", Denomination: "2 Euro", Country: "França"}, "Sport"},
+		{models.Coin{Name: "1000 escudos 1996 – Ano Internacional dos Oceanos", Kind: models.CoinKindBanknote, Denomination: "1000 Escudos"}, "Navigation"},
+		{models.Coin{Name: "2 euro 2022 – 35º Aniversário - Programa Erasmus", Denomination: "2 Euro", IsWishlist: true}, "Europe"},
+		{models.Coin{Name: "2 euro 2024 – Jogos Olímpicos de Paris", Denomination: "2 Euro", Theme: "Fauna"}, "Fauna"},
+		{models.Coin{Name: "1 euro 2002", Denomination: "1 Euro", ReverseDescription: "Castelo de Guimarães"}, ""},
+		{models.Coin{Name: "2 libras 2016 – Reino Unido", Denomination: "2 Libras", Country: "Reino Unido"}, ""},
+	} {
+		coin := c.coin
+		coin.UserID = 1
+		if err := svc.CreateCoin(&coin); err != nil {
+			t.Fatalf("%s: %v", coin.Name, err)
+		}
+		if coin.Theme != c.want {
+			t.Errorf("%s: theme %q, want %q", coin.Name, coin.Theme, c.want)
+		}
+	}
+}
+
+// Its own themes, found by their names and Portuguese names.
+func TestAutomaticThemeOfTheConfiguredThemes(t *testing.T) {
+	themes := []string{"Sport", "Comboios"}
+	if got := AutomaticTheme(models.Coin{Name: "5 euro 2023 – 100 anos dos Comboios"}, themes, nil); got != "Comboios" {
+		t.Errorf("own theme: %q", got)
+	}
+	if got := AutomaticTheme(models.Coin{Name: "2 euro – Estádio"}, []string{"Desportos"}, map[string]string{"Desportos": "Desporto"}); got != "" {
+		t.Errorf("a theme with none of its words: %q", got)
+	}
+}

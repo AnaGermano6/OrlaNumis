@@ -151,6 +151,8 @@ func (s *CoinService) prepareCoinForCreate(coin *models.Coin) error {
 	if err := s.validateCoinTheme(coin.Theme); err != nil {
 		return err
 	}
+	// With none chosen, the theme its name tells ("Jogos Olímpicos": Sport).
+	s.ApplyAutomaticTheme(coin)
 	coin.ReferenceURL = strings.TrimSpace(coin.ReferenceURL)
 	if err := normalizeCoinAttributes(coin); err != nil {
 		return err

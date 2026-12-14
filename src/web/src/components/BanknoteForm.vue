@@ -35,7 +35,9 @@
           </div>
           <div class="form-group min-w-0">
             <label class="form-label" for="banknote-theme">{{ t('coinFields.theme') }}</label>
-            <ThemeSelect id="banknote-theme" v-model="form.theme" />
+            <ThemeSelect id="banknote-theme" v-model="form.theme" :aria-describedby="automaticTheme ? 'banknote-theme-hint' : undefined" />
+            <!-- Adding with no theme chosen: the server gives the one the name tells. -->
+            <p v-if="automaticTheme" id="banknote-theme-hint" class="mt-1 mb-0 text-chip text-text-muted" data-testid="banknote-theme-auto">{{ t('coinForm.themeAutomatic') }}</p>
           </div>
         </div>
         <div class="grid gap-3 md:grid-cols-2">
@@ -301,6 +303,9 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{ submit: [] }>()
+
+// Adding (not editing) with no theme chosen: it is picked from the name when saved.
+const automaticTheme = computed(() => !props.coinId && !props.form.theme)
 
 const { isMobile } = useLayout()
 const photos = useSidePhotoInputs(() => props.form)

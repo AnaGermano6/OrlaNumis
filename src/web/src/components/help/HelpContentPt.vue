@@ -188,7 +188,7 @@
         <ul>
           <li><strong>Quantas</strong> — cada país pode emitir duas por ano, além das emissões conjuntas de todos os países, como as dos 50 anos do Tratado de Roma (2007), dos dez anos do euro (2012) e dos 35 anos do Erasmus (2022).</li>
           <li><strong>Versões</strong> — a mesma comemorativa sai em rolos para circulação e, para colecionadores, em coincard, BNC ou Proof.</li>
-          <li><strong>Tema</strong> — na Orla Numis, o campo <strong>Tema</strong> (Desporto, Fauna, Personalidades…) junta as comemorativas pelo que mostram, e as galerias filtram por ele.</li>
+          <li><strong>Tema</strong> — na Orla Numis, o campo <strong>Tema</strong> (Desporto, Fauna, Personalidades…) junta as comemorativas pelo que mostram, e as galerias filtram por ele. Ao adicionar uma peça sem tema, a app escolhe-o pelo nome (por exemplo, «Jogos Olímpicos» dá Desporto); pode mudá-lo depois.</li>
         </ul>
         <h4>Moedas de coleção</h4>
         <p>Moedas de valores faciais próprios (em Portugal, por exemplo, 5, 7,50 ou 10 euros), muitas de prata ou de ouro. Só têm curso legal no país que as emite e vendem-se acima do valor facial, na casa da moeda ou em lojas numismáticas.</p>

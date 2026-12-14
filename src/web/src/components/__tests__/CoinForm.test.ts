@@ -129,6 +129,21 @@ describe('CoinForm', () => {
     }
   })
 
+  it('says the theme left empty is picked from the name, only when adding', async () => {
+    const { setLocale } = await import('@/i18n')
+    setLocale('pt-PT')
+    const stubs = { RouterLink: { template: '<a><slot /></a>' }, AutocompleteInput: true, CreateMintModal: true, AuthenticatedImage: true, X: true, Camera: true }
+    const adding = mount(CoinForm, { props: { form: reactive<Partial<Coin>>({ name: 'Coin', material: 'Silver' }), submitLabel: 'Save' }, global: { stubs } })
+    const editing = mount(CoinForm, { props: { form: reactive<Partial<Coin>>({ name: 'Coin', material: 'Silver' }), submitLabel: 'Save', coinId: 3 }, global: { stubs } })
+    await flushPromises()
+    expect(adding.get('[data-testid="coin-theme-auto"]').text()).toContain('«Jogos Olímpicos» dá Desporto')
+    expect(editing.find('[data-testid="coin-theme-auto"]').exists()).toBe(false)
+
+    await adding.setProps({ form: reactive<Partial<Coin>>({ name: 'Coin', material: 'Silver', theme: 'Fauna' }) })
+    expect(adding.find('[data-testid="coin-theme-auto"]').exists()).toBe(false)
+    setLocale('en')
+  })
+
   it('chooses the grade from a list that says what each means, keeping one written otherwise', async () => {
     const { setLocale } = await import('@/i18n')
     setLocale('pt-PT')
