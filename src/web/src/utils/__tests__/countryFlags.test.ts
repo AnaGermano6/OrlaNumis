@@ -17,6 +17,54 @@ describe('country flags', () => {
     expect(countryFlagCode('Kosovo')).toBe('XK')
   })
 
+  // Numista's names, and the older or other ones, whatever the browser calls
+  // the country ("Chéquia", "Mianmar (Birmânia)", "Congo-Kinshasa"…).
+  it("knows Numista's names of countries whatever the browser's own are", () => {
+    const names: Record<string, string> = {
+      'República Checa': 'CZ',
+      Myanmar: 'MM',
+      'Trinidade e Tobago': 'TT',
+      'Trinidad e Tobago': 'TT',
+      'Congo, República Democrática do': 'CD',
+      'Congo, República do': 'CG',
+      Bahrein: 'BH',
+      Åland: 'AX',
+      Antártica: 'AQ',
+      Palestina: 'PS',
+      'Terras Austrais e Antárticas Francesas': 'TF',
+      Maurícias: 'MU',
+      'Ilhas Maurício': 'MU',
+      Suazilândia: 'SZ',
+      'Macedónia do Norte': 'MK',
+      // The eurozone flies the European Union's flag; "EZ" has none and would show as letters.
+      'Zona do Euro': 'EU',
+      China: 'CN',
+      'China, República Popular da': 'CN',
+      'China, República da': 'TW',
+    }
+    for (const [name, code] of Object.entries(names)) expect(countryFlagCode(name), name).toBe(code)
+    expect(flagOfCode('EZ')).toBe('')
+  })
+
+  it('gives a colony its mother country\'s flag, and a part of a country its country\'s', () => {
+    const names: Record<string, string> = {
+      'Índias Ocidentais Britânicas': 'GB',
+      'Gilbert e Ellice, Ilhas': 'GB',
+      'Rodésia e Niassalândia': 'GB',
+      'Médio Congo': 'FR',
+      'Ubangi-Shari': 'FR',
+      'Congo Belga': 'BE',
+      'Congo Belga, Ruanda e Urundi': 'BE',
+      'Galápagos, Ilhas': 'EC',
+      'Ilha de Páscoa': 'CL',
+      'Ilhas Chatham': 'NZ',
+    }
+    for (const [name, code] of Object.entries(names)) expect(countryFlagCode(name), name).toBe(code)
+    // "Rodésia" alone is still drawn.
+    expect(countryFlag('Rodésia')).toBe('')
+    expect(hasCountryFlag('Rodésia')).toBe(true)
+  })
+
   it("gives a country that no longer exists the living flag it flew, or a drawing (no emoji)", () => {
     // The same flag as a living country's: Czechoslovakia's, the Ottoman Empire's, a colony's.
     expect(countryFlag('Checoslováquia')).toBe('🇨🇿')

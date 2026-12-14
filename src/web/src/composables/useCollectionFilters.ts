@@ -1,7 +1,7 @@
 import { ref, onBeforeUnmount, onMounted, watch } from 'vue'
-import { extinctQuery, isExtinctFilter } from '@/utils/countryFilter'
+import { byCountryName, extinctQuery, isExtinctFilter } from '@/utils/countryFilter'
 import { useCoinsStore } from '@/stores/coins'
-import { fillCountriesFromNumista, getCoinCountries, getCoinDenominations, getCoinEras, getCoinPeriods, getSets, type CoinCountryCount, type CoinDenominationCount, type CoinEraCount, type CoinPeriodCount } from '@/api/client'
+import { fillCountriesFromNumista, getCoinCountries, getCoinDenominations, getCoinEras, getCoinPeriods, getCoinThemes, getSets, type CoinCountryCount, type CoinDenominationCount, type CoinEraCount, type CoinPeriodCount, type CoinThemeCount } from '@/api/client'
 import { COIN_GROUPINGS, type CoinGroupBy } from '@/utils/coinAttributes'
 import { numistaLang } from '@/utils/numistaCatalog'
 import { loadCoinVocabulary } from '@/i18n/coinVocabulary'
@@ -60,14 +60,18 @@ export function useCollectionFilters() {
   const selectedCommemorative = ref(store.selectedCommemorative)
   const selectedClassification = ref(store.selectedClassification)
   const selectedRepeated = ref(store.selectedRepeated)
+  const selectedTrade = ref(store.selectedTrade)
   const selectedUngraded = ref(store.selectedUngraded)
   const selectedEra = ref(store.selectedEra)
+  const selectedTheme = ref(store.selectedTheme)
   const groupBy = ref<CoinGroupBy>(readGroupBy())
   const countryOptions = ref<CoinCountryCount[]>([])
   /** The selected country's periods, the most recent first. */
   const periodOptions = ref<CoinPeriodCount[]>([])
   /** The eras of the collection's coins, the most common first. */
   const eraOptions = ref<CoinEraCount[]>([])
+  /** The themes of the collection's coins, the most common first. */
+  const themeOptions = ref<CoinThemeCount[]>([])
   const fillingCountries = ref(false)
 
   let debounceTimer: ReturnType<typeof setTimeout>
@@ -75,7 +79,7 @@ export function useCollectionFilters() {
 
   async function fetchUserSets() {
     try {
-      const [setRes] = await Promise.all([getSets(), loadCoinVocabulary(), loadCountryOptions(), loadDenominationOptions(), loadPeriodOptions(), loadEraOptions()])
+      const [setRes] = await Promise.all([getSets(), loadCoinVocabulary(), loadCountryOptions(), loadDenominationOptions(), loadPeriodOptions(), loadEraOptions(), loadThemeOptions()])
       userSets.value = (setRes.data?.sets ?? [])
         .filter((set) => normalizeCoinSetType(set.setType) === 'standard')
         .map((set) => ({ id: set.id, name: set.name, color: set.color }))
@@ -106,6 +110,15 @@ export function useCollectionFilters() {
     }
   }
 
+  async function loadThemeOptions() {
+    try {
+      const res = await getCoinThemes('coin')
+      themeOptions.value = res.data ?? []
+    } catch {
+      themeOptions.value = []
+    }
+  }
+
   async function loadDenominationOptions() {
     try {
       const res = await getCoinDenominations('coin')
@@ -118,7 +131,7 @@ export function useCollectionFilters() {
   async function loadCountryOptions() {
     try {
       const res = await getCoinCountries('coin')
-      countryOptions.value = res.data ?? []
+      countryOptions.value = byCountryName(res.data ?? [])
     } catch {
       countryOptions.value = []
     }
@@ -183,8 +196,10 @@ export function useCollectionFilters() {
       commemorative: selectedCommemorative.value || undefined,
       classification: selectedClassification.value || undefined,
       repeated: selectedRepeated.value ? 'true' : undefined,
+      trade: selectedTrade.value ? 'true' : undefined,
       ungraded: selectedUngraded.value ? 'true' : undefined,
       era: selectedEra.value || undefined,
+      theme: selectedTheme.value || undefined,
       search: search.value || undefined,
       set: selectedSet.value || undefined,
       wishlist: 'false',
@@ -205,8 +220,10 @@ export function useCollectionFilters() {
     store.selectedCommemorative = selectedCommemorative.value
     store.selectedClassification = selectedClassification.value
     store.selectedRepeated = selectedRepeated.value
+    store.selectedTrade = selectedTrade.value
     store.selectedUngraded = selectedUngraded.value
     store.selectedEra = selectedEra.value
+    store.selectedTheme = selectedTheme.value
     store.searchQuery = search.value
     const params = listParams()
     // Grouped views show every matching coin in sections, so they load all pages.
@@ -221,7 +238,7 @@ export function useCollectionFilters() {
   })
 
   // One reload however many change at once (every filter cleared).
-  watch([selectedDenomination, selectedSet, selectedCountry, selectedPeriod, selectedPresentation, selectedRarity, selectedCirculation, selectedCommemorative, selectedClassification, selectedRepeated, selectedUngraded, selectedEra], () => {
+  watch([selectedDenomination, selectedSet, selectedCountry, selectedPeriod, selectedPresentation, selectedRarity, selectedCirculation, selectedCommemorative, selectedClassification, selectedRepeated, selectedTrade, selectedUngraded, selectedEra, selectedTheme], () => {
     page.value = 1
     loadCoins()
   })
@@ -238,8 +255,10 @@ export function useCollectionFilters() {
     selectedCommemorative.value = ''
     selectedClassification.value = ''
     selectedRepeated.value = false
+    selectedTrade.value = false
     selectedUngraded.value = false
     selectedEra.value = ''
+    selectedTheme.value = ''
   }
 
   watch(groupBy, (value) => {
@@ -320,18 +339,22 @@ export function useCollectionFilters() {
     selectedCommemorative,
     selectedClassification,
     selectedRepeated,
+    selectedTrade,
     selectedUngraded,
     selectedEra,
+    selectedTheme,
     selectedRarity,
     groupBy,
     countryOptions,
     periodOptions,
     eraOptions,
+    themeOptions,
     fillingCountries,
     fetchUserSets,
     loadCoins,
     loadCountryOptions,
     loadEraOptions,
+    loadThemeOptions,
     listParams,
     fillCountriesOnce,
     clearFilters,

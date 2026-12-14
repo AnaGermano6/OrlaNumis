@@ -144,15 +144,21 @@ func (h *CoinHandler) MatchCategoryEra(c *gin.Context) {
 // and era values in one interface language, keyed by the stored value.
 type CoinOptionLabels struct {
 	Categories map[string]string `json:"categories"`
+	Themes     map[string]string `json:"themes"`
 	Eras       map[string]string `json:"eras"`
 }
 
 // CoinOptionsResponse lists the admin-configured category and era choices
 // plus their translated display names, keyed by locale (e.g. "pt-PT").
 type CoinOptionsResponse struct {
-	Categories []string                    `json:"categories"`
-	Eras       []string                    `json:"eras"`
-	Labels     map[string]CoinOptionLabels `json:"labels"`
+	Categories []string `json:"categories"`
+	// Themes are the themes a coin may have (Admin › Propriedades), in order.
+	Themes []string                    `json:"themes"`
+	Eras   []string                    `json:"eras"`
+	Labels map[string]CoinOptionLabels `json:"labels"`
+	// EraDisplay is how the app shows the era: as a property of its own,
+	// hidden, or with the coin's period in its place (the default).
+	EraDisplay string `json:"eraDisplay" enums:"era,hidden,period" example:"period"`
 	// Currency is the collection currency coin prices and values are kept in.
 	Currency string `json:"currency" example:"EUR"`
 }
@@ -162,8 +168,8 @@ type CoinOptionsResponse struct {
 // read /admin/settings) sees the same vocabulary. Stored values are unchanged;
 // the labels are display-only.
 //
-//	@Summary		Get coin category and era options
-//	@Description	Returns the admin-configured category and era choices with translated display names, and the collection currency (EUR, USD, GBP…) coin prices and values are kept in
+//	@Summary		Get coin category, theme and era options
+//	@Description	Returns the admin-configured category, theme and era choices with translated display names, and the collection currency (EUR, USD, GBP…) coin prices and values are kept in
 //	@Tags			Coins
 //	@Produce		json
 //	@Security		BearerAuth
@@ -181,6 +187,8 @@ func (h *CoinHandler) GetCoinOptions(c *gin.Context) {
 		categories = services.BuiltInCoinCategoryValues()
 		sort.Strings(categories)
 	}
+	// An empty list brings the default themes back, as for categories and eras.
+	themes := services.SplitSettingList(get(services.SettingCoinThemes))
 	eras := services.SplitSettingList(get(services.SettingCoinEras))
 	if len(eras) == 0 {
 		eras = services.BuiltInCoinEraValues()
@@ -188,15 +196,55 @@ func (h *CoinHandler) GetCoinOptions(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, CoinOptionsResponse{
 		Categories: categories,
+		Themes:     themes,
 		Eras:       eras,
+		EraDisplay: h.eraDisplay(),
 		Currency:   h.settingsSvc.CollectionCurrency(),
 		Labels: map[string]CoinOptionLabels{
 			"pt-PT": {
 				Categories: services.ParseSettingLabelMap(get(services.SettingCoinCategoryLabelsPtPT)),
+				Themes:     services.ParseSettingLabelMap(get(services.SettingCoinThemeLabelsPtPT)),
 				Eras:       services.ParseSettingLabelMap(get(services.SettingCoinEraLabelsPtPT)),
 			},
 		},
 	})
+}
+
+// ThemeSuggestionsResponse is a theme proposed for each item with none.
+type ThemeSuggestionsResponse struct {
+	Suggestions []services.ThemeSuggestion `json:"suggestions"`
+}
+
+// ThemeSuggestions proposes a theme for each item of the collection that has
+// none, from the words of its name ("Jogos Olímpicos" → Sport) or, failing
+// that, of its sides' descriptions; nothing is saved.
+//
+//	@Summary		Suggest themes
+//	@Description	Proposes one of Admin › Propriedades' themes for each collection item (coin or banknote, not the wishlist) with none: from the words of what its name celebrates ("Jogos Olímpicos" → Sport, "Castelo" → Architecture), in Portuguese or English, or failing that from its sides' descriptions. Items no theme's words are found in are left out. Nothing is saved: apply them with the theme bulk action.
+//	@Tags			Coins
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Success		200	{object}	ThemeSuggestionsResponse
+//	@Failure		500	{object}	ErrorResponse
+//	@Router			/coins/theme-suggestions [get]
+func (h *CoinHandler) ThemeSuggestions(c *gin.Context) {
+	suggestions, err := h.svc.ThemeSuggestions(c.GetUint("userId"))
+	if err != nil {
+		if h.logger != nil {
+			h.logger.Error("coins", "Theme suggestions failed: %v", err)
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Could not suggest themes"})
+		return
+	}
+	c.JSON(http.StatusOK, ThemeSuggestionsResponse{Suggestions: suggestions})
+}
+
+// eraDisplay is how the app shows the era (the default without settings).
+func (h *CoinHandler) eraDisplay() string {
+	if h.settingsSvc == nil {
+		return services.EraDisplayPeriod
+	}
+	return h.settingsSvc.CoinEraDisplay()
 }
 
 // PurchaseRequest holds optional details when purchasing a wishlist coin.
@@ -238,12 +286,14 @@ func (h *CoinHandler) listFilters(c *gin.Context) (filters repository.CoinListFi
 	filters = repository.CoinListFilters{
 		Kind:         kind,
 		Category:     c.Query("category"),
+		Theme:        strings.TrimSpace(c.Query("theme")),
 		Era:          c.Query("era"),
 		Country:      models.NormalizeCoinCountry(c.Query("country")),
 		Period:       strings.TrimSpace(c.Query("period")),
 		Denomination: c.Query("denomination"),
 		Presentation: strings.TrimSpace(c.Query("presentation")),
 		Repeated:     c.Query("repeated") == "true",
+		Trade:        c.Query("trade") == "true",
 		Ungraded:     c.Query("ungraded") == "true",
 		Rarity:       strings.TrimSpace(c.Query("rarity")),
 		Search:       c.Query("search"),
@@ -353,12 +403,14 @@ func (h *CoinHandler) listFilters(c *gin.Context) (filters repository.CoinListFi
 //	@Produce		json
 //	@Param			kind		query		string	false	"Only coins or only banknotes (every item when omitted)"	Enums(coin, banknote)
 //	@Param			category	query		string	false	"Filter by category, one of the admin-configured categories (Modern and Other by default)"
+//	@Param			theme		query		string	false	"Filter by theme, one of the admin-configured themes"
 //	@Param			era			query		string	false	"Filter by era (ancient, medieval, modern)"
 //	@Param			country		query		string	false	"Filter by country (exact)"
 //	@Param			period		query		string	false	"Filter by period (exact, e.g. República Portuguesa 1986–2001)"
-//	@Param			denomination	query		string	false	"Filter by face value, as written (\"2 euro\")"
+//	@Param			denomination	query		string	false	"Filter by face value, however each coin writes it (\"2 euro\" keeps \"2 Euros\" too)"
 //	@Param			presentation	query	string	false	"Filter by presentation"	Enums(loose, coincard, capsule, flip, proof_set, blister, slab)
 //	@Param			repeated		query	bool	false	"Only coins held more than once (a quantity above one), the copies there to trade"
+//	@Param			trade			query	bool	false	"Only coins on the trade list: held more than once, or offered to trade (forTrade)"
 //	@Param			ungraded		query	bool	false	"Only coins without a grade"
 //	@Param			year			query	int		false	"Only coins of one year (negative before Christ)"
 //	@Param			extinct			query	string	false	"Only coins of countries that no longer exist (USSR, Yugoslavia, Ottoman Empire…): true for all of them, or one's key (see /coins/extinct-countries)"
@@ -415,6 +467,41 @@ func (h *CoinHandler) List(c *gin.Context) {
 		"page":  filters.Page,
 		"limit": filters.Limit,
 	})
+}
+
+// MaxListIDs is the most ids ListIDs gives at once.
+const MaxListIDs = 5000
+
+// CoinIDsResponse is the ids of the coins a search finds.
+type CoinIDsResponse struct {
+	IDs []uint `json:"ids"`
+	// Total is how many coins it finds; more than len(ids) past MaxListIDs.
+	Total int64 `json:"total" example:"312"`
+}
+
+// ListIDs returns the ids of every coin the list's filters keep.
+//
+//	@Summary		Ids of the coins a search finds
+//	@Description	Takes the same filters as GET /coins (kind, search, country, theme, trade…) and returns the ids of every coin they keep, not one page (at most 5000), with how many there are: to select them all for a bulk action.
+//	@Tags			Coins
+//	@Produce		json
+//	@Success		200	{object}	CoinIDsResponse
+//	@Failure		400	{object}	ErrorResponse
+//	@Failure		401	{object}	ErrorResponse
+//	@Failure		500	{object}	ErrorResponse
+//	@Security		BearerAuth
+//	@Router			/coins/ids [get]
+func (h *CoinHandler) ListIDs(c *gin.Context) {
+	filters, ok := h.listFilters(c)
+	if !ok {
+		return
+	}
+	ids, total, err := h.repo.ListIDs(c.GetUint("userId"), filters, MaxListIDs)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch coins"})
+		return
+	}
+	c.JSON(http.StatusOK, CoinIDsResponse{IDs: ids, Total: total})
 }
 
 // Get returns a single coin by ID for the authenticated user.
@@ -764,9 +851,11 @@ func (h *CoinHandler) Stats(c *gin.Context) {
 		"totalCoins":       stats.TotalCoins,
 		"totalWishlist":    stats.TotalWishlist,
 		"byCategory":       stats.ByCategory,
+		"byTheme":          stats.ByTheme,
 		"byMaterial":       stats.ByMaterial,
 		"byGrade":          stats.ByGrade,
 		"byEra":            stats.ByEra,
+		"byPeriod":         stats.ByPeriod,
 		"byMonetarySystem": stats.ByMonetarySystem,
 		"byRuler":          stats.ByRuler,
 		"byPriceRange":     stats.ByPriceRange,
@@ -777,19 +866,25 @@ func (h *CoinHandler) Stats(c *gin.Context) {
 	})
 }
 
-// Distribution returns the era × category cross-tabulation for the collection heat map.
+// Distribution returns the era × theme cross-tabulation for the collection
+// heat map, or the period × theme one.
 //
 //	@Summary		Get collection distribution
-//	@Description	Returns era × category counts for the heat map visualization.
+//	@Description	Returns era × theme counts for the heat map visualization (the coins with an era and a theme), or with by=period each period of each country × theme (the coins with a period and a theme).
 //	@Tags			Coins
 //	@Produce		json
+//	@Param			by	query		string	false	"The heat map's rows"	Enums(era, period)	default(era)
 //	@Success		200	{array}		repository.DistributionCell
 //	@Failure		401	{object}	ErrorResponse
 //	@Security		BearerAuth
 //	@Router			/stats/distribution [get]
 func (h *CoinHandler) Distribution(c *gin.Context) {
 	userID := c.GetUint("userId")
-	cells, err := h.repo.GetDistribution(userID)
+	get := h.repo.GetDistribution
+	if c.Query("by") == "period" {
+		get = h.repo.GetPeriodDistribution
+	}
+	cells, err := get(userID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch distribution"})
 		return
@@ -854,6 +949,7 @@ func handleCoinMutationError(c *gin.Context, err error) bool {
 		errors.Is(err, services.ErrMintLocationNotFound),
 		errors.Is(err, services.ErrCoinInvalidEra),
 		errors.Is(err, services.ErrCoinInvalidCategory),
+		errors.Is(err, services.ErrCoinInvalidTheme),
 		errors.Is(err, services.ErrCoinInvalidPresentation),
 		errors.Is(err, services.ErrCoinInvalidRarity),
 		errors.Is(err, services.ErrCoinInvalidCirculation),

@@ -23,12 +23,11 @@ func registerProtectedRoutes(api *gin.RouterGroup, d *appDeps) {
 		intakeDraftRepo := repository.NewCoinIntakeDraftRepository(database.DB)
 		quickCaptureRepo := repository.NewQuickCaptureRepository(database.DB)
 		coinReferenceSvc := services.NewCoinReferenceService(coinReferenceRepo, catalogRegistryRepo)
-		referenceMigrationSvc := services.NewReferenceMigrationService(database.DB, coinReferenceRepo, catalogRegistryRepo, d.journalRepo)
 		catalogRegistrySvc := services.NewCatalogRegistryService(catalogRegistryRepo)
 		catalogRegistryHandler := handlers.NewCatalogRegistryHandler(catalogRegistrySvc)
 		coinSvc := services.NewCoinService(d.coinRepo).WithReferenceSupport(coinReferenceRepo, coinReferenceSvc).WithMintLocationSupport(mintLocationRepo).WithCatalogRegistrySupport(catalogRegistryRepo).WithSettingsSupport(d.settingsSvc)
 		coinHandler := handlers.NewCoinHandler(d.coinRepo, coinSvc, d.logger).WithSettingsSupport(d.settingsSvc)
-		coinReferenceHandler := handlers.NewCoinReferenceHandler(coinReferenceRepo, coinReferenceSvc, referenceMigrationSvc)
+		coinReferenceHandler := handlers.NewCoinReferenceHandler(coinReferenceRepo, coinReferenceSvc)
 		coinIntakeSvc := services.NewCoinIntakeService(intakeDraftRepo, d.coinRepo, d.agentProxy, d.settingsSvc).WithCoinService(coinSvc)
 		coinIntakeHandler := handlers.NewCoinIntakeHandler(coinIntakeSvc, d.logger)
 		quickCaptureSvc := services.NewQuickCaptureService(quickCaptureRepo, d.cfg.UploadDir).
@@ -43,6 +42,10 @@ func registerProtectedRoutes(api *gin.RouterGroup, d *appDeps) {
 		// Before adding an item: the user's like it, and the Numista types held.
 		protected.GET("/coins/similar", coinHandler.Similar)
 		protected.GET("/coins/numista-types", coinHandler.NumistaTypes)
+		// A theme for each item with none, from its name's words (nothing saved).
+		protected.GET("/coins/theme-suggestions", coinHandler.ThemeSuggestions)
+		// The ids of every coin a search finds, to select them all.
+		protected.GET("/coins/ids", coinHandler.ListIDs)
 		protected.GET("/coins/:id", coinHandler.Get)
 		protected.POST("/coins", coinHandler.Create)
 		protected.POST("/coins/match-category-era", coinHandler.MatchCategoryEra)
@@ -60,7 +63,6 @@ func registerProtectedRoutes(api *gin.RouterGroup, d *appDeps) {
 		protected.POST("/coins/:id/references", coinReferenceHandler.Create)
 		protected.PUT("/coins/:id/references/:referenceId", coinReferenceHandler.Update)
 		protected.DELETE("/coins/:id/references/:referenceId", coinReferenceHandler.Delete)
-		protected.POST("/references/migrate-legacy", coinReferenceHandler.MigrateLegacy)
 		protected.POST("/coins/:id/purchase", coinHandler.Purchase)
 		protected.DELETE("/coins/:id", coinHandler.Delete)
 		protected.GET("/catalogs", catalogRegistryHandler.List)
@@ -80,8 +82,10 @@ func registerProtectedRoutes(api *gin.RouterGroup, d *appDeps) {
 		recommendationRepo := repository.NewCoinRecommendationRepository(database.DB)
 		recommendationService := services.NewCoinRecommendationService(recommendationRepo, setRepo)
 		recommendationHandler := handlers.NewCoinRecommendationHandler(recommendationService)
-		bulkHandler := handlers.NewBulkHandler(d.coinRepo, setRepo).WithCoinService(coinSvc)
+		// The last bulk change of each user can be undone for a while (kept in memory).
+		bulkHandler := handlers.NewBulkHandler(d.coinRepo, setRepo).WithCoinService(coinSvc).WithUndo(services.NewBulkUndoService(d.coinRepo, setRepo))
 		protected.POST("/coins/bulk", bulkHandler.BulkAction)
+		protected.POST("/coins/bulk/undo", bulkHandler.UndoBulkAction)
 
 		protected.GET("/coins/:id/recommendations", recommendationHandler.List)
 		protected.POST("/coins/:id/recommendations/:recommendationId/accept", recommendationHandler.Accept)
@@ -217,6 +221,7 @@ func registerProtectedRoutes(api *gin.RouterGroup, d *appDeps) {
 		protected.GET("/coins/extinct-countries", coinCountryHandler.ExtinctCountries)
 		protected.GET("/coins/denominations", coinCountryHandler.Denominations)
 		protected.GET("/coins/eras", coinCountryHandler.Eras)
+		protected.GET("/coins/themes", coinCountryHandler.Themes)
 		protected.GET("/coins/periods", coinCountryHandler.Periods)
 		protected.GET("/coins/wishlist-filters", coinCountryHandler.WishlistFilters)
 		// Whether coins are still legal tender, from their cached Numista types.
@@ -286,6 +291,9 @@ func registerProtectedRoutes(api *gin.RouterGroup, d *appDeps) {
 		coinNumistaFill := handlers.NewCoinNumistaFillHandler(services.NewCoinNumistaFillService(d.coinRepo, numistaCatalogSvc))
 		protected.GET("/coins/numista-fill", coinNumistaFill.Preview)
 		protected.POST("/coins/numista-fill", d.writeRateLimit, coinNumistaFill.Apply)
+		// A monetary system for each item with none, from the cached Numista types and the countries' years (nothing saved).
+		monetarySystems := handlers.NewMonetarySystemSuggestionHandler(services.NewMonetarySystemSuggestionService(d.coinRepo, numistaCatalogSvc), d.logger)
+		protected.GET("/coins/monetary-system-suggestions", monetarySystems.Suggestions)
 
 		// Wishlist availability checking
 		availHandler := handlers.NewAvailabilityHandler(d.availSvc, d.availScheduler, d.availRepo, d.coinRepo).WithCycleRepo(d.availCycleRepo)

@@ -131,7 +131,7 @@ configuration details.
 - **Numista API Key** in **Admin → System** for fallback catalog matches
 - **Deep Analysis** toggle in **Admin → System** for the optional background
   workflow
-- Admin-configured Category and Era values in **Admin → Coin Properties**
+- Admin-configured Theme and Era values in **Admin → Coin Properties**
 
 ## Related Features
 

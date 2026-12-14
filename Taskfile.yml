@@ -116,7 +116,7 @@ tasks:
     cmds:
       - go run .
     env:
-      DB_PATH: ./ancientcoins.db
+      DB_PATH: ./orlanumis.db
 
   run-web:
     desc: Run the Vite dev server
@@ -162,6 +162,12 @@ tasks:
         msg: Missing prepared agent venv; obtain authorization for task setup:agent
     cmds:
       - UV_PYTHON_DOWNLOADS=never uv run --no-sync --offline pytest tests/ -v
+
+  test:agent:docker:
+    desc: Lint and test the Python agent in Docker, with the locked dev tools (needs no prepared venv)
+    cmds:
+      - docker build --target test -t aurearia-agent:test src/agent
+      - docker run --rm -v "{{.ROOT_DIR}}:/repo:ro" aurearia-agent:test
 
   lint-agent:
     desc: Lint Python agent code

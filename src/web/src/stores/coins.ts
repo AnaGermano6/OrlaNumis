@@ -30,10 +30,14 @@ export const useCoinsStore = defineStore('coins', () => {
   const selectedClassification = ref('')
   /** Only the coins held more than once (to trade). */
   const selectedRepeated = ref(false)
+  /** Only the coins on the trade list (held more than once, or offered to trade). */
+  const selectedTrade = ref(false)
   /** Only the coins without a grade (from the statistics' condition card). */
   const selectedUngraded = ref(false)
   /** '' or one era (modern, ancient…), from the filters or the statistics' eras. */
   const selectedEra = ref('')
+  /** '' or one theme (Sport…), from the filters or the statistics' themes. */
+  const selectedTheme = ref('')
   /** True when a grouped view hit ALL_COINS_LIMIT and shows only part of the collection. */
   const truncated = ref(false)
   let allCoinsGeneration = 0
@@ -45,6 +49,7 @@ export const useCoinsStore = defineStore('coins', () => {
     /** Only coins or only banknotes; every item when omitted. */
     kind?: 'coin' | 'banknote'
     category?: string
+    theme?: string
     era?: string
     country?: string
     denomination?: string
@@ -179,8 +184,10 @@ export const useCoinsStore = defineStore('coins', () => {
     selectedCommemorative,
     selectedClassification,
     selectedRepeated,
+    selectedTrade,
     selectedUngraded,
     selectedEra,
+    selectedTheme,
     truncated,
     fetchAllCoins,
     collectionHealth,

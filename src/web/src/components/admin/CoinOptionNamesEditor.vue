@@ -14,7 +14,7 @@
           type="text"
           maxlength="80"
           :value="names[option] ?? ''"
-          :placeholder="builtInCoinOptionLabel(option) ?? option"
+          :placeholder="(builtIn ?? builtInCoinOptionLabel)(option) ?? option"
           :aria-label="t('admin.properties.portugueseNameFor', { value: option })"
           @input="setName(option, ($event.target as HTMLInputElement).value)"
         />
@@ -24,7 +24,7 @@
 </template>
 
 <script setup lang="ts">
-// Per-option Portuguese display names for a category or era list, stored as
+// Per-option Portuguese display names for a theme or era list, stored as
 // "Value=Name" lines. Names typed for an option stay in memory while the admin
 // edits the list above, but only options still in the list are saved.
 import { ref, watch } from 'vue'
@@ -36,6 +36,8 @@ const props = defineProps<{
   options: string[]
   modelValue: string
   headingId: string
+  /** The app's own Portuguese name of an option, shown as the suggestion. */
+  builtIn?: (option: string) => string | undefined
 }>()
 
 const emit = defineEmits<{

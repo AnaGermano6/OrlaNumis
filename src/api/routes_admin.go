@@ -70,6 +70,12 @@ func registerAdminRoutes(api *gin.RouterGroup, d *appDeps) {
 		admin.PUT("/catalogs/:id", catalogRegistryHandler.Update)
 		admin.DELETE("/catalogs/:id", catalogRegistryHandler.Delete)
 
+		// Coins by category and era, moved when an option is renamed.
+		coinPropertiesHandler := handlers.NewCoinPropertiesHandler(services.NewCoinService(d.coinRepo).
+			WithCatalogRegistrySupport(catalogRegistryRepo).WithSettingsSupport(d.settingsSvc))
+		admin.GET("/coin-properties/usage", coinPropertiesHandler.Usage)
+		admin.POST("/coin-properties/move", coinPropertiesHandler.Move)
+
 		// Mint location management
 		mintLocationRepo := repository.NewMintLocationRepository(database.DB)
 		mintLocationSvc := services.NewMintLocationService(mintLocationRepo)

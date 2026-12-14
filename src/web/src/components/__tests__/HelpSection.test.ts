@@ -135,11 +135,27 @@ describe('HelpSection', () => {
     }
   })
 
+  // The app collects modern coins and banknotes: the guide teaches those, and
+  // the ancient-coin chapters (Roman types, Latin legends, RIC) are gone.
+  it('teaches modern coins and banknotes, not ancient ones', () => {
+    const text = mount(HelpSection).text()
+
+    for (const topic of ['Commemorative 2 euro coins', 'Escudos and réis', 'Euro banknotes', 'Pick', 'Never clean a coin', 'feel, look, tilt']) {
+      expect(text).toContain(topic)
+    }
+    for (const removed of ['Roman Imperial Coinage', 'Tetradrachm', 'Latin', 'NGC Ancients', 'Forum Ancient Coins', 'categor']) {
+      expect(text).not.toContain(removed)
+    }
+    // The bullets about the Organise tools name the menu entry that exists.
+    expect(Object.values(en.nav)).toContain('Trade list')
+    expect(text).toContain('Trade list')
+  })
+
   it('keeps the CSV documentation in step with the importer and its template', () => {
     const text = mount(HelpSection).text()
     const backups = readSource('components/settings/SettingsBackupsSection.vue')
 
-    for (const column of ['purchaseLocation', 'vendorSku', 'vendorInvoice', 'rarityRating']) {
+    for (const column of ['theme', 'purchaseLocation', 'vendorSku', 'vendorInvoice', 'rarityRating']) {
       expect(backups).toContain(column)
       expect(text).toContain(column)
     }

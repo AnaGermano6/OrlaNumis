@@ -1,8 +1,10 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useToast } from '@/composables/useToast'
 import BanknotesPage from '../BanknotesPage.vue'
 import { setLocale } from '@/i18n'
+import { coinVocabulary, resetCoinVocabulary } from '@/i18n/coinVocabulary'
 import type { Coin } from '@/types'
 import { useFloatingButtons } from '@/composables/useFloatingButtons'
 
@@ -15,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   getSets: vi.fn(),
   getCollectionSummary: vi.fn(),
   getCoinEras: vi.fn(),
+  getCoinIds: vi.fn(),
   confirm: vi.fn(),
   alert: vi.fn(),
   mobile: false,
@@ -37,9 +40,12 @@ vi.mock('@/api/client', () => ({
   getCoins: mocks.getCoins,
   getCoinCountries: mocks.getCoinCountries,
   bulkAction: mocks.bulkAction,
+  newBulkUndoKey: () => 'change-1',
+  undoBulkAction: vi.fn(),
   getSets: mocks.getSets,
   getCollectionSummary: mocks.getCollectionSummary,
   getCoinEras: mocks.getCoinEras,
+  getCoinIds: mocks.getCoinIds,
 }))
 vi.mock('@/components/CoinCard.vue', () => ({
   default: defineComponent({
@@ -83,6 +89,7 @@ describe('BanknotesPage', () => {
   })
 
   afterEach(() => {
+    resetCoinVocabulary()
     vi.clearAllMocks()
     vi.useRealTimers()
     mocks.mobile = false
@@ -180,6 +187,41 @@ describe('BanknotesPage', () => {
     expect(wrapper.find('[data-testid="banknotes-filter-repeated"]').exists()).toBe(false)
   })
 
+  it("shows only those on the trade list when opened from the trade list's link, or chosen among the filters", async () => {
+    mocks.route.query = { trade: 'true' }
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(mocks.getCoins).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'banknote', trade: 'true' }))
+    const chip = wrapper.get('[data-testid="banknotes-filter-trade"]')
+    expect(chip.text()).toBe('Só na lista de trocas')
+    expect((wrapper.get('[data-testid="banknotes-trade-filter"] input').element as HTMLInputElement).checked).toBe(true)
+    await chip.trigger('click')
+    await flushPromises()
+    expect(mocks.replace).toHaveBeenCalledWith({ query: {} })
+    expect(mocks.getCoins).toHaveBeenLastCalledWith(expect.objectContaining({ trade: undefined }))
+
+    await wrapper.get('[data-testid="banknotes-trade-filter"] input').setValue(true)
+    await flushPromises()
+    expect(mocks.getCoins).toHaveBeenLastCalledWith(expect.objectContaining({ trade: 'true' }))
+  })
+
+  it('selects every banknote of the search past those loaded', async () => {
+    mocks.getCoins.mockResolvedValue({ data: { coins: [banknote(1, '1000 escudos'), banknote(2, '500 escudos')], total: 2300 } })
+    mocks.getCoinIds.mockResolvedValue({ data: { ids: [1, 2, 3, 4], total: 4 } })
+    const wrapper = mountPage()
+    await flushPromises()
+    await wrapper.get('[data-testid="banknotes-select"]').trigger('click')
+    await flushPromises()
+
+    const bar = wrapper.get('[data-testid="banknotes-select-bar"]')
+    expect(bar.findAll('button').map((button) => button.text())).toEqual(['Selecionar esta página', 'Selecionar as 2300 notas', 'Desmarcar tudo'])
+    await wrapper.get('[data-testid="banknotes-select-search"]').trigger('click')
+    await flushPromises()
+    expect(mocks.getCoinIds).toHaveBeenCalledWith(expect.objectContaining({ kind: 'banknote', wishlist: 'false' }))
+    expect(wrapper.get('[data-testid="banknotes-selected-count"]').text()).toBe('4 selecionadas')
+  })
+
   it("shows only those still legal tender, or no longer, when opened from the overview's, until the filter is removed", async () => {
     mocks.route.query = { circulation: 'demonetized' }
     const wrapper = mountPage()
@@ -249,9 +291,95 @@ describe('BanknotesPage', () => {
     expect(wrapper.findAll('[data-testid="list"]').map((list) => list.attributes('data-presentation'))).toEqual(['false', 'false', 'false', 'false'])
   })
 
+  it('gives every banknote selected one grade or one theme', async () => {
+    mocks.getSets.mockResolvedValue({ data: { sets: [] } })
+    mocks.bulkAction.mockResolvedValue({ affected: 2, undoable: false })
+    const wrapper = mountPage()
+    await flushPromises()
+    await wrapper.get('[data-testid="banknotes-select"]').trigger('click')
+    await wrapper.findAll('[data-testid="banknotes-select-bar"] button').find((button) => button.text() === 'Selecionar tudo')!.trigger('click')
+
+    await wrapper.get('[data-testid="bulk-grade"]').trigger('click')
+    const picker = wrapper.findComponent({ name: 'BulkValuePickerModal' })
+    expect(picker.props('open')).toBe(true)
+    expect(picker.props('title')).toBe('Grau de 2 notas')
+    expect((picker.props('options') as Array<{ value: string }>).map((option) => option.value)).toContain('P')
+    picker.vm.$emit('select', 'VF')
+    await flushPromises()
+
+    expect(mocks.bulkAction).toHaveBeenCalledWith([1, 2], 'grade', { value: 'VF', undoKey: 'change-1' })
+    expect(wrapper.find('[data-testid="banknotes-select-bar"]').exists()).toBe(false)
+    // Said in a toast; nothing kept to undo, so no «Anular».
+    const { toasts } = useToast()
+    expect(toasts.value.at(-1)).toMatchObject({ message: expect.stringMatching(/^2 notas alteradas \(Grau: VF/), kind: 'success' })
+    expect(toasts.value.at(-1)!.action).toBeUndefined()
+    mocks.bulkAction.mockResolvedValue({ affected: 2, undoable: true })
+
+    await wrapper.get('[data-testid="banknotes-select"]').trigger('click')
+    await wrapper.findAll('[data-testid="banknotes-select-bar"] button').find((button) => button.text() === 'Selecionar tudo')!.trigger('click')
+    await wrapper.get('[data-testid="bulk-theme"]').trigger('click')
+    expect(wrapper.findComponent({ name: 'BulkValuePickerModal' }).props('unsetLabel')).toBe('Sem tema')
+    wrapper.findComponent({ name: 'BulkValuePickerModal' }).vm.$emit('select', '')
+    await flushPromises()
+
+    expect(mocks.bulkAction).toHaveBeenLastCalledWith([1, 2], 'theme', { value: '', undoKey: 'change-1' })
+    expect(toasts.value.at(-1)).toMatchObject({ message: '2 notas alteradas (Tema: Sem tema)', action: { label: 'Anular' } })
+    toasts.value = []
+  })
+
+  it('asks before changing 20 banknotes or more at once, saying the change', async () => {
+    const many = Array.from({ length: 25 }, (_, index) => banknote(index + 1, `Nota ${index + 1}`))
+    mocks.getCoins.mockResolvedValue({ data: { coins: many, total: 25 } })
+    mocks.getSets.mockResolvedValue({ data: { sets: [{ id: 3, name: 'Notas de Portugal', color: '#c9a84c', setType: 'standard' }] } })
+    mocks.bulkAction.mockResolvedValue({ affected: 25, undoable: false })
+    mocks.confirm.mockResolvedValueOnce(false).mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+    const wrapper = mountPage()
+    await flushPromises()
+    const selectAll = async () => {
+      await wrapper.get('[data-testid="banknotes-select"]').trigger('click')
+      await flushPromises()
+      await wrapper.findAll('[data-testid="banknotes-select-bar"] button').find((button) => button.text() === 'Selecionar tudo')!.trigger('click')
+    }
+    await selectAll()
+
+    await wrapper.get('[data-testid="bulk-theme"]').trigger('click')
+    wrapper.findComponent({ name: 'BulkValuePickerModal' }).vm.$emit('select', 'Sport')
+    await flushPromises()
+    expect(mocks.confirm).toHaveBeenLastCalledWith('Vai alterar 25 notas de uma vez (Tema: Desporto). Pode anular logo a seguir, no aviso que aparece. Continuar?', { confirmLabel: 'Alterar' })
+    // Said no: nothing changes, the selection stays.
+    expect(mocks.bulkAction).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-testid="banknotes-selected-count"]').text()).toBe('25 selecionadas')
+
+    await wrapper.get('[data-testid="bulk-grade"]').trigger('click')
+    wrapper.findComponent({ name: 'BulkValuePickerModal' }).vm.$emit('select', '')
+    await flushPromises()
+    expect(mocks.confirm).toHaveBeenLastCalledWith('Vai alterar 25 notas de uma vez (Grau: Sem grau). Pode anular logo a seguir, no aviso que aparece. Continuar?', { confirmLabel: 'Alterar' })
+    expect(mocks.bulkAction).toHaveBeenCalledWith(many.map((item) => item.id), 'grade', { value: '', undoKey: 'change-1' })
+
+    await selectAll()
+    wrapper.findComponent({ name: 'BulkSetPickerModal' }).vm.$emit('select', 3)
+    await flushPromises()
+    expect(mocks.confirm).toHaveBeenLastCalledWith('Vai alterar 25 notas de uma vez (juntar ao conjunto «Notas de Portugal»). Pode anular logo a seguir, no aviso que aparece. Continuar?', { confirmLabel: 'Alterar' })
+    expect(mocks.bulkAction).toHaveBeenCalledTimes(1)
+  })
+
+  it('lets go of the banknotes selected once the search or a filter changes, not of those of another page', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+    await wrapper.get('[data-testid="banknotes-select"]').trigger('click')
+    await flushPromises()
+    await wrapper.findAll('[data-testid="banknotes-select-bar"] button').find((button) => button.text() === 'Selecionar tudo')!.trigger('click')
+    expect(wrapper.get('[data-testid="banknotes-selected-count"]').text()).toBe('2 selecionadas')
+
+    await wrapper.get('[data-testid="banknotes-search-card"] input').setValue('escudos')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="banknotes-selected-count"]').text()).toBe('0 selecionadas')
+    wrapper.unmount()
+  })
+
   it('selects banknotes, every one at once, to add to a set or delete, as in the coin gallery', async () => {
     mocks.getSets.mockResolvedValue({ data: { sets: [{ id: 3, name: 'Notas de Portugal', color: '#c9a84c', setType: 'standard' }, { id: 4, name: 'Catálogo', color: '#fff', setType: 'checklist' }] } })
-    mocks.bulkAction.mockResolvedValue({ data: {} })
+    mocks.bulkAction.mockResolvedValue({ affected: 0, undoable: false })
     const wrapper = mountPage()
     await flushPromises()
     expect(wrapper.find('[data-testid="banknotes-select-bar"]').exists()).toBe(false)
@@ -270,7 +398,7 @@ describe('BanknotesPage', () => {
     expect((picker.props('sets') as Array<{ id: number }>).map((set) => set.id)).toEqual([3])
     picker.vm.$emit('select', 3)
     await flushPromises()
-    expect(mocks.bulkAction).toHaveBeenCalledWith([1, 2], 'set', { setId: 3 })
+    expect(mocks.bulkAction).toHaveBeenCalledWith([1, 2], 'set', { setId: 3, undoKey: 'change-1' })
     expect(wrapper.find('[data-testid="banknotes-select-bar"]').exists()).toBe(false)
 
     // Deleted after confirming; not when the user says no.
@@ -393,6 +521,7 @@ describe('BanknotesPage', () => {
   })
 
   it("shows only an era's banknotes when opened from the statistics', and offers the eras when there are several", async () => {
+    coinVocabulary.eraDisplay = 'era'
     mocks.route.query = { era: 'modern', from: 'stats' }
     const wrapper = mountPage()
     await flushPromises()
@@ -411,6 +540,7 @@ describe('BanknotesPage', () => {
   })
 
   it('has no era filter when every banknote is of one era', async () => {
+    coinVocabulary.eraDisplay = 'era'
     const wrapper = mountPage()
     await flushPromises()
     expect(wrapper.find('[data-testid="banknotes-era"]').exists()).toBe(false)

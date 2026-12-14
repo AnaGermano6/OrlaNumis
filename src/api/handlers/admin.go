@@ -321,11 +321,11 @@ func (h *AdminHandler) UpdateSettings(c *gin.Context) {
 // GetLogs returns recent application logs.
 //
 //	@Summary		Get application logs
-//	@Description	Returns recent in-memory application logs, optionally filtered by level. Admin only.
+//	@Description	Returns the recent application logs (in memory, with the warnings and errors kept from before the last restart) and the AI agent's, optionally only those of a level and above. Admin only.
 //	@Tags			Admin
 //	@Produce		json
 //	@Param			limit	query		int		false	"Maximum number of log entries"	default(500)
-//	@Param			level	query		string	false	"Filter by log level"	Enums(trace, debug, info, warn, error)
+//	@Param			level	query		string	false	"Only this level and those above it"	Enums(trace, debug, info, warn, error)
 //	@Success		200		{object}	LogsResponse
 //	@Failure		401		{object}	ErrorResponse
 //	@Failure		403		{object}	ErrorResponse
@@ -339,23 +339,16 @@ func (h *AdminHandler) GetLogs(c *gin.Context) {
 		}
 	}
 
+	// A level keeps it and those above it ("WARN": warnings and errors), of
+	// all that are kept, and then the last limit of them.
 	level := c.Query("level")
-	logs := h.logger.GetLogs(limit)
+	logs := lastLogs(services.AtLeast(h.logger.GetLogs(0), level), limit)
 
-	if level != "" {
-		filtered := make([]services.LogEntry, 0)
-		for _, entry := range logs {
-			if entry.Level == level {
-				filtered = append(filtered, entry)
-			}
-		}
-		logs = filtered
-	}
-
-	// Merge agent service logs if available
+	// Merge agent service logs if available. The agent names its levels as
+	// Python does (WARNING), so they are kept here by rank.
 	if h.agentProxy != nil {
-		agentLogs := h.agentProxy.FetchLogs(c.Request.Context(), limit, level)
-		logs = mergeLogsByTimestamp(logs, agentLogs)
+		agentLogs := h.agentProxy.FetchLogs(c.Request.Context(), limit, "")
+		logs = lastLogs(mergeLogsByTimestamp(logs, services.AtLeast(agentLogs, level)), limit)
 	}
 
 	c.JSON(http.StatusOK, gin.H{
@@ -363,6 +356,14 @@ func (h *AdminHandler) GetLogs(c *gin.Context) {
 		"count":    len(logs),
 		"logLevel": h.logger.GetLevel(),
 	})
+}
+
+// lastLogs returns the last limit entries.
+func lastLogs(entries []services.LogEntry, limit int) []services.LogEntry {
+	if limit > 0 && len(entries) > limit {
+		return entries[len(entries)-limit:]
+	}
+	return entries
 }
 
 // mergeLogsByTimestamp merges two sorted log slices by timestamp (oldest first).

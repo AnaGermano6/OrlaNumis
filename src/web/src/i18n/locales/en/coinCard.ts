@@ -4,4 +4,5 @@ export default {
   unknown: 'Unknown',
   quantity: '{count}x',
   purchased: 'Purchased',
+  forTrade: 'On the trade list',
 }

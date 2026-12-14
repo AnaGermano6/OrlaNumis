@@ -44,7 +44,6 @@ func (s *DeepIdentificationService) GetObservabilitySummary() (*models.DeepIdent
 	for _, provider := range []models.DeepProviderName{
 		models.DeepProviderNumista,
 		models.DeepProviderNGC,
-		models.DeepProviderRPC,
 	} {
 		item := durable.Providers[provider]
 		if item.StatusCounts == nil {

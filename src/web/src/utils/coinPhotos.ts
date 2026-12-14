@@ -1,7 +1,7 @@
 import type { CoinPhotoCandidate } from '@/api/client'
 import { t } from '@/i18n'
 import type { Coin } from '@/types'
-import { countryEnglishName } from '@/utils/countryFlags'
+import { countryEnglishName, countryFlagCode } from '@/utils/countryFlags'
 
 export type PhotoSide = 'obverse' | 'reverse'
 
@@ -72,4 +72,28 @@ export function photoLoadVia(photo: CoinPhotoCandidate): 'direct' | 'proxy' {
 /** A mint's own photo (its shop's), named as the mint names the coin. */
 export function isMintPhoto(photo: CoinPhotoCandidate): boolean {
   return photo.source === 'incm' || photo.source === 'mdp' || photo.source === 'moe' || photo.source === 'cfn'
+}
+
+/** A banknote has a front and a back; a coin an obverse and a reverse. */
+export function photoSideLabel(side: PhotoSide, kind: 'coin' | 'banknote' = 'coin'): string {
+  if (kind === 'banknote') return side === 'obverse' ? t('banknoteForm.front') : t('banknoteForm.back')
+  return side === 'obverse' ? t('common.obverse') : t('common.reverse')
+}
+
+/**
+ * Shorter searches to try when one finds nothing: the parts of its words
+ * ("20 Euro (2002 Series) – Zona do Euro" gives "20 Euro" and "2002 Series"),
+ * leaving out a country alone, which finds every coin of it.
+ */
+export function photoQuerySuggestions(query: string): string[] {
+  const whole = query.replace(/\s+/g, ' ').trim().toLocaleLowerCase()
+  const found: string[] = []
+  for (const raw of query.split(/\s[–—-]\s|[(),;]/)) {
+    const part = raw.replace(/\s+/g, ' ').trim()
+    const key = part.toLocaleLowerCase()
+    if (part.length < 2 || key === whole || countryFlagCode(part)) continue
+    if (found.some((other) => other.toLocaleLowerCase() === key)) continue
+    found.push(part)
+  }
+  return found.slice(0, 3)
 }

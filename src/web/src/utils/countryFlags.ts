@@ -5,9 +5,9 @@
 import { EXTRA_COUNTRY_ALIASES, foldCountryName, lookupCountry } from '@/utils/worldCountries'
 import { historicFlagImage } from '@/utils/historicFlags'
 
-// Codes the browser names that have no flag: former countries, and private
-// or reserved codes.
-const NO_FLAG = new Set(['AN', 'BU', 'CS', 'DD', 'DY', 'FX', 'HV', 'NH', 'NT', 'QO', 'QU', 'RH', 'SU', 'TP', 'VD', 'YD', 'YU', 'ZR', 'ZZ'])
+// Codes the browser names that have no flag: former countries, private or
+// reserved codes, and the eurozone's (its flag is the European Union's).
+const NO_FLAG = new Set(['AN', 'BU', 'CS', 'DD', 'DY', 'EZ', 'FX', 'HV', 'NH', 'NT', 'QO', 'QU', 'RH', 'SU', 'TP', 'VD', 'YD', 'YU', 'ZR', 'ZZ'])
 
 // Names collections use that the browser does not, with the flag they fly.
 // Some countries that no longer exist flew a living country's flag:
@@ -17,14 +17,20 @@ const FLAG_ALIASES: Record<string, string[]> = {
   ...EXTRA_COUNTRY_ALIASES,
   CZ: [...(EXTRA_COUNTRY_ALIASES.CZ ?? []), 'Checoslováquia', 'Tchecoslováquia', 'Czechoslovakia'],
   TR: ['Império Otomano', 'Ottoman Empire'],
+  // The Republic of China, which since 1928 flies the flag Taiwan flies;
+  // "China, República Popular da" is China's.
+  TW: ['China, República da', 'República da China', 'Republic of China'],
   NL: [...(EXTRA_COUNTRY_ALIASES.NL ?? []), 'Índias Orientais Holandesas', 'Índias Orientais Neerlandesas', 'Netherlands East Indies', 'Dutch East Indies'],
-  FR: ['África Ocidental Francesa', 'French West Africa', 'África Equatorial Francesa', 'French Equatorial Africa'],
-  GB: [...(EXTRA_COUNTRY_ALIASES.GB ?? []), 'Índia Britânica', 'British India', 'África Oriental Britânica', 'British East Africa', 'África Ocidental Britânica', 'British West Africa', 'Estabelecimentos do Estreito', 'Straits Settlements', 'Terra Nova', 'Newfoundland'],
+  FR: ['África Ocidental Francesa', 'French West Africa', 'África Equatorial Francesa', 'French Equatorial Africa', 'Médio Congo', 'Middle Congo', 'Ubangi-Shari', 'Oubangui-Chari', 'Alto Senegal e Níger', 'Alto Senegal de Níger', 'Upper Senegal and Niger'],
+  GB: [...(EXTRA_COUNTRY_ALIASES.GB ?? []), 'Índia Britânica', 'British India', 'África Oriental Britânica', 'British East Africa', 'África Ocidental Britânica', 'British West Africa', 'Estabelecimentos do Estreito', 'Straits Settlements', 'Terra Nova', 'Newfoundland', 'Índias Ocidentais Britânicas', 'British West Indies', 'Guiana Britânica e Índias Ocidentais Britânicas', 'British Guiana and West Indies', 'Ilhas Gilbert e Ellice', 'Gilbert e Ellice, Ilhas', 'Gilbert and Ellice Islands', 'Ilhas Leeward', 'Leeward, Ilhas', 'Leeward Islands', 'Rodésia e Niassalândia', 'Rhodesia and Nyasaland', 'Companhia Britânica das Índias Orientais', 'British East India Company', 'Dependências da Coroa Britânica', 'British Crown Dependencies'],
+  BE: ['Congo Belga', 'Belgian Congo', 'Congo Belga, Ruanda e Urundi', 'Ruanda-Urundi', 'Belgian Congo and Ruanda-Urundi'],
+  EC: ['Galápagos', 'Ilhas Galápagos', 'Galápagos, Ilhas', 'Galapagos Islands'],
+  CL: ['Ilha de Páscoa', 'Easter Island'],
+  NZ: ['Ilhas Chatham', 'Chatham Islands', 'Ilhas Auckland', 'Auckland Islands'],
   PT: ['Região Autónoma dos Açores', 'Açores', 'Azores', 'Região Autónoma da Madeira', 'Madeira', 'Índia Portuguesa', 'Portuguese India'],
-  MK: ['Macedónia', 'Macedônia', 'Macedonia'],
+  MK: [...(EXTRA_COUNTRY_ALIASES.MK ?? []), 'Macedónia', 'Macedônia', 'Macedonia'],
   VA: ['Vaticano', 'Vatican', 'Santa Sé', 'Holy See'],
-  MU: ['Maurícias', 'Mauritius'],
-  EU: ['Área do euro', 'Euro area', 'Eurozone', 'Zona euro'],
+  EU: ['Área do euro', 'Euro area', 'Eurozone', 'Zona euro', 'Zona do Euro'],
 }
 
 let index: Map<string, string> | null = null

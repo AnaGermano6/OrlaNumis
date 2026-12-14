@@ -27,7 +27,7 @@ export default {
   undoRemove: 'Undo remove',
   fields: {
     workingTitle: 'Working title',
-    workingTitlePlaceholder: 'Unattributed denarius',
+    workingTitlePlaceholder: 'Unidentified coin',
     dateRange: 'Date range',
     era: 'Era',
     acquisitionSource: 'Acquisition source',

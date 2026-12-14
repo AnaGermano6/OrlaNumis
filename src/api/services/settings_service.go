@@ -31,6 +31,10 @@ REGRAS ESSENCIAIS:
 - Assinala dúvidas de autenticidade ou de estado, e a reputação do vendedor quando a conheceres
 - Responde em português europeu (de Portugal)`
 
+// DefaultCoinThemes are the themes a coin may have until an admin sets
+// others in Admin › Propriedades (their Portuguese names are the web app's).
+const DefaultCoinThemes = "Sport\nFauna\nFlora\nPeople\nArchitecture\nHistory\nArt\nScience\nNavigation\nTransport\nEurope"
+
 func (s *SettingsService) GetCoinSearchPrompt() string {
 	if prompt := s.GetSetting(SettingCoinSearchPrompt); prompt != "" {
 		return prompt
@@ -91,9 +95,15 @@ const (
 	SettingSetSnapshotEnabled      = "SetSnapshotEnabled"
 	SettingSetSnapshotStartTime    = "SetSnapshotStartTime"
 	SettingCoinCategories          = "CoinCategories"
+	SettingCoinThemes              = "CoinThemes"
+	SettingCoinThemeLabelsPtPT     = "CoinThemeLabelsPtPT"
 	SettingCoinEras                = "CoinEras"
-	SettingCoinCategoryLabelsPtPT  = "CoinCategoryLabelsPtPT"
-	SettingCoinEraLabelsPtPT       = "CoinEraLabelsPtPT"
+	// SettingCoinEraDisplay is how the app shows the era: "era" (as a
+	// property of its own), "hidden", or "period" (the coin's period in its
+	// place, in the statistics and the heat map). See CoinEraDisplay.
+	SettingCoinEraDisplay         = "CoinEraDisplay"
+	SettingCoinCategoryLabelsPtPT = "CoinCategoryLabelsPtPT"
+	SettingCoinEraLabelsPtPT      = "CoinEraLabelsPtPT"
 
 	// 344-deep-agentic-coin-identification settings (data-model.md §8).
 	SettingDeepIdentificationEnabled            = "DeepIdentificationEnabled"
@@ -112,7 +122,6 @@ const (
 	SettingDeepIdentificationResultRetentionDays       = "DeepIdentificationResultRetentionDays"
 	SettingDeepIdentificationMaxProviders              = "DeepIdentificationMaxProviders"
 	SettingDeepIdentificationNumistaCallBudget         = "DeepIdentificationNumistaCallBudget"
-	SettingDeepIdentificationRPCEnabled                = "DeepIdentificationRPCEnabled"
 
 	SettingCoinCopilotEnabled                     = "CoinCopilotEnabled"
 	SettingCoinCopilotAttributionEnabled          = "CoinCopilotAttributionEnabled"
@@ -205,7 +214,10 @@ var settingDefaults = map[string]string{
 	SettingSetSnapshotEnabled:            "false",
 	SettingSetSnapshotStartTime:          "04:00",
 	SettingCoinCategories:                "Modern\nOther",
+	SettingCoinThemes:                    DefaultCoinThemes,
+	SettingCoinThemeLabelsPtPT:           "",
 	SettingCoinEras:                      "ancient\nmedieval\nmodern",
+	SettingCoinEraDisplay:                EraDisplayPeriod,
 	SettingCoinCategoryLabelsPtPT:        "",
 	SettingCoinEraLabelsPtPT:             "",
 
@@ -228,7 +240,6 @@ var settingDefaults = map[string]string{
 	SettingDeepIdentificationResultRetentionDays:       "90",
 	SettingDeepIdentificationMaxProviders:              "4",
 	SettingDeepIdentificationNumistaCallBudget:         "4",
-	SettingDeepIdentificationRPCEnabled:                "false",
 	SettingCoinCopilotEnabled:                          "false",
 	SettingCoinCopilotAttributionEnabled:               "false",
 	SettingCoinCopilotWorkerCount:                      "1",
@@ -358,7 +369,6 @@ type DeepIdentificationSettings struct {
 	ResultRetention    time.Duration
 	MaxProviders       int
 	NumistaCallBudget  int
-	RPCEnabled         bool
 	Valid              bool
 }
 
@@ -368,10 +378,6 @@ type DeepIdentificationSettings struct {
 func (s *SettingsService) DeepProviderConfiguration() ([]string, string) {
 	settings := s.GetDeepIdentificationSettings()
 	providers := []string{"ngc", "numista"}
-
-	if settings.RPCEnabled {
-		providers = append(providers, "rpc")
-	}
 	sort.Strings(providers)
 	generation := struct {
 		Providers         []string `json:"providers"`
@@ -394,7 +400,6 @@ func (s *SettingsService) DeepProviderSettingSnapshot() map[string]string {
 		SettingDeepIdentificationEnabled,
 		SettingDeepIdentificationMaxProviders,
 		SettingDeepIdentificationNumistaCallBudget,
-		SettingDeepIdentificationRPCEnabled,
 		SettingNumistaAPIKey,
 		SettingNumistaReserveAPIKey,
 	}
@@ -480,7 +485,6 @@ func (s *SettingsService) GetDeepIdentificationSettings() DeepIdentificationSett
 		ResultRetention:    time.Duration(resultRetentionDays) * 24 * time.Hour,
 		MaxProviders:       readInt(SettingDeepIdentificationMaxProviders, 4, 1, 10),
 		NumistaCallBudget:  readInt(SettingDeepIdentificationNumistaCallBudget, 4, 1, 20),
-		RPCEnabled:         readBool(SettingDeepIdentificationRPCEnabled, false),
 		Valid:              valid,
 	}
 }
@@ -704,4 +708,23 @@ func (s *SettingsService) ResolveLLMConfig() (LLMConfig, error) {
 	}
 
 	return cfg, nil
+}
+
+// How the app shows the era (SettingCoinEraDisplay).
+const (
+	EraDisplayEra    = "era"
+	EraDisplayHidden = "hidden"
+	EraDisplayPeriod = "period"
+)
+
+// CoinEraDisplay is how the app shows the era: "era", "hidden" or "period"
+// (the default, and what any other value reads as). A modern collection has
+// one era, so its statistics and heat map read the coins' periods instead.
+func (s *SettingsService) CoinEraDisplay() string {
+	switch value := strings.ToLower(strings.TrimSpace(s.GetSetting(SettingCoinEraDisplay))); value {
+	case EraDisplayEra, EraDisplayHidden:
+		return value
+	default:
+		return EraDisplayPeriod
+	}
 }

@@ -20,8 +20,9 @@
       @update:settings-error="emit('update:availSettingsError', $event)"
     />
 
-
+    <!-- The valuation asks the AI for every coin: without it, there is nothing to set up. -->
     <AdminValuationSchedule
+      v-if="aiAvailable"
       :settings="settings"
       :settings-saving="settingsSaving"
       :settings-msg="valSettingsMsg"
@@ -51,8 +52,11 @@ import AdminBackupSchedule from '@/components/admin/schedules/AdminBackupSchedul
 import AdminScheduleTimezone from '@/components/admin/schedules/AdminScheduleTimezone.vue'
 import AdminValuationSchedule from '@/components/admin/schedules/AdminValuationSchedule.vue'
 import AdminNumistaValuesSchedule from '@/components/admin/schedules/AdminNumistaValuesSchedule.vue'
+import { useAiAvailability } from '@/composables/useAiAvailability'
 import type { AppSettings } from '@/types'
 import { t } from '@/i18n'
+
+const { aiAvailable } = useAiAvailability()
 
 defineProps<{
   settings: AppSettings

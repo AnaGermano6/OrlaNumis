@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { setLocale } from '@/i18n'
 import type { CoinPhotoCandidate } from '@/api/client'
 import type { Coin } from '@/types'
-import { coinPhotoDetails, photoCaption, photoCreditLine, photoLoadVia, photoSourceName } from '@/utils/coinPhotos'
+import { coinPhotoDetails, photoCaption, photoCreditLine, photoLoadVia, photoQuerySuggestions, photoSourceName } from '@/utils/coinPhotos'
+import { ownPhotoCreditLine } from '@/utils/ownPhotos'
 
 function coin(fields: Partial<Coin>): Coin {
   return { id: 1, name: 'Coin', ...fields } as Coin
@@ -53,5 +54,26 @@ describe('coin photos', () => {
     expect(photoSourceName(photo)).toBe('Münze Österreich')
     expect(photoLoadVia(photo)).toBe('direct')
     expect(photoCaption(photo)).toBe('© Münze Österreich')
+  })
+})
+
+describe('photoQuerySuggestions', () => {
+  it('splits the words into shorter searches, without a country alone', () => {
+    expect(photoQuerySuggestions('20 Euro (2002 Series) – Zona do Euro')).toEqual(['20 Euro', '2002 Series'])
+    expect(photoQuerySuggestions('2 euro 2026 D – Bremen, Casa do Clima')).toEqual(['2 euro 2026 D', 'Bremen', 'Casa do Clima'])
+    expect(photoQuerySuggestions('50 Escudos 1968 – Portugal')).toEqual(['50 Escudos 1968'])
+    expect(photoQuerySuggestions('50 escudos')).toEqual([])
+    expect(photoQuerySuggestions('')).toEqual([])
+  })
+})
+
+describe('ownPhotoCreditLine', () => {
+  it('keeps the link of a photo found on the net, when it fits the notes', () => {
+    setLocale('pt-PT')
+    const file = new File(['x'], 'photo.jpg', { type: 'image/jpeg' })
+    expect(ownPhotoCreditLine('obverse', { file, preview: '', link: 'https://www.leilao.test/lote/7' })).toBe('Foto do anverso: www.leilao.test – https://www.leilao.test/lote/7')
+    expect(ownPhotoCreditLine('reverse', { file, preview: '', link: `https://www.leilao.test/${'a'.repeat(500)}` })).toBe('Foto do reverso: www.leilao.test')
+    expect(ownPhotoCreditLine('obverse', { file, preview: '' })).toBeUndefined()
+    setLocale('en')
   })
 })

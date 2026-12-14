@@ -28,6 +28,7 @@ func newDeepProposalTestDeps(t *testing.T) (*DeepIdentificationProposalService, 
 		&models.DeepIdentificationJob{}, &models.DeepIdentificationEvent{},
 		&models.DeepIdentificationProviderRun{}, &models.DeepIdentificationArtifact{},
 		&models.QuickCaptureDraft{}, &models.QuickCaptureDraftImage{}, &models.QuickCaptureDraftReference{}, &models.DraftLifecycleEvent{},
+		&models.MintLocation{},
 	); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}

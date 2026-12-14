@@ -2,7 +2,7 @@
 
 Each module exposes a single `async def run(...) -> ProviderEvidence`
 node. Automated nodes (numista) call `app/tools/provider_tools.py`
-only, never the upstream directly. Non-automated nodes (ngc, rpc)
-make no network call at all — they always return a typed
-`not_automated`/`unavailable` evidence row synchronously (FR-025).
+only, never the upstream directly. The non-automated node (ngc)
+makes no network call at all — it always returns a typed
+`not_automated` evidence row synchronously (FR-025).
 """

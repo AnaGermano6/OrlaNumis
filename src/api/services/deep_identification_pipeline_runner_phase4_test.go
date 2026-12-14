@@ -23,15 +23,15 @@ import (
 // production code in this file's exercised path was modified by this
 // review.
 
-// phase4TestRegistry is a minimal registry-valid vocabulary matching
-// database.go's seeded rows (RIC/RPC volume-required, NGC deliberately
-// absent - FR-007/F-6 requires the NGC element is never routed through the
-// registry-gated parser at all).
+// phase4TestRegistry is a minimal registry-valid vocabulary (RIC
+// volume-required). NGC is registered, as an admin may, so its element is
+// built; FR-007/F-6 still requires it is never routed through the
+// registry-gated parser at all.
 func phase4TestRegistry() map[string]*models.CatalogRegistry {
 	return map[string]*models.CatalogRegistry{
 		"RIC":  {Catalog: "RIC", VolumeRequired: true},
-		"RPC":  {Catalog: "RPC", VolumeRequired: true},
 		"SEAR": {Catalog: "SEAR", VolumeRequired: false},
+		"NGC":  {Catalog: "NGC", VolumeRequired: false},
 	}
 }
 
@@ -72,7 +72,7 @@ func TestBuildDeepCatalogReferenceField_NGCEmitsDirectElementNotThroughParser(t 
 	quickEvidence := &DeepQuickEvidenceProxy{
 		NGC: &DeepQuickEvidenceNGCProxy{CertNumber: "6379244-002", LookupURL: "https://www.ngccoin.com/certlookup/6379244-002"},
 	}
-	elements, superseded := buildDeepCatalogReferenceField(quickEvidence, "", nil, phase4TestRegistry())
+	elements, superseded := buildDeepCatalogReferenceField(quickEvidence, nil, phase4TestRegistry())
 	if superseded {
 		t.Fatal("NGC-only evidence must not supersede the scalar coin_type entry")
 	}
@@ -118,9 +118,29 @@ func TestBuildDeepCatalogReferenceField_NGCEmitsDirectElementNotThroughParser(t 
 	}
 }
 
+// The app no longer registers NGC: without it, a certificate is no
+// reference, as one could not be saved.
+func TestBuildDeepCatalogReferenceField_NGCNotRegisteredEmitsNothing(t *testing.T) {
+	quickEvidence := &DeepQuickEvidenceProxy{
+		NGC: &DeepQuickEvidenceNGCProxy{CertNumber: "6379244-002", LookupURL: "https://www.ngccoin.com/certlookup/6379244-002"},
+	}
+	registry := phase4TestRegistry()
+	delete(registry, "NGC")
+	elements, _ := buildDeepCatalogReferenceField(quickEvidence, nil, registry)
+	if len(elements) != 0 {
+		t.Fatalf("expected no element without NGC registered, got %#v", elements)
+	}
+
+	registry["ngc"] = &models.CatalogRegistry{Catalog: "ngc"}
+	elements, _ = buildDeepCatalogReferenceField(quickEvidence, nil, registry)
+	if len(elements) != 1 || elements[0].Catalog != "ngc" {
+		t.Fatalf("expected the registered spelling, got %#v", elements)
+	}
+}
+
 func TestBuildDeepCatalogReferenceField_NGCEmptyCertEmitsNothing(t *testing.T) {
 	quickEvidence := &DeepQuickEvidenceProxy{NGC: &DeepQuickEvidenceNGCProxy{CertNumber: "   "}}
-	elements, _ := buildDeepCatalogReferenceField(quickEvidence, "", nil, phase4TestRegistry())
+	elements, _ := buildDeepCatalogReferenceField(quickEvidence, nil, phase4TestRegistry())
 	for _, el := range elements {
 		if el.Catalog == "NGC" {
 			t.Fatalf("expected no NGC element for blank cert number, got %#v", el)
@@ -136,7 +156,7 @@ func TestBuildDeepProposalDocumentJSON_NGCReachesBothIntakeAndSavedCoinPaths(t *
 	report := json.RawMessage(`{
 		"narrative":"A silver denarius with an NGC certification.",
 		"proposed_fields": {
-			"mint": {"value":"Rome","confidence":0.6,"evidence_refs":[{"provider":"rpc","claim_index":0}]}
+			"mint": {"value":"Rome","confidence":0.6,"evidence_refs":[{"provider":"ngc","claim_index":0}]}
 		}
 	}`)
 	quickEvidence := &DeepQuickEvidenceProxy{NGC: &DeepQuickEvidenceNGCProxy{CertNumber: "1234567-001"}}
@@ -208,18 +228,18 @@ func TestBuildDeepProposalDocumentJSON_SavedCoinEmptyProposedFieldsStillEmitsNGC
 
 func TestBuildDeepCatalogReferenceField_OnlyTopRankedCoinTypeClaimParsed(t *testing.T) {
 	// A provider may emit several coin_type claims to preserve ambiguity (351
-	// FR-013). Only the highest-confidence claim ("rpc" here, 0.95)
+	// FR-013). Only the highest-confidence claim ("ngc" here, 0.95)
 	// may be parsed into a structured element; the lower-ranked "numista"
 	// claim (0.60) must never independently produce a second element.
 	providerClaims := map[string][]deepProposalClaim{
 		"numista": {
 			{Field: "coin_type", Value: "RIC II Hadrian 39b", Confidence: 0.60},
 		},
-		"rpc": {
+		"ngc": {
 			{Field: "coin_type", Value: "SEAR 1625", Confidence: 0.95},
 		},
 	}
-	elements, superseded := buildDeepCatalogReferenceField(nil, "", providerClaims, phase4TestRegistry())
+	elements, superseded := buildDeepCatalogReferenceField(nil, providerClaims, phase4TestRegistry())
 	if !superseded {
 		t.Fatal("expected the top-ranked claim's successful parse to report supersession")
 	}
@@ -227,10 +247,10 @@ func TestBuildDeepCatalogReferenceField_OnlyTopRankedCoinTypeClaimParsed(t *test
 		t.Fatalf("expected exactly one element (top-ranked claim only), got %#v", elements)
 	}
 	if elements[0].Catalog != "SEAR" || elements[0].Number != "1625" {
-		t.Fatalf("expected the higher-confidence rpc claim (SEAR 1625) to win, got %#v", elements[0])
+		t.Fatalf("expected the higher-confidence ngc claim (SEAR 1625) to win, got %#v", elements[0])
 	}
-	if elements[0].SourceProvider != "rpc" {
-		t.Fatalf("expected sourceProvider=rpc (contributing provider), got %q", elements[0].SourceProvider)
+	if elements[0].SourceProvider != "ngc" {
+		t.Fatalf("expected sourceProvider=ngc (contributing provider), got %q", elements[0].SourceProvider)
 	}
 }
 
@@ -241,7 +261,7 @@ func TestBuildDeepCatalogReferenceField_RICVolumeAndNumberAC004(t *testing.T) {
 	providerClaims := map[string][]deepProposalClaim{
 		"numista": {{Field: "coin_type", Value: "RIC II Hadrian 39b", Confidence: 0.9}},
 	}
-	elements, superseded := buildDeepCatalogReferenceField(nil, "", providerClaims, phase4TestRegistry())
+	elements, superseded := buildDeepCatalogReferenceField(nil, providerClaims, phase4TestRegistry())
 	if !superseded {
 		t.Fatal("expected supersession on successful RIC parse")
 	}
@@ -342,86 +362,6 @@ func TestBuildDeepProposalDocumentJSON_ScalarCoinTypeSupersededOnlyOnStructuredS
 }
 
 // ---------------------------------------------------------------------
-// FR-020/AC-007: RPC opportunistic, leading, word-boundaried match.
-// ---------------------------------------------------------------------
-
-func TestBuildDeepOpportunisticRPCReference_LeadingWordBoundaryMatchesOnly(t *testing.T) {
-	registry := phase4TestRegistry()
-
-	t.Run("AC-007: hypothesis.coin_type leading RPC token emits", func(t *testing.T) {
-		elements, _ := buildDeepCatalogReferenceField(nil, "RPC III 1520", nil, registry)
-		if len(elements) != 1 || elements[0].Catalog != "RPC" {
-			t.Fatalf("expected one RPC element from hypothesis.coin_type, got %#v", elements)
-		}
-		if elements[0].Volume != "III" || elements[0].Number != "1520" {
-			t.Fatalf("expected volume=III number=1520, got %#v", elements[0])
-		}
-		if elements[0].SourceProvider != "image" {
-			t.Fatalf("expected sourceProvider=image for hypothesis-derived RPC (FR-044), got %q", elements[0].SourceProvider)
-		}
-	})
-
-	t.Run("quick_evidence.label_text leading RPC token emits when hypothesis is empty", func(t *testing.T) {
-		quickEvidence := &DeepQuickEvidenceProxy{LabelText: "RPC IV 20"}
-		elements, _ := buildDeepCatalogReferenceField(quickEvidence, "", nil, registry)
-		if len(elements) != 1 || elements[0].Catalog != "RPC" || elements[0].SourceProvider != "image" {
-			t.Fatalf("expected one image-sourced RPC element from label_text, got %#v", elements)
-		}
-	})
-
-	t.Run("a ranked coin_type claim's leading RPC token emits when hypothesis/label_text are empty", func(t *testing.T) {
-		providerClaims := map[string][]deepProposalClaim{
-			"rpc": {{Field: "coin_type", Value: "RPC I 1234", Confidence: 0.7}},
-		}
-		elements, _ := buildDeepCatalogReferenceField(nil, "", providerClaims, registry)
-		var rpc *deepProposalCatalogReference
-		for i := range elements {
-			if elements[i].Catalog == "RPC" {
-				rpc = &elements[i]
-			}
-		}
-		if rpc == nil {
-			t.Fatalf("expected an RPC element sourced from the coin_type claim, got %#v", elements)
-		}
-		if rpc.SourceProvider != "rpc" {
-			t.Fatalf("expected sourceProvider=rpc (the contributing claim's provider), got %q", rpc.SourceProvider)
-		}
-	})
-
-	t.Run("non-leading incidental RPC text does NOT emit", func(t *testing.T) {
-		// "RPC" appears in the text but is not the leading token - the
-		// parser only ever inspects strings.Fields(text)[0], so this must
-		// not be treated as a catalog reference at all.
-		_, ok1 := buildDeepOpportunisticRPCReference("See RPC III 5 for context", nil, nil, registry)
-		if ok1 {
-			t.Fatal("expected no RPC match when RPC is not the leading token in hypothesis text")
-		}
-		quickEvidence := &DeepQuickEvidenceProxy{LabelText: "Possibly RPC II 900"}
-		_, ok2 := buildDeepOpportunisticRPCReference("", quickEvidence, nil, registry)
-		if ok2 {
-			t.Fatal("expected no RPC match when RPC is not the leading token in label_text")
-		}
-	})
-
-	t.Run("word-boundary: a token merely containing RPC as a substring does NOT emit", func(t *testing.T) {
-		// "XRPC" / "RPCX" are not the catalog alias "RPC" - normalizeCatalogAlias
-		// does an exact (case-insensitive) token match, not a substring
-		// match, so these must not resolve to a catalog at all.
-		_, ok := buildDeepOpportunisticRPCReference("XRPC 1520", nil, nil, registry)
-		if ok {
-			t.Fatal("expected no match for a token that merely contains RPC as a substring (XRPC)")
-		}
-	})
-
-	t.Run("empty hypothesis/label/claims emits nothing", func(t *testing.T) {
-		_, ok := buildDeepOpportunisticRPCReference("", nil, nil, registry)
-		if ok {
-			t.Fatal("expected no RPC element when there is no evidence at all")
-		}
-	})
-}
-
-// ---------------------------------------------------------------------
 // FR-017/FR-018/FR-019/AC-005/AC-006: missing volume degrades correctly.
 // ---------------------------------------------------------------------
 
@@ -432,7 +372,7 @@ func TestBuildDeepCatalogReferenceField_MissingVolumeNeedsVolumeTrueNeverZeroSen
 		providerClaims := map[string][]deepProposalClaim{
 			"numista": {{Field: "coin_type", Value: "RIC 39b", Confidence: 0.7}},
 		}
-		elements, superseded := buildDeepCatalogReferenceField(nil, "", providerClaims, registry)
+		elements, superseded := buildDeepCatalogReferenceField(nil, providerClaims, registry)
 		if !superseded {
 			// FR-011.2 supersedes even when NeedsVolume is true - the
 			// parse itself is still CatalogParseOK (needsVolume is a
@@ -464,7 +404,7 @@ func TestBuildDeepCatalogReferenceField_MissingVolumeNeedsVolumeTrueNeverZeroSen
 		// front-end / owner decides. accepted must be nil, never a
 		// computed false/true based on confidence.
 		report := json.RawMessage(`{"proposed_fields":{
-			"mint": {"value":"Rome","confidence":0.6,"evidence_refs":[{"provider":"rpc","claim_index":0}]}
+			"mint": {"value":"Rome","confidence":0.6,"evidence_refs":[{"provider":"ngc","claim_index":0}]}
 		}}`)
 		providerClaims := map[string][]deepProposalClaim{
 			"numista": {{Field: "coin_type", Value: "RIC 39b", Confidence: 0.7}},
@@ -535,7 +475,7 @@ func TestBuildDeepCatalogReferenceField_UnknownOrNonRegistryCatalogNotEmitted(t 
 		providerClaims := map[string][]deepProposalClaim{
 			"numista": {{Field: "coin_type", Value: "NOTACATALOG 207", Confidence: 0.9}},
 		}
-		elements, superseded := buildDeepCatalogReferenceField(nil, "", providerClaims, registry)
+		elements, superseded := buildDeepCatalogReferenceField(nil, providerClaims, registry)
 		if superseded || len(elements) != 0 {
 			t.Fatalf("expected no element for an unrecognised catalog alias, got %#v (superseded=%v)", elements, superseded)
 		}
@@ -545,7 +485,7 @@ func TestBuildDeepCatalogReferenceField_UnknownOrNonRegistryCatalogNotEmitted(t 
 		providerClaims := map[string][]deepProposalClaim{
 			"numista": {{Field: "coin_type", Value: "KM 207", Confidence: 0.9}},
 		}
-		elements, superseded := buildDeepCatalogReferenceField(nil, "", providerClaims, registry)
+		elements, superseded := buildDeepCatalogReferenceField(nil, providerClaims, registry)
 		if superseded || len(elements) != 0 {
 			t.Fatalf("expected no element for a catalog absent from the registry map, got %#v (superseded=%v)", elements, superseded)
 		}

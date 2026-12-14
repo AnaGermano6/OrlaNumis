@@ -12,7 +12,10 @@ export interface Coin {
   name: string
   /** "coin" unless the item is a banknote. */
   kind?: CoinKind
+  /** Kept for older data but no longer shown; what a coin is about is its theme. */
   category: Category
+  /** What the coin shows or celebrates ("Sport"), one of Admin › Propriedades' themes; '' for none. */
+  theme?: string
   denomination: string
   ruler: string
   era: string
@@ -54,6 +57,8 @@ export interface Coin {
   period?: string
   /** How many of this coin or note the collector has (1 or more). */
   quantity: number
+  /** Offered to trade, held once or more: all its copies are on the trade list. */
+  forTrade?: boolean
   /** How the coin is kept or was issued, e.g. "coincard" (see COIN_PRESENTATIONS). */
   presentation?: string
   /** Fixed rarity scale (see COIN_RARITIES); rarityRating is a legacy free-text field. */
@@ -113,12 +118,6 @@ export interface CatalogRegistry {
   updatedAt?: string
 }
 
-export interface LegacyMigrationResult {
-  succeeded: number
-  skipped: number
-  failed: number
-  message?: string
-}
 
 export type CoinMutationPayload = Partial<Omit<Coin, 'references' | 'mintLocation'>> & {
   references?: CoinReferenceInput[]
@@ -373,10 +372,10 @@ export const MATERIALS: Material[] = [
 
 export const COIN_ERAS: CoinEra[] = ['ancient', 'medieval', 'modern']
 
-export const CATEGORY_COLORS: Record<string, string> = {
-  Modern: '#4682b4',
-  Other: '#888888',
-}
+/** The themes a coin may have until an admin sets others (Portuguese names in coinVocabulary). */
+export const COIN_THEMES: string[] = [
+  'Sport', 'Fauna', 'Flora', 'People', 'Architecture', 'History', 'Art', 'Science', 'Navigation', 'Transport', 'Europe',
+]
 
 export interface CoinListResponse {
   coins: Coin[]

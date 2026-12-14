@@ -7,10 +7,12 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/briandenicola/ancient-coins-api/models"
+	"github.com/briandenicola/ancient-coins-api/repository"
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
@@ -114,6 +116,10 @@ func Connect(dbPath string) {
 	if err := DB.AutoMigrate(&models.NumistaCacheEntry{}); err != nil {
 		log.Fatalf("Failed to migrate Numista cache: %v", err)
 	}
+	// The recent warnings and errors, kept over a restart: a new standalone table.
+	if err := DB.AutoMigrate(&models.AppLogEntry{}); err != nil {
+		log.Fatalf("Failed to migrate the log archive: %v", err)
+	}
 	// Numista requests by month: a new standalone table.
 	if err := DB.AutoMigrate(&models.NumistaUsage{}, &models.NumistaKeyUsage{}); err != nil {
 		log.Fatalf("Failed to migrate Numista usage: %v", err)
@@ -215,8 +221,14 @@ func Connect(dbPath string) {
 	if err := retireOldCatalogs(DB); err != nil {
 		log.Fatalf("Failed to retire the old catalogs: %v", err)
 	}
+	if err := unifyDenominationSpellings(DB); err != nil {
+		log.Fatalf("Failed to unify the face value spellings: %v", err)
+	}
+	if err := unifyMintSpellings(DB); err != nil {
+		log.Fatalf("Failed to unify the mint spellings: %v", err)
+	}
 	if err := seedMintLocations(DB); err != nil {
-		log.Fatalf("Failed to seed mint locations: %v", err)
+		log.Fatalf("Failed to seed the mint locations: %v", err)
 	}
 	if err := backfillCoinMintLocations(DB); err != nil {
 		log.Fatalf("Failed to backfill coin mint locations: %v", err)
@@ -440,8 +452,9 @@ func withoutRetiredRules(group map[string]interface{}) map[string]interface{} {
 // retiredSettings are the stored admin settings of features removed in
 // 2026-10 (auction alerts, shipment tracking and its carriers' credentials,
 // Pushover, API key rotation, the Coin of the Day, collection health
-// snapshots, OCRE, the external tool server, purchase reminders), and the
-// emperor list's seed version.
+// snapshots, OCRE, the external tool server, purchase reminders), the
+// emperor list's seed version, and (2026-12) the deep identification's
+// Roman Provincial Coinage provider.
 var retiredSettings = []string{
 	"AuctionAlertsCheckEnabled", "AuctionAlertsCheckInterval", "AuctionAlertsCheckStartTime",
 	"AuctionEndingCheckEnabled", "AuctionEndingCheckInterval", "AuctionEndingCheckStartTime",
@@ -455,6 +468,7 @@ var retiredSettings = []string{
 	"CoinOfDayEnabled", "CoinOfDayStartTime", "CoinOfDayTimezone",
 	"CollectionHealthSnapshotsEnabled", "CollectionHealthSnapshotsStartTime",
 	"DeepIdentificationOCREEnabled", "DeepIdentificationOCRECallBudget",
+	"DeepIdentificationRPCEnabled",
 	"ExternalToolServerEnabled",
 	"ReminderCheckEnabled", "ReminderCheckStartTime",
 	"RomanImperialFigureSeedVersion",
@@ -640,150 +654,6 @@ func backfillCoinValueHistorySources(db *gorm.DB) error {
 	return nil
 }
 
-const mintLocationSeedVersionKey = "MintLocationSeedVersion"
-const currentMintLocationSeedVersion = "1"
-
-func seedMintLocations(db *gorm.DB) error {
-	var existingSetting models.AppSetting
-	err := db.First(&existingSetting, "key = ?", mintLocationSeedVersionKey).Error
-	if err == nil && existingSetting.Value == currentMintLocationSeedVersion {
-		return nil
-	}
-	if err != nil && err != gorm.ErrRecordNotFound {
-		return err
-	}
-
-	seed := []models.MintLocation{
-		{DisplayName: "Rome", Lat: 41.9028, Lng: 12.4964, Region: "Italy", Aliases: models.StringList{"Roma", "Rome mint"}},
-		{DisplayName: "Athens", Lat: 37.9838, Lng: 23.7275, Region: "Greece", Aliases: models.StringList{"Athenai", "Athenae", "Athens mint"}},
-		{DisplayName: "Constantinople", Lat: 41.0082, Lng: 28.9784, Region: "Thrace", Aliases: models.StringList{"Byzantium", "Istanbul", "Constantinopolis", "Constantinople mint"}},
-		{DisplayName: "Alexandria", Lat: 31.2001, Lng: 29.9187, Region: "Egypt", Aliases: models.StringList{"Alexandria Egypt", "Alexandria ad Aegyptum"}},
-		{DisplayName: "Antioch", Lat: 36.2021, Lng: 36.1603, Region: "Syria", Aliases: models.StringList{"Antiochia", "Antioch on the Orontes", "Antioch mint"}},
-		{DisplayName: "Syracuse", Lat: 37.0755, Lng: 15.2866, Region: "Sicily", Aliases: models.StringList{"Syracusa", "Syracuse Sicily"}},
-		{DisplayName: "Trier", Lat: 49.7499, Lng: 6.6371, Region: "Gaul", Aliases: models.StringList{"Treveri", "Treves", "Augusta Treverorum"}},
-		{DisplayName: "Lugdunum", Lat: 45.764, Lng: 4.8357, Region: "Gaul", Aliases: models.StringList{"Lyon", "Lyons", "Lugdunum Lyon"}},
-		{DisplayName: "Siscia", Lat: 45.4872, Lng: 16.376, Region: "Pannonia", Aliases: models.StringList{"Sisak", "Siscia mint"}},
-		{DisplayName: "Nicomedia", Lat: 40.7654, Lng: 29.9408, Region: "Bithynia", Aliases: models.StringList{"Nikomedia", "Izmit"}},
-		{DisplayName: "Cyzicus", Lat: 40.3991, Lng: 27.7936, Region: "Mysia", Aliases: models.StringList{"Kyzikos", "Cyzicus mint"}},
-		{DisplayName: "Carthage", Lat: 36.8528, Lng: 10.3233, Region: "Africa", Aliases: models.StringList{"Carthago", "Qart Hadasht"}},
-		{DisplayName: "Thessalonica", Lat: 40.6401, Lng: 22.9444, Region: "Macedonia", Aliases: models.StringList{"Thessalonika", "Thessaloniki"}},
-		{DisplayName: "Heraclea", Lat: 41.2797, Lng: 27.9553, Region: "Thrace", Aliases: models.StringList{"Heraclea Thraciae", "Herakleia"}},
-		{DisplayName: "Aquileia", Lat: 45.7686, Lng: 13.3678, Region: "Italy", Aliases: models.StringList{"Aquileia mint"}},
-		{DisplayName: "Arelate", Lat: 43.6766, Lng: 4.6278, Region: "Gaul", Aliases: models.StringList{"Arles", "Arelate Arles", "Constantina"}},
-		{DisplayName: "Ephesus", Lat: 37.9393, Lng: 27.3416, Region: "Ionia", Aliases: models.StringList{"Ephesos", "Ephesus mint"}},
-	}
-
-	return db.Transaction(func(tx *gorm.DB) error {
-		for _, entry := range seed {
-			entry.NormalizedName = models.NormalizeMintLocationName(entry.DisplayName)
-			var existing models.MintLocation
-			err := tx.Where("normalized_name = ?", entry.NormalizedName).First(&existing).Error
-			if err == nil {
-				updates := map[string]interface{}{
-					"display_name": entry.DisplayName,
-					"lat":          entry.Lat,
-					"lng":          entry.Lng,
-					"region":       entry.Region,
-					"aliases":      entry.Aliases,
-				}
-				if err := tx.Model(&existing).Updates(updates).Error; err != nil {
-					return err
-				}
-				continue
-			}
-			if err != gorm.ErrRecordNotFound {
-				return err
-			}
-			if err := tx.Create(&entry).Error; err != nil {
-				return err
-			}
-		}
-		return tx.Save(&models.AppSetting{Key: mintLocationSeedVersionKey, Value: currentMintLocationSeedVersion}).Error
-	})
-}
-
-const coinMintLocationBackfillVersionKey = "CoinMintLocationBackfillVersion"
-const currentCoinMintLocationBackfillVersion = "1"
-
-// backfillCoinMintLocations links existing coins' free-text Mint values to
-// a MintLocation (global or the coin owner's own private one) whenever the
-// normalized text exactly matches a display name or alias. Coins with no
-// match are left untouched (never auto-creates a mint location) - the user
-// gets a chance to link or create one via the unlinked-mint nudge instead.
-// Idempotent and versioned, run once per version bump like seedMintLocations.
-func backfillCoinMintLocations(db *gorm.DB) error {
-	var existingSetting models.AppSetting
-	err := db.First(&existingSetting, "key = ?", coinMintLocationBackfillVersionKey).Error
-	if err == nil && existingSetting.Value == currentCoinMintLocationBackfillVersion {
-		return nil
-	}
-	if err != nil && err != gorm.ErrRecordNotFound {
-		return err
-	}
-
-	var locations []models.MintLocation
-	if err := db.Find(&locations).Error; err != nil {
-		return err
-	}
-
-	type lookupKey struct {
-		ownerUserID uint // 0 means global (visible to everyone)
-		normalized  string
-	}
-	lookup := make(map[lookupKey]uint)
-	for _, loc := range locations {
-		var owner uint
-		if loc.UserID != nil {
-			owner = *loc.UserID
-		}
-		for key := range mintLocationBackfillKeys(loc) {
-			lookup[lookupKey{ownerUserID: owner, normalized: key}] = loc.ID
-		}
-	}
-
-	var coins []models.Coin
-	if err := db.Where("mint_location_id IS NULL AND mint <> ''").Find(&coins).Error; err != nil {
-		return err
-	}
-
-	return db.Transaction(func(tx *gorm.DB) error {
-		for _, coin := range coins {
-			normalized := models.NormalizeMintLocationName(coin.Mint)
-			if normalized == "" {
-				continue
-			}
-			matchID, ok := lookup[lookupKey{ownerUserID: 0, normalized: normalized}]
-			if !ok {
-				matchID, ok = lookup[lookupKey{ownerUserID: coin.UserID, normalized: normalized}]
-			}
-			if !ok {
-				continue
-			}
-			if err := tx.Model(&models.Coin{}).Where("id = ?", coin.ID).Update("mint_location_id", matchID).Error; err != nil {
-				return err
-			}
-		}
-		return tx.Save(&models.AppSetting{Key: coinMintLocationBackfillVersionKey, Value: currentCoinMintLocationBackfillVersion}).Error
-	})
-}
-
-func mintLocationBackfillKeys(loc models.MintLocation) map[string]bool {
-	keys := make(map[string]bool, len(loc.Aliases)+1)
-	name := loc.NormalizedName
-	if name == "" {
-		name = models.NormalizeMintLocationName(loc.DisplayName)
-	}
-	if name != "" {
-		keys[name] = true
-	}
-	for _, alias := range loc.Aliases {
-		if n := models.NormalizeMintLocationName(alias); n != "" {
-			keys[n] = true
-		}
-	}
-	return keys
-}
-
 func migrateCoinSetTypes(db *gorm.DB) error {
 	return db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Exec("UPDATE coin_sets SET set_type='goal' WHERE LOWER(set_type)='defined'").Error; err != nil {
@@ -904,8 +774,6 @@ func seedCatalogRegistry(db *gorm.DB) error {
 	seed := []models.CatalogRegistry{
 		{Catalog: "KM", DisplayName: "Krause-Mishler", Era: models.EraModern, VolumeRequired: false},
 		{Catalog: "Y", DisplayName: "Y Number", Era: models.EraModern, VolumeRequired: false},
-		{Catalog: "REDBOOK", DisplayName: "Red Book", Era: models.EraModern, VolumeRequired: false},
-		{Catalog: "NGC", DisplayName: "NGC Certification", Era: models.EraModern, VolumeRequired: false},
 		{Catalog: "Pick", DisplayName: "Standard Catalog of World Paper Money (Pick)", Era: models.EraModern, VolumeRequired: false},
 		{Catalog: "Numista", DisplayName: "Numista", Era: models.EraModern, VolumeRequired: false},
 	}
@@ -933,31 +801,72 @@ func seedCatalogRegistry(db *gorm.DB) error {
 	return nil
 }
 
-// retiredCatalogs are the catalogues of ancient and medieval coins the app
-// registered at every start until 2026-10; it now registers modern ones only.
-var retiredCatalogs = []string{"RIC", "RPC", "SEAR", "CRAWFORD", "SNG", "SPINK", "DUPLESSY", "CNI", "CRAIG", "PRICE", "BM", "VENÈRA"}
+// retiredCatalogs are the catalogues the app registered at every start and
+// no longer does, by the version that retired them: 1, the catalogues of
+// ancient and medieval coins (2026-10); 2, the Red Book and NGC's
+// certificates (2026-12), which no coin of the app cited.
+var retiredCatalogs = [][]string{
+	{"RIC", "RPC", "SEAR", "CRAWFORD", "SNG", "SPINK", "DUPLESSY", "CNI", "CRAIG", "PRICE", "BM", "VENÈRA"},
+	{"REDBOOK", "NGC"},
+}
 
 const retiredCatalogsVersionKey = "RetiredCatalogsVersion"
-const currentRetiredCatalogsVersion = "1"
 
 // retireOldCatalogs removes the retired catalogues no reference uses (as
-// deleting one in Admin would), once: one the admin registers again
-// afterwards is kept.
+// deleting one in Admin would), each version once: one the admin registers
+// again afterwards is kept.
 func retireOldCatalogs(db *gorm.DB) error {
+	done := 0
 	var marker models.AppSetting
 	err := db.First(&marker, "key = ?", retiredCatalogsVersionKey).Error
-	if err == nil && marker.Value == currentRetiredCatalogsVersion {
+	if err == nil {
+		done, _ = strconv.Atoi(marker.Value)
+	} else if err != gorm.ErrRecordNotFound {
+		return err
+	}
+	if done >= len(retiredCatalogs) {
+		return nil
+	}
+	return db.Transaction(func(tx *gorm.DB) error {
+		unused := "NOT EXISTS (SELECT 1 FROM coin_references WHERE LOWER(coin_references.catalog) = LOWER(catalog_registries.catalog))"
+		for _, catalogs := range retiredCatalogs[max(done, 0):] {
+			if err := tx.Where("catalog IN ?", catalogs).Where(unused).Delete(&models.CatalogRegistry{}).Error; err != nil {
+				return err
+			}
+		}
+		return tx.Save(&models.AppSetting{Key: retiredCatalogsVersionKey, Value: strconv.Itoa(len(retiredCatalogs))}).Error
+	})
+}
+
+const denominationSpellingsKey = "DenominationSpellingsVersion"
+
+// denominationSpellingsVersion is the version of the rules the face values
+// were last written by: 2 writes the first letter as a capital and gives
+// coins and banknotes the same spelling (1 did neither).
+const denominationSpellingsVersion = "2"
+
+// unifyDenominationSpellings writes, once for each version of the rules,
+// each face value the way most of a user's items write it, its first letter
+// a capital ("2 euro" and "2 Euros" → "2 Euro"). Items saved later are
+// written that way when they are saved.
+func unifyDenominationSpellings(db *gorm.DB) error {
+	var marker models.AppSetting
+	err := db.First(&marker, "key = ?", denominationSpellingsKey).Error
+	if err == nil && marker.Value == denominationSpellingsVersion {
 		return nil
 	}
 	if err != nil && err != gorm.ErrRecordNotFound {
 		return err
 	}
 	return db.Transaction(func(tx *gorm.DB) error {
-		unused := "NOT EXISTS (SELECT 1 FROM coin_references WHERE LOWER(coin_references.catalog) = LOWER(catalog_registries.catalog))"
-		if err := tx.Where("catalog IN ?", retiredCatalogs).Where(unused).Delete(&models.CatalogRegistry{}).Error; err != nil {
+		changed, err := repository.NewCoinRepository(tx).UnifyDenominationSpellings()
+		if err != nil {
 			return err
 		}
-		return tx.Save(&models.AppSetting{Key: retiredCatalogsVersionKey, Value: currentRetiredCatalogsVersion}).Error
+		if changed > 0 {
+			log.Printf("[INFO] [database] Face values written the way most items write them, a capital first: %d items", changed)
+		}
+		return tx.Save(&models.AppSetting{Key: denominationSpellingsKey, Value: denominationSpellingsVersion}).Error
 	})
 }
 

@@ -1,8 +1,11 @@
 <template>
   <form class="mx-auto max-w-[900px]" data-testid="banknote-form" @submit.prevent="emit('submit')">
-    <div class="grid gap-6 md:grid-cols-2">
+    <!-- On a computer the paper, the longer, takes the left column beside the
+         purchase and the notes (stacked, the notes taking what is left), and
+         the sides take the whole width below; a phone keeps them in this order. -->
+    <div class="grid gap-6 md:grid-cols-2 md:grid-rows-[auto_auto_1fr_auto]">
       <!-- What the note is -->
-      <fieldset class="m-0 rounded-md border border-border-subtle bg-card p-5">
+      <fieldset class="m-0 rounded-md border border-border-subtle bg-card p-5 md:col-start-1 md:row-start-1">
         <h2 class="mb-4 font-display text-lg font-medium text-gold">{{ t('banknoteForm.sections.identification') }}</h2>
         <div v-if="coinId" class="form-group min-w-0">
           <label class="form-label" for="banknote-kind">{{ t('coinForm.kind') }}</label>
@@ -25,9 +28,17 @@
             <input id="banknote-bank" v-model="textModel('ruler').value" class="form-input" maxlength="200" :placeholder="t('banknoteForm.issuingBankPlaceholder')" />
           </div>
         </div>
-        <div class="form-group min-w-0">
-          <label class="form-label">{{ t('coinFields.monetarySystem') }}</label>
-          <AutocompleteInput v-model="textModel('monetarySystem').value" field="monetarySystem" :placeholder="t('coinForm.monetarySystemPlaceholder')" />
+        <div class="grid gap-3 md:grid-cols-2">
+          <div class="form-group min-w-0">
+            <label class="form-label">{{ t('coinFields.monetarySystem') }}</label>
+            <AutocompleteInput v-model="textModel('monetarySystem').value" field="monetarySystem" :placeholder="t('coinForm.monetarySystemPlaceholder')" />
+          </div>
+          <div class="form-group min-w-0">
+            <label class="form-label" for="banknote-theme">{{ t('coinFields.theme') }}</label>
+            <ThemeSelect id="banknote-theme" v-model="form.theme" :aria-describedby="automaticTheme ? 'banknote-theme-hint' : undefined" />
+            <!-- Adding with no theme chosen: the server gives the one the name tells. -->
+            <p v-if="automaticTheme" id="banknote-theme-hint" class="mt-1 mb-0 text-chip text-text-muted" data-testid="banknote-theme-auto">{{ t('coinForm.themeAutomatic') }}</p>
+          </div>
         </div>
         <div class="grid gap-3 md:grid-cols-2">
           <div class="form-group min-w-0">
@@ -60,22 +71,24 @@
             />
           </div>
         </div>
-        <div class="form-group min-w-0">
-          <label class="form-label" for="banknote-rarity">{{ t('coinFields.rarity') }}</label>
-          <select id="banknote-rarity" v-model="textModel('rarity').value" class="form-select" data-testid="banknote-rarity">
-            <option value="">{{ t('coinForm.notSpecified') }}</option>
-            <option v-for="option in COIN_RARITIES" :key="option" :value="option">{{ rarityLabel(option) }}</option>
-          </select>
-        </div>
-        <div class="form-group min-w-0">
-          <label class="form-label" for="banknote-pick">{{ t('banknoteForm.pick') }}</label>
-          <input id="banknote-pick" v-model.lazy="pickModel" class="form-input" maxlength="40" :placeholder="t('banknoteForm.pickPlaceholder')" aria-describedby="banknote-pick-hint" data-testid="banknote-pick" />
-          <p id="banknote-pick-hint" class="mt-1 text-chip text-text-muted">{{ t('banknoteForm.pickHint') }}</p>
+        <div class="grid gap-3 md:grid-cols-2">
+          <div class="form-group min-w-0">
+            <label class="form-label" for="banknote-rarity">{{ t('coinFields.rarity') }}</label>
+            <select id="banknote-rarity" v-model="textModel('rarity').value" class="form-select" data-testid="banknote-rarity">
+              <option value="">{{ t('coinForm.notSpecified') }}</option>
+              <option v-for="option in COIN_RARITIES" :key="option" :value="option">{{ rarityLabel(option) }}</option>
+            </select>
+          </div>
+          <div class="form-group min-w-0">
+            <label class="form-label" for="banknote-pick">{{ t('banknoteForm.pick') }}</label>
+            <input id="banknote-pick" v-model.lazy="pickModel" class="form-input" maxlength="40" :placeholder="t('banknoteForm.pickPlaceholder')" aria-describedby="banknote-pick-hint" data-testid="banknote-pick" />
+            <p id="banknote-pick-hint" class="mt-1 text-chip text-text-muted">{{ t('banknoteForm.pickHint') }}</p>
+          </div>
         </div>
       </fieldset>
 
       <!-- This very note -->
-      <fieldset class="m-0 rounded-md border border-border-subtle bg-card p-5">
+      <fieldset class="m-0 rounded-md border border-border-subtle bg-card p-5 md:col-start-2 md:row-start-1">
         <h2 class="mb-4 font-display text-lg font-medium text-gold">{{ t('banknoteForm.sections.thisNote') }}</h2>
         <BanknoteIssuePicker :form="form" />
         <div class="grid gap-3 md:grid-cols-2">
@@ -141,7 +154,7 @@
       </fieldset>
 
       <!-- The paper -->
-      <fieldset class="m-0 rounded-md border border-border-subtle bg-card p-5">
+      <fieldset class="m-0 rounded-md border border-border-subtle bg-card p-5 md:col-start-1 md:row-span-2 md:row-start-2">
         <h2 class="mb-4 font-display text-lg font-medium text-gold">{{ t('banknoteForm.sections.physical') }}</h2>
         <div class="form-group min-w-0">
           <label class="form-label" for="banknote-material">{{ t('banknoteForm.material') }}</label>
@@ -171,7 +184,7 @@
       </fieldset>
 
       <!-- Purchase -->
-      <fieldset class="m-0 rounded-md border border-border-subtle bg-card p-5">
+      <fieldset class="m-0 rounded-md border border-border-subtle bg-card p-5 md:col-start-2 md:row-start-2">
         <h2 class="mb-4 font-display text-lg font-medium text-gold">{{ t('coinForm.sections.purchase') }}</h2>
         <div class="grid gap-3 md:grid-cols-2">
           <div class="form-group min-w-0">
@@ -196,7 +209,7 @@
       </fieldset>
 
       <!-- Front and back -->
-      <fieldset class="m-0 rounded-md border border-border-subtle bg-card p-5 md:col-span-2">
+      <fieldset class="m-0 rounded-md border border-border-subtle bg-card p-5 md:col-span-2 md:row-start-4">
         <h2 class="mb-4 font-display text-lg font-medium text-gold">{{ t('banknoteForm.sections.sides') }}</h2>
         <div class="grid gap-6 md:grid-cols-2">
           <div v-for="side in SIDES" :key="side" class="flex min-w-0 flex-col gap-3">
@@ -227,9 +240,10 @@
         </div>
       </fieldset>
 
-      <fieldset class="m-0 rounded-md border border-border-subtle bg-card p-5 md:col-span-2">
+      <!-- Notes, under the purchase: they grow into what the paper leaves. -->
+      <fieldset class="m-0 rounded-md border border-border-subtle bg-card p-5 md:col-start-2 md:row-start-3 md:flex md:flex-col">
         <h2 class="mb-4 font-display text-lg font-medium text-gold">{{ t('coinFields.notes') }}</h2>
-        <textarea v-model="textModel('notes').value" class="form-textarea" rows="3" maxlength="5000" :aria-label="t('coinFields.notes')" :placeholder="t('coinForm.notesPlaceholder')" />
+        <textarea v-model="textModel('notes').value" class="form-textarea md:flex-1" rows="3" maxlength="5000" :aria-label="t('coinFields.notes')" :placeholder="t('coinForm.notesPlaceholder')" />
       </fieldset>
     </div>
 
@@ -256,6 +270,7 @@ import AutocompleteInput from '@/components/AutocompleteInput.vue'
 import AuthenticatedImage from '@/components/AuthenticatedImage.vue'
 import BanknoteIssuePicker from '@/components/catalog/BanknoteIssuePicker.vue'
 import QuantityInput from '@/components/ui/QuantityInput.vue'
+import ThemeSelect from '@/components/coin/ThemeSelect.vue'
 import { useLayout } from '@/composables/useLayout'
 import { useSidePhotoInputs, type PhotoSide } from '@/composables/useSidePhotoInputs'
 import { t } from '@/i18n'
@@ -288,6 +303,9 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{ submit: [] }>()
+
+// Adding (not editing) with no theme chosen: it is picked from the name when saved.
+const automaticTheme = computed(() => !props.coinId && !props.form.theme)
 
 const { isMobile } = useLayout()
 const photos = useSidePhotoInputs(() => props.form)

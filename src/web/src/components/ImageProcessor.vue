@@ -77,7 +77,7 @@
               <div v-if="coinOptions.length" class="flex max-h-[140px] flex-col gap-[2px] overflow-y-auto rounded-sm border border-border-subtle p-[2px]">
                 <button v-for="c in coinOptions" :key="c.id" class="flex flex-col items-start gap-[0.1rem] rounded-sm px-2.5 py-1.5 text-left transition-colors hover:bg-gold-glow" :class="selectedCoinId === c.id ? 'bg-gold-glow outline outline-1 outline-gold-dim' : ''" @click="selectedCoinId = c.id">
                   <span class="text-chip text-text-primary">{{ c.name }}</span>
-                  <span class="text-label text-text-muted">{{ [c.ruler, eraLabel(c.era)].filter(Boolean).join(' · ') }}</span>
+                  <span class="text-label text-text-muted">{{ [c.ruler, showsEra() ? eraLabel(c.era) : ''].filter(Boolean).join(' · ') }}</span>
                 </button>
               </div>
               <p v-else-if="coinSearch && !coinsLoading" class="text-sm text-text-muted">{{ t('imageTools.noCoins') }}</p>
@@ -124,7 +124,7 @@ import { ref } from 'vue'
 import { useImageProcessor } from '@/composables/useImageProcessor'
 import ImageInputPanel from '@/components/ImageInputPanel.vue'
 import { t } from '@/i18n'
-import { eraLabel } from '@/i18n/coinVocabulary'
+import { eraLabel, showsEra } from '@/i18n/coinVocabulary'
 
 const props = defineProps<{
   coinId?: number

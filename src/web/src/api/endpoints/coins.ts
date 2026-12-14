@@ -22,7 +22,6 @@ import type {
   IntakeCommitRequest,
   IntakeCommitResponse,
   IntakeDraft,
-  LegacyMigrationResult,
   Material,
   NumistaEnrichmentRequest,
   NumistaLookupOutcome,
@@ -45,6 +44,8 @@ export const getCoins = (params?: {
   /** Only coins or only banknotes; every item when omitted. */
   kind?: CoinKind
   category?: string
+  /** Only coins of one theme. */
+  theme?: string
   era?: string
   country?: string
   /** Only coins of one face value, as written ("2 euro"). */
@@ -60,6 +61,8 @@ export const getCoins = (params?: {
   presentation?: string
   /** "true": only coins held more than once (to trade). */
   repeated?: string
+  /** "true": only coins on the trade list (held more than once, or offered to trade). */
+  trade?: string
   /** "true": only coins without a grade. */
   ungraded?: string
   /** Only coins of one year (negative before Christ). */
@@ -183,19 +186,27 @@ export const matchCategoryEra = (type: 'category' | 'era', value: string) =>
 
 export interface CoinOptionLabels {
   categories: Record<string, string>
+  themes?: Record<string, string>
   eras: Record<string, string>
 }
 
 export interface CoinOptionsResponse {
   categories: string[]
+  /** The themes a coin may have, in the admin's order. */
+  themes?: string[]
   eras: string[]
   /** Admin-defined display names keyed by locale (e.g. `pt-PT`), then by stored value. */
   labels: Record<string, CoinOptionLabels>
   /** Collection currency coin prices and values are kept in. */
   currency?: string
+  /** How the app shows the era: as it is, hidden, or with the period in its place. */
+  eraDisplay?: EraDisplay
 }
 
-/** Configured category and era choices; readable by every signed-in user. */
+/** How the app shows the era (Admin › Propriedades). */
+export type EraDisplay = 'era' | 'hidden' | 'period'
+
+/** Configured category, theme and era choices; readable by every signed-in user. */
 export const getCoinOptions = () => api.get<CoinOptionsResponse>('/coin-options')
 
 export type NumistaDataStatus =
@@ -373,9 +384,6 @@ export const updateCoinReference = (coinId: number, referenceId: number, referen
 export const deleteCoinReference = (coinId: number, referenceId: number) =>
   api.delete(`/coins/${coinId}/references/${referenceId}`)
 
-export const migrateLegacyReferences = () =>
-  api.post<LegacyMigrationResult>('/references/migrate-legacy')
-
 export const getCoinRecommendations = (coinId: number) =>
   api.get<{ recommendations: CoinRecommendation[] }>(`/coins/${coinId}/recommendations`)
 
@@ -391,19 +399,86 @@ export const listCatalogs = async () => {
   return res.data.catalogs ?? []
 }
 
+/** A theme proposed for an item with none (GET /coins/theme-suggestions). */
+export interface ThemeSuggestion {
+  coinId: number
+  kind: 'coin' | 'banknote'
+  name: string
+  country?: string
+  year?: number | null
+  /** One of Admin › Propriedades' themes, as stored ("Sport"). */
+  theme: string
+  /** Its name (what it celebrates) or, a weaker clue, its sides' descriptions. */
+  source: 'name' | 'description'
+  /** The words that gave the theme, as written ("Jogos Olímpicos"). */
+  match: string
+}
+
+export interface MonetarySystemSuggestion {
+  coinId: number
+  kind: 'coin' | 'banknote'
+  name: string
+  country?: string
+  year?: number | null
+  denomination?: string
+  /** As a coin stores it ("Euro", "Escudo (1911-2001)"). */
+  monetarySystem: string
+  /** Its Numista type, as the app keeps it (sure), or its country and year (a guess to check). */
+  source: 'numista' | 'country'
+}
+
+/** A monetary system for each item of the collection with none; nothing is saved. */
+export const getMonetarySystemSuggestions = () => api.get<{ suggestions: MonetarySystemSuggestion[] }>('/coins/monetary-system-suggestions')
+
+/** A theme for each item of the collection with none, from its words; nothing is saved. */
+export const getThemeSuggestions = () => api.get<{ suggestions: ThemeSuggestion[] }>('/coins/theme-suggestions')
+
 // Bulk Operations
-export const bulkAction = (
+
+/** The most items the server takes in one bulk request. */
+export const BULK_BATCH_SIZE = 200
+
+/** A key for one bulk change that can be undone, sent with each of its requests. */
+export const newBulkUndoKey = (): string =>
+  globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
+
+/**
+ * Runs a bulk action on any number of items, BULK_BATCH_SIZE per request (a
+ * whole search can be selected), and says how many were changed in all. A
+ * request that fails stops it: the batches before it stay done. With an
+ * undoKey (the same for every call of one change), the server keeps what a
+ * set or value action replaces: undoable tells whether undoBulkAction can put
+ * it back.
+ */
+export const bulkAction = async (
   coinIds: number[],
   action: string,
-  opts?: { setId?: number }
+  opts?: { setId?: number; value?: string; undoKey?: string }
 ) => {
-  const payload: { coinIds: number[]; action: string; setId?: number } = {
-    coinIds,
-    action,
+  let affected = 0
+  let undoable = false
+  for (let start = 0; start < coinIds.length; start += BULK_BATCH_SIZE) {
+    const payload: { coinIds: number[]; action: string; setId?: number; value?: string; undoKey?: string } = {
+      coinIds: coinIds.slice(start, start + BULK_BATCH_SIZE),
+      action,
+    }
+    if (opts?.setId !== undefined) payload.setId = opts.setId
+    if (opts?.value !== undefined) payload.value = opts.value
+    if (opts?.undoKey) payload.undoKey = opts.undoKey
+    const res = await api.post<{ message: string; affected: number; undoable?: boolean }>('/coins/bulk', payload)
+    affected += res.data.affected ?? 0
+    undoable = undoable || res.data.undoable === true
   }
-  if (opts?.setId !== undefined) payload.setId = opts.setId
-  return api.post<{ message: string; affected: number; coins?: Coin[] }>('/coins/bulk', payload)
+  return { affected, undoable }
 }
+
+/** Puts back what the user's last bulk change, the one of undoKey, replaced (410 when it is no longer there). */
+export const undoBulkAction = (undoKey: string) =>
+  api.post<{ message: string; affected: number }>('/coins/bulk/undo', { undoKey })
+
+/** The ids of every item the list's filters keep (at most 5000), and how many there are. */
+export const getCoinIds = (params: Parameters<typeof getCoins>[0]) =>
+  api.get<{ ids: number[]; total: number }>('/coins/ids', { params })
 
 // Numista
 export const searchNumista = (q: string) => api.get<NumistaSearchResponse>('/numista/search', { params: { q } })
@@ -442,13 +517,17 @@ export async function lookupCoin(
 
 
 // Images
-export const uploadImage = (coinId: number, file: File, imageType: string, isPrimary: boolean, circleClip?: boolean) => {
+/** `credit`, when given, says where the photo comes from; the server adds it to the coin's notes. */
+export const uploadImage = (coinId: number, file: File, imageType: string, isPrimary: boolean, circleClip?: boolean, credit?: string) => {
   const formData = new FormData()
   formData.append('image', file)
   formData.append('imageType', imageType)
   formData.append('isPrimary', String(isPrimary))
   if (circleClip) {
     formData.append('circleClip', 'true')
+  }
+  if (credit) {
+    formData.append('credit', credit)
   }
   return api.post<CoinImage>(`/coins/${coinId}/images`, formData)
 }
@@ -542,6 +621,15 @@ export interface CoinEraCount {
 
 /** The collection's eras (not the wishlist's), of its coins or its banknotes, the most common first. */
 export const getCoinEras = (kind: CoinKind) => api.get<CoinEraCount[]>('/coins/eras', { params: { kind } })
+
+/** A theme of the collection with how many of its coins (or banknotes) have it. */
+export interface CoinThemeCount {
+  theme: string
+  count: number
+}
+
+/** The collection's themes (not the wishlist's), of its coins or its banknotes, the most common first. */
+export const getCoinThemes = (kind: CoinKind) => api.get<CoinThemeCount[]>('/coins/themes', { params: { kind } })
 
 /** Face values of the collection (not the wishlist) with coin counts, the most common first. */
 export const getCoinDenominations = (kind?: CoinKind) => api.get<CoinDenominationCount[]>('/coins/denominations', kind ? { params: { kind } } : undefined)

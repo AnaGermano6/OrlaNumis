@@ -78,15 +78,11 @@ describe('CoinForm', () => {
     expect(source).not.toContain('romanImperialFigureId')
   })
 
-  it('replaces the free-text mint input with a managed dropdown offering Unknown, My Mints, Mints, and Create new', () => {
+  it('replaces the free-text mint input with a picker of the mint locations, grouped by country, with a search box', () => {
     const source = fs.readFileSync(coinFormPath, 'utf8')
 
     expect(source).not.toContain('<input v-model="form.mint" class="form-input" placeholder="e.g. Rome" />')
-    expect(source).toContain('v-model="mintLocationIdModel"')
-    expect(source).toContain(`<option value="">{{ t('coinForm.mintUnknown') }}</option>`)
-    expect(source).toContain(`:label="t('coinForm.myMints')"`)
-    expect(source).toContain(`:label="t('coinForm.mints')"`)
-    expect(source).toContain(`<option value="__create__">{{ t('coinForm.createMint') }}</option>`)
+    expect(source).toContain('<MintLocationSelect v-model="mintLocationIdModel" :locations="mintLocations"')
     expect(source).toContain("import CreateMintModal from '@/components/CreateMintModal.vue'")
   })
 
@@ -131,6 +127,21 @@ describe('CoinForm', () => {
       expect(input.attributes('step')).toBe('any')
       expect((input.element as HTMLInputElement).validity.valid).toBe(true)
     }
+  })
+
+  it('says the theme left empty is picked from the name, only when adding', async () => {
+    const { setLocale } = await import('@/i18n')
+    setLocale('pt-PT')
+    const stubs = { RouterLink: { template: '<a><slot /></a>' }, AutocompleteInput: true, CreateMintModal: true, AuthenticatedImage: true, X: true, Camera: true }
+    const adding = mount(CoinForm, { props: { form: reactive<Partial<Coin>>({ name: 'Coin', material: 'Silver' }), submitLabel: 'Save' }, global: { stubs } })
+    const editing = mount(CoinForm, { props: { form: reactive<Partial<Coin>>({ name: 'Coin', material: 'Silver' }), submitLabel: 'Save', coinId: 3 }, global: { stubs } })
+    await flushPromises()
+    expect(adding.get('[data-testid="coin-theme-auto"]').text()).toContain('«Jogos Olímpicos» dá Desporto')
+    expect(editing.find('[data-testid="coin-theme-auto"]').exists()).toBe(false)
+
+    await adding.setProps({ form: reactive<Partial<Coin>>({ name: 'Coin', material: 'Silver', theme: 'Fauna' }) })
+    expect(adding.find('[data-testid="coin-theme-auto"]').exists()).toBe(false)
+    setLocale('en')
   })
 
   it('chooses the grade from a list that says what each means, keeping one written otherwise', async () => {

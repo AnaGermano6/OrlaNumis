@@ -5,9 +5,14 @@ import CollectionRepeated from '../CollectionRepeated.vue'
 import { setLocale } from '@/i18n'
 import type { Coin } from '@/types'
 
-const mocks = vi.hoisted(() => ({ getCoins: vi.fn(), updateCoinQuantity: vi.fn(), showToast: vi.fn(), writeText: vi.fn() }))
-vi.mock('@/api/client', () => ({ getCoins: mocks.getCoins, updateCoinQuantity: mocks.updateCoinQuantity }))
+const mocks = vi.hoisted(() => ({ getCoins: vi.fn(), updateCoinQuantity: vi.fn(), bulkAction: vi.fn(), showToast: vi.fn(), writeText: vi.fn(), openGallery: vi.fn(), push: vi.fn() }))
+vi.mock('@/api/client', () => ({ getCoins: mocks.getCoins, updateCoinQuantity: mocks.updateCoinQuantity, bulkAction: mocks.bulkAction }))
 vi.mock('@/composables/useToast', () => ({ useToast: () => ({ showToast: mocks.showToast }) }))
+vi.mock('@/composables/useOpenGallery', () => ({ useOpenGallery: () => mocks.openGallery }))
+vi.mock('vue-router', async (importOriginal) => ({
+  ...await importOriginal<typeof import('vue-router')>(),
+  useRouter: () => ({ push: mocks.push }),
+}))
 
 const RouterLinkStub = defineComponent({
   props: { to: { type: String, required: true } },
@@ -40,8 +45,8 @@ describe('CollectionRepeated (the trade list)', () => {
     const wrapper = render()
     await flushPromises()
 
-    expect(mocks.getCoins).toHaveBeenCalledWith(expect.objectContaining({ kind: 'coin', repeated: 'true', wishlist: 'false' }))
-    expect(mocks.getCoins).toHaveBeenCalledWith(expect.objectContaining({ kind: 'banknote', repeated: 'true', wishlist: 'false' }))
+    expect(mocks.getCoins).toHaveBeenCalledWith(expect.objectContaining({ kind: 'coin', trade: 'true', wishlist: 'false' }))
+    expect(mocks.getCoins).toHaveBeenCalledWith(expect.objectContaining({ kind: 'banknote', trade: 'true', wishlist: 'false' }))
     expect(wrapper.get('h2').text()).toBe('Lista de Trocas')
     // Tabs, as the wishlist's.
     expect(wrapper.get('[role="tablist"]').findAll('[role="tab"]').map((tab) => tab.text())).toEqual(['Moedas (2)', 'Notas (1)'])
@@ -68,7 +73,7 @@ describe('CollectionRepeated (the trade list)', () => {
     await wrapper.get('[data-testid="trade-search"] input').setValue('eslovaquia')
     expect(titles(wrapper)).toEqual(['1 euro 2009 – Eslováquia'])
     await wrapper.get('[data-testid="trade-search"] input').setValue('narnia')
-    expect(wrapper.get('[data-testid="trade-no-match"]').text()).toBe('Nenhuma repetida corresponde à pesquisa.')
+    expect(wrapper.get('[data-testid="trade-no-match"]').text()).toBe('Nenhuma peça corresponde à pesquisa.')
   })
 
   it('turns the country off, offered while one is chosen, keeping the search', async () => {
@@ -119,7 +124,7 @@ describe('CollectionRepeated (the trade list)', () => {
 
     await wrapper.get('[data-testid="trade-copy"]').trigger('click')
     await flushPromises()
-    expect(mocks.writeText).toHaveBeenCalledWith('Moedas repetidas para troca:\n• 1 euro 2009 – Eslováquia (Eslováquia, 2009): 1 para troca\n• 2 euro 2022 – Erasmus (Portugal, 2022): 2 para troca')
+    expect(mocks.writeText).toHaveBeenCalledWith('Moedas para troca:\n• 1 euro 2009 – Eslováquia (Eslováquia, 2009): 1 para troca\n• 2 euro 2022 – Erasmus (Portugal, 2022): 2 para troca')
     expect(mocks.showToast).toHaveBeenLastCalledWith('Lista copiada.', 'success')
 
     await wrapper.get('[data-testid="trade-share"]').trigger('click')
@@ -132,6 +137,51 @@ describe('CollectionRepeated (the trade list)', () => {
     await flushPromises()
     expect(wrapper.get('[data-testid="trade-tab-banknote"]').attributes('aria-selected')).toBe('true')
     await wrapper.get('[data-testid="trade-tab-coin"]').trigger('click')
-    expect(wrapper.get('[data-testid="repeated-empty"]').text()).toContain('Ainda não tem moedas repetidas')
+    expect(wrapper.get('[data-testid="repeated-empty"]').text()).toContain('Ainda não tem moedas para troca')
+  })
+
+  it('offers all the copies of a coin marked to trade, and takes the mark away', async () => {
+    const offered = { ...coin(5, '5 escudos 1981', 1, 'Portugal', 1981), forTrade: true } as Coin
+    mocks.getCoins.mockImplementation(async ({ kind }: { kind: string }) => ({ data: { coins: kind === 'coin' ? [{ ...offered }] : [], total: 1 } }))
+    mocks.bulkAction.mockResolvedValue({ data: { affected: 1 } })
+    const wrapper = render()
+    await flushPromises()
+    const item = () => wrapper.get('[data-testid="repeated-item"]')
+    expect(item().get('[data-testid="repeated-offered"]').text()).toContain('Marcada para troca')
+    expect(item().get('[data-testid="repeated-spare"]').text()).toBe('1 para troca')
+
+    await item().get('[data-testid="repeated-stop-offering"]').trigger('click')
+    await flushPromises()
+    expect(mocks.bulkAction).toHaveBeenCalledWith([5], 'trade', { value: 'false' })
+    expect(item().find('[data-testid="repeated-offered"]').exists()).toBe(false)
+    expect(item().get('[data-testid="repeated-spare"]').text()).toBe('0 para troca')
+  })
+
+  it('lists every page of a long list, its tab counting them all', async () => {
+    const many = Array.from({ length: 130 }, (_, index) => coin(100 + index, `Moeda ${index}`, 2))
+    mocks.getCoins.mockImplementation(async ({ kind, page }: { kind: string; page: number }) => kind === 'coin'
+      ? { data: { coins: many.slice((page - 1) * 100, page * 100).map((item) => ({ ...item })), total: 130 } }
+      : { data: { coins: [], total: 0 } })
+    const wrapper = render()
+    await flushPromises()
+
+    expect(mocks.getCoins).toHaveBeenCalledWith(expect.objectContaining({ kind: 'coin', page: 1, limit: 100 }))
+    expect(mocks.getCoins).toHaveBeenCalledWith(expect.objectContaining({ kind: 'coin', page: 2, limit: 100 }))
+    expect(wrapper.get('[data-testid="trade-tab-coin"]').text()).toBe('Moedas (130)')
+    await wrapper.get('[data-testid="trade-search"] input').setValue('moeda 129')
+    expect(titles(wrapper)).toEqual(['Moeda 129'])
+  })
+
+  it('opens the coin gallery, or the banknotes\', with only those on the list', async () => {
+    const wrapper = render()
+    await flushPromises()
+
+    const open = wrapper.get('[data-testid="trade-in-gallery"]')
+    expect(open.text()).toBe('Ver na galeria')
+    await open.trigger('click')
+    expect(mocks.openGallery).toHaveBeenCalledWith({ trade: true })
+    await wrapper.get('[data-testid="trade-tab-banknote"]').trigger('click')
+    await wrapper.get('[data-testid="trade-in-gallery"]').trigger('click')
+    expect(mocks.push).toHaveBeenCalledWith({ name: 'banknotes', query: { trade: 'true' } })
   })
 })

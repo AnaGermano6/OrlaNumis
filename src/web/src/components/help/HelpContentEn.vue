@@ -27,7 +27,7 @@
           </thead>
           <tbody>
             <tr><td><code>name</code></td><td>text</td><td>Required</td></tr>
-            <tr><td><code>category</code></td><td>text</td><td>One of your admin-configured categories (defaults: Modern, Other)</td></tr>
+            <tr><td><code>theme</code></td><td>text</td><td>One of the themes the admin configures in Admin › Coin Properties (defaults: Sport, Fauna, Flora, People, Architecture, History, Art, Science, Navigation, Transport, Europe). Also accepted as <code>tema</code>.</td></tr>
             <tr><td><code>material</code></td><td>text</td><td>Gold, Silver, Billon, Electrum, Copper, Bronze, Aluminium bronze, Brass, Nickel brass, Nordic gold, Copper-nickel, Nickel, Bimetallic, Aluminium, Zinc, Stainless steel, Plated steel, Other</td></tr>
             <tr><td><code>denomination</code>, <code>ruler</code>, <code>mint</code>, <code>grade</code></td><td>text</td><td>Free text fields</td></tr>
             <tr><td><code>era</code></td><td>text</td><td>One of your admin-configured eras (defaults: <code>ancient</code>, <code>medieval</code>, <code>modern</code>). Put the coin's actual dates in <code>ruler</code> or <code>notes</code> — an era outside your configured list will not match era filters.</td></tr>
@@ -64,9 +64,9 @@
         <p>Rows with no <code>name</code> are skipped, and the import reports how many it skipped.</p>
 
         <h4>CSV Example</h4>
-        <pre>name,category,material,denomination,ruler,era,mint,weightGrams,diameterMm,grade,purchasePrice,currentValue,purchaseDate,purchaseLocation,isWishlist
-2 Euro 2007 EU Presidency,Modern,Other,2 Euro,Portugal,modern,Lisbon,8.5,25.75,UNC,3,4,2024-03-15,Coin shop,false
-1 Escudo 1986,Modern,Other,1 Escudo,Portugal,modern,Lisbon,1.7,16,VF,0.5,1,2025-01-20,Local show,false</pre>
+        <pre>name,theme,material,denomination,ruler,era,mint,weightGrams,diameterMm,grade,purchasePrice,currentValue,purchaseDate,purchaseLocation,isWishlist
+2 Euro 2007 EU Presidency,Europe,Bimetallic,2 Euro,Portugal,modern,Lisbon,8.5,25.75,UNC,3,4,2024-03-15,Coin shop,false
+1 Escudo 1986,,Nickel brass,1 Escudo,Portugal,modern,Lisbon,1.7,16,VF,0.5,1,2025-01-20,Local show,false</pre>
 
         <h4>Where Things Live in Settings</h4>
         <table>
@@ -76,7 +76,7 @@
           <tbody>
             <tr><td><strong>Account</strong></td><td>Profile and password</td></tr>
             <tr><td><strong>Appearance</strong></td><td>Theme, language, and display preferences</td></tr>
-            <tr><td><strong>Data</strong></td><td>Custom mint locations, catalog reference migration</td></tr>
+            <tr><td><strong>Data</strong></td><td>Custom mint locations</td></tr>
             <tr><td><strong>Tools</strong></td><td>Image processor settings</td></tr>
             <tr><td><strong>Conversations</strong></td><td>Saved agent chats</td></tr>
             <tr><td><strong>Backups</strong></td><td>Collection import, ZIP export, PDF catalog export, CSV template</td></tr>
@@ -94,7 +94,7 @@
         <h4>Fast Intake</h4>
         <ul>
           <li><strong>Where to start</strong> — Both intake flows live under <strong>Identify Coin</strong> in the menu; the drafts list is the <strong>All drafts</strong> action on that page.</li>
-          <li><strong>Coin Lookup</strong> — Photograph a coin or NGC Ancients slab, review extracted details, and save the result to your collection or wish list. <strong>Identify Coin → Analysis History</strong> keeps past deep identification jobs, including their artifacts and provider runs.</li>
+          <li><strong>Coin Lookup</strong> — Photograph a coin or a certified (NGC) slab, review extracted details, and save the result to your collection or wish list. <strong>Identify Coin → Analysis History</strong> keeps past deep identification jobs, including their artifacts and provider runs.</li>
           <li><strong>Voice notes</strong> — On supported browsers, use <strong>Dictate notes</strong> in Quick Identify or saved-coin Deep Analysis, review the English transcript, then submit with the existing action. Your browser or device provider may process the audio; Orla Numis does not store it. Typing remains available.</li>
           <li><strong>Quick Capture</strong> — Save show-floor photos and notes as drafts, resume them later, and promote a completed draft into either your collection or wish list. Drafts stay out of collection, wish list, stats, and health totals until promotion.</li>
         </ul>
@@ -102,7 +102,7 @@
         <h4>Sharing and Discovery</h4>
         <ul>
           <li><strong>Wishlist search alerts</strong> — Save search criteria, run alerts on a schedule or manually, review candidates, dismiss poor matches, and convert accepted candidates into wish list items.</li>
-          <li><strong>Collection health</strong> — Use Stats health views to track the score, missing images, metadata gaps, AI coverage gaps, and suggested improvements.</li>
+          <li><strong>Collection health</strong> — Use Stats health views to track the score, missing images, metadata gaps, AI coverage gaps, and suggested improvements. It also asks for the theme and the mint on the map, last and without changing the score; at the end of the page, <strong>Complete data</strong> proposes what many pieces lack at once, with a tab for the themes (from the name) and one for the monetary systems (from the Numista type the piece is linked to, no requests used, or from the country and year). Choosing "No theme" or "Monetary system missing" takes you there. Numista's systems are always named in Portuguese.</li>
           <li><strong>Mint Map</strong> — Use Stats → Map to see mint locations and geographic distribution for coins with mapped mint data.</li>
         </ul>
 
@@ -117,8 +117,8 @@
 
         <h4>Coin Agent</h4>
         <ul>
-          <li><strong>Coin Agent</strong> — When Coin Copilot is off, open the chat from <strong>Agent</strong> in the menu (or the draggable launcher in PWA mode) to search listings, find shows, ask portfolio questions, or ask collection cleanup questions such as which coins are missing an era.</li>
-          <li><strong>Starter prompts</strong> — The drawer includes acquisition examples plus a collection cleanup starter for missing era metadata.</li>
+          <li><strong>Coin Agent</strong> — When Coin Copilot is off, open the chat from <strong>Agent</strong> in the menu (or the draggable launcher in PWA mode) to search listings, find shows, ask portfolio questions, or ask collection cleanup questions such as which coins have no theme or no mint on the map.</li>
+          <li><strong>Starter prompts</strong> — The drawer includes acquisition examples plus a collection cleanup starter for coins without a theme.</li>
         </ul>
 
         <h4>Sets</h4>
@@ -147,15 +147,15 @@
 
         <h4>Organizing</h4>
         <ul>
-          <li><strong>Bulk operations</strong> — Enter select mode from the collection toolbar to add several coins to a set, or delete them, at once instead of opening each one.</li>
-          <li><strong>Journal and timeline</strong> — Each coin keeps a dated journal and a lifecycle timeline of what happened to it.</li>
+          <li><strong>Bulk operations</strong> — Enter select mode from the collection toolbar to add several coins (or banknotes) to a set, give them one grade, theme, rarity or presentation (coins only), put them on the trade list, or delete them, at once instead of opening each one. When the search has more than one page, <strong>Select all N coins</strong> picks every one it finds, not only the page's. Another search or filter unselects them (another page does not), and changing 20 or more at once asks first. After each change, the toast offers <strong>Undo</strong> for 10 seconds, to put back what each one had (deleting is not undone).</li>
+          <li><strong>Trade list</strong> — Coins and banknotes with a quantity above 1 appear in the <strong>Trade list</strong> in the menu, ready to share with other collectors. To trade one you have only once, select it in the gallery and choose <strong>Trade list</strong>: it stays there with all its copies until you take the mark away. In the gallery those items show the trade icon, and the <strong>Only on the trade list</strong> filter shows every one on the list; <strong>See in the gallery</strong>, on the list itself, opens it that way.</li>
         </ul>
 
         <h4>Backups and Export</h4>
         <ul>
           <li><strong>Export ZIP</strong> — <strong>Settings → Backups</strong> exports the full collection, images included, as a restorable archive.</li>
           <li><strong>Export PDF</strong> — Generate an insurance and provenance catalog with photos and structured data from the same tab.</li>
-          <li><strong>Import</strong> — The same tab imports a JSON backup or a CSV, and offers the CSV template described in the Getting Started section above.</li>
+          <li><strong>Import</strong> — The same tab imports a JSON backup, a CSV or a collection exported from uCoin, and offers the CSV template described in the Getting Started section above.</li>
           <li><strong>Saved conversations</strong> — <strong>Settings → Conversations</strong> keeps past agent chats so you can reopen or delete them.</li>
         </ul>
 
@@ -174,288 +174,237 @@
     </details>
 
     <details class="group mb-2 overflow-hidden rounded-sm border border-border-subtle open:border-gold-dim">
-      <summary class="flex cursor-pointer list-none items-center gap-2 bg-surface px-4 py-3 text-base font-semibold text-text-primary transition-colors before:text-chip before:text-text-muted before:content-['▸'] before:transition-transform hover:bg-card-hover group-open:before:rotate-90 [&::-webkit-details-marker]:hidden">Historical Coin Types</summary>
+      <summary class="flex cursor-pointer list-none items-center gap-2 bg-surface px-4 py-3 text-base font-semibold text-text-primary transition-colors before:text-chip before:text-text-muted before:content-['▸'] before:transition-transform hover:bg-card-hover group-open:before:rotate-90 [&::-webkit-details-marker]:hidden">What to collect</summary>
       <div class="data-table overflow-x-auto px-4 py-4 text-base leading-[1.65] text-text-secondary [&_a:hover]:underline [&_code]:text-text-primary [&_h4:first-child]:mt-0 [&_h4]:mt-5 [&_h4]:mb-2 [&_h4]:text-base [&_h4]:text-text-primary [&_li]:mb-[0.35rem] [&_ol]:mb-3 [&_ol]:ml-5 [&_ol]:list-decimal [&_p]:mb-3 [&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:whitespace-pre [&_pre]:rounded-sm [&_pre]:border [&_pre]:border-border-subtle [&_pre]:bg-input [&_pre]:p-3 [&_pre]:text-chip [&_pre]:text-text-primary [&_table]:my-3 [&_table]:table-fixed [&_table]:text-body [&_td]:px-[0.65rem] [&_td]:py-2 [&_td]:break-words [&_th]:px-[0.65rem] [&_th]:py-2 [&_ul]:mb-3 [&_ul]:ml-5 [&_ul]:list-disc">
-        <p>Ancient coins span thousands of years across many civilizations. Here are the major categories:</p>
-
-        <h4>Greek (c. 600 BC – 31 BC)</h4>
-        <p>Among the earliest coins ever minted. Greek coins are known for their artistic beauty and variety. Key types include:</p>
+        <p>Orla Numis is made for modern coins and banknotes: the euro, the escudo and the réis, world coins and banknotes. Here are the main areas and what sets them apart.</p>
+        <h4>Circulating euro coins</h4>
         <ul>
-          <li><strong>Stater</strong> — A standard gold or silver denomination used across Greek city-states</li>
-          <li><strong>Drachm / Tetradrachm</strong> — Silver coins; tetradrachms (4 drachms) are especially prized by collectors for their large size and detailed artwork</li>
-          <li><strong>Obol</strong> — Small silver coin, originally 1/6 of a drachm</li>
-          <li><strong>Hemidrachm</strong> — Half a drachm, commonly found in smaller denominations</li>
+          <li><strong>Eight values</strong> — 1, 2 and 5 cents (copper-plated steel), 10, 20 and 50 cents (Nordic gold), 1 and 2 euros (bimetallic).</li>
+          <li><strong>Two sides</strong> — the common side, the same in every country, and the national side, designed by each country. A coin circulates throughout the euro area, whatever its national side.</li>
+          <li><strong>Who issues them</strong> — the euro area countries and, by agreement, Andorra, Monaco, San Marino and the Vatican, which strike few coins and are therefore the most sought after.</li>
         </ul>
-        <p class="my-3 rounded-r-sm border-l-[3px] border-l-gold bg-gold-glow px-[0.85rem] py-[0.6rem] text-body"><strong>Popular starting points:</strong> Athenian owl tetradrachms, Alexander the Great drachms, and Ptolemaic bronzes are widely available and recognizable.</p>
-
-        <h4>Roman Republic (c. 280 – 27 BC)</h4>
-        <p>Coins of the Roman Republic feature anonymous designs early on, evolving to depict political figures and events.</p>
+        <h4>Commemorative 2 euro coins</h4>
+        <p>Since 2004, countries may give the national side of the 2 euro coin a commemorative design. They are legal tender throughout the euro area, so they turn up in your change.</p>
         <ul>
-          <li><strong>Denarius</strong> — The workhorse silver coin of Rome, roughly the size of a dime</li>
-          <li><strong>As / Semis</strong> — Bronze denominations for everyday transactions</li>
-          <li><strong>Victoriatus</strong> — Early silver coin with a Victory motif</li>
+          <li><strong>How many</strong> — each country may issue two a year, besides the joint issues of all the countries, such as those for 50 years of the Treaty of Rome (2007), ten years of the euro (2012) and 35 years of Erasmus (2022).</li>
+          <li><strong>Versions</strong> — the same commemorative is released in rolls for circulation and, for collectors, in coin cards, BU or proof.</li>
+          <li><strong>Theme</strong> — in Orla Numis, the <strong>Theme</strong> field (Sport, Fauna, People…) groups commemoratives by what they show, and the galleries filter by it. When you add an item with no theme, the app picks it from the name ("Jogos Olímpicos" gives Sport); you can change it afterwards.</li>
         </ul>
-
-        <h4>Roman Imperial (27 BC – 476 AD)</h4>
-        <p>The most popular category for collectors. Imperial coins always feature the emperor's portrait on the obverse.</p>
+        <h4>Collector coins</h4>
+        <p>Coins with face values of their own (in Portugal, for example, 5, 7.50 or 10 euros), many in silver or gold. They are legal tender only in the issuing country and sell above face value, from the mint or from coin shops.</p>
+        <h4>Escudos and réis</h4>
         <ul>
-          <li><strong>Aureus</strong> — Gold coin (~7.7g), the most valuable denomination</li>
-          <li><strong>Denarius</strong> — Silver coin, the standard unit of account</li>
-          <li><strong>Sestertius</strong> — Large bronze coin, prized for detailed reverse designs</li>
-          <li><strong>Antoninianus</strong> — Silver/billon coin introduced by Caracalla (215 AD), gradually debased</li>
-          <li><strong>Follis</strong> — Late Roman bronze, common in the 4th century</li>
-          <li><strong>Solidus</strong> — Gold coin introduced by Constantine I, replaced the aureus</li>
+          <li><strong>Réis</strong> — Portugal's money until the Republic; the sets include a challenge with the réis types from 1835 to 1910.</li>
+          <li><strong>Escudo</strong> — from 1911 until the euro, at 1,000 réis to the escudo; at the change to the euro, 200.482 escudos were worth one euro. Many collectors gather the coins of each period of the Republic.</li>
+          <li><strong>Periods</strong> — with Portugal chosen, the gallery's <strong>Period</strong> filter divides the coins as uCoin does: European Union (Euro), Portuguese Republic 1986–2001, 1969–1986 and 1910–1969, and the Kingdom's periods.</li>
         </ul>
-        <p class="my-3 rounded-r-sm border-l-[3px] border-l-gold bg-gold-glow px-[0.85rem] py-[0.6rem] text-body"><strong>Best for beginners:</strong> Late Roman bronzes (4th century) are affordable, plentiful, and come in recognizable emperor portraits. Start with Constantine I, Constantius II, or Valentinian I.</p>
-
-        <h4>Byzantine (330 – 1453 AD)</h4>
-        <p>Continuation of the Eastern Roman Empire. Notable for their distinctive cup-shaped coins (scyphate) and religious imagery.</p>
+        <h4>Banknotes</h4>
         <ul>
-          <li><strong>Solidus / Histamenon</strong> — Gold standard coin</li>
-          <li><strong>Follis</strong> — Bronze coin, often featuring Christ or the emperor with a cross</li>
-          <li><strong>Hyperpyron</strong> — Later gold denomination, often cup-shaped</li>
+          <li><strong>A gallery of their own</strong> — banknotes have their own gallery, with the series, serial number, signatures, printer and size.</li>
+          <li><strong>Replacement notes</strong> — printed to replace notes that came out faulty; they are scarcer, and the serial number tells them apart.</li>
+          <li><strong>Specimens</strong> — notes overprinted "SPECIMEN", made for banks and archives; they have no face value.</li>
+          <li><strong>Souvenir notes</strong> — such as 0 euro notes: they look like banknotes but are not money. Orla Numis keeps them as souvenirs.</li>
         </ul>
-
-        <h4>Celtic, Parthian & Other</h4>
-        <p>Don't overlook less-collected areas — Celtic coins from Gaul and Britain, Parthian drachms, Sasanian silver, Judean bronzes, and Nabataean coins all offer fascinating collecting opportunities, often at lower price points.</p>
+        <p class="my-3 rounded-r-sm border-l-[3px] border-l-gold bg-gold-glow px-[0.85rem] py-[0.6rem] text-body"><strong>Where to start:</strong> commemorative 2 euro coins from your change. They cost their face value, each has a story, and the Orla Numis catalogue shows the ones you are missing.</p>
       </div>
     </details>
 
     <details class="group mb-2 overflow-hidden rounded-sm border border-border-subtle open:border-gold-dim">
-      <summary class="flex cursor-pointer list-none items-center gap-2 bg-surface px-4 py-3 text-base font-semibold text-text-primary transition-colors before:text-chip before:text-text-muted before:content-['▸'] before:transition-transform hover:bg-card-hover group-open:before:rotate-90 [&::-webkit-details-marker]:hidden">Understanding Coin Grading</summary>
+      <summary class="flex cursor-pointer list-none items-center gap-2 bg-surface px-4 py-3 text-base font-semibold text-text-primary transition-colors before:text-chip before:text-text-muted before:content-['▸'] before:transition-transform hover:bg-card-hover group-open:before:rotate-90 [&::-webkit-details-marker]:hidden">Condition and grade</summary>
       <div class="data-table overflow-x-auto px-4 py-4 text-base leading-[1.65] text-text-secondary [&_a:hover]:underline [&_code]:text-text-primary [&_h4:first-child]:mt-0 [&_h4]:mt-5 [&_h4]:mb-2 [&_h4]:text-base [&_h4]:text-text-primary [&_li]:mb-[0.35rem] [&_ol]:mb-3 [&_ol]:ml-5 [&_ol]:list-decimal [&_p]:mb-3 [&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:whitespace-pre [&_pre]:rounded-sm [&_pre]:border [&_pre]:border-border-subtle [&_pre]:bg-input [&_pre]:p-3 [&_pre]:text-chip [&_pre]:text-text-primary [&_table]:my-3 [&_table]:table-fixed [&_table]:text-body [&_td]:px-[0.65rem] [&_td]:py-2 [&_td]:break-words [&_th]:px-[0.65rem] [&_th]:py-2 [&_ul]:mb-3 [&_ul]:ml-5 [&_ul]:list-disc">
-        <p>Grading describes a coin's physical condition and is the single biggest factor in determining value. Grades are standardized across the hobby:</p>
-
+        <p>The grade describes how worn a coin is and weighs heavily on its value. Listings and Numista use the international abbreviations:</p>
         <table>
           <thead>
             <tr><th>Grade</th><th>Abbreviation</th><th>Description</th></tr>
           </thead>
           <tbody>
-            <tr><td>Poor</td><td>P / PO</td><td>Barely identifiable, heavy wear. Type and ruler may be unrecognizable.</td></tr>
-            <tr><td>Fair</td><td>FR</td><td>Heavily worn but type is identifiable. Legend mostly gone.</td></tr>
-            <tr><td>About Good</td><td>AG</td><td>Very heavily worn; outline visible, some legend readable.</td></tr>
-            <tr><td>Good</td><td>G</td><td>Major design elements visible but flat. Legends partially readable.</td></tr>
-            <tr><td>Very Good</td><td>VG</td><td>Main features clear with moderate wear. About half the legend readable.</td></tr>
-            <tr><td>Fine</td><td>F</td><td>Moderate wear on high points. Most legend and design details visible.</td></tr>
-            <tr><td>Very Fine</td><td>VF</td><td>Light wear on high points only. Full legend readable. Most detail sharp.</td></tr>
-            <tr><td>Extremely Fine</td><td>EF / XF</td><td>Slight wear on highest points. Nearly full detail. Attractive coin.</td></tr>
-            <tr><td>Almost Uncirculated</td><td>AU</td><td>Trace wear only. Full luster in protected areas.</td></tr>
-            <tr><td>Mint State</td><td>MS</td><td>No wear at all. Varies from MS-60 (bag marks) to MS-70 (perfect).</td></tr>
-            <tr><td>Superb</td><td>FDC</td><td>"Fleur de Coin" — perfect or near-perfect mint state. Extremely rare for ancients.</td></tr>
+            <tr><td>Good</td><td>G</td><td>Heavily worn; the design shows in outline, the legend in part.</td></tr>
+            <tr><td>Very Good</td><td>VG</td><td>Strong wear, but the main features stand out.</td></tr>
+            <tr><td>Fine</td><td>F</td><td>Moderate wear; most of the design and legend readable.</td></tr>
+            <tr><td>Very Fine</td><td>VF</td><td>Light wear on the high points; details sharp.</td></tr>
+            <tr><td>Extremely Fine</td><td>XF / EF</td><td>Minimal wear, only on the highest points.</td></tr>
+            <tr><td>About Uncirculated</td><td>AU</td><td>Only traces of circulation; nearly all the original lustre.</td></tr>
+            <tr><td>Uncirculated</td><td>UNC</td><td>Never circulated: no wear, though it may have bag marks.</td></tr>
           </tbody>
         </table>
-
-        <p class="my-3 rounded-r-sm border-l-[3px] border-l-gold bg-gold-glow px-[0.85rem] py-[0.6rem] text-body"><strong>For ancient coins</strong>, VF is considered a very respectable grade. Many ancient coins in EF or above command significant premiums. Don't expect modern-coin perfection — 2,000-year-old coins have character!</p>
-
-        <h4>Grading Services</h4>
-        <p>Professional grading services (NGC Ancients, PCGS) authenticate and grade coins, sealing them in tamper-proof holders ("slabs"). This adds cost but provides confidence in authenticity and grade. NGC Ancients is the most widely used service for ancient coins.</p>
-        <p>Not all coins need to be slabbed. Many experienced collectors prefer "raw" (unslabbed) coins for their tactile appeal and lower total cost.</p>
+        <h4>Terms used in Portugal</h4>
+        <p>Portuguese dealers and auction houses also use their own terms, roughly: <strong>REG</strong> (regular) ≈ G, <strong>BC</strong> (bem conservada) ≈ F, <strong>MBC</strong> (muito bem conservada) ≈ VF, <strong>Bela</strong> ≈ XF, <strong>Soberba</strong> ≈ UNC, and <strong>FDC</strong> (flor de cunho) for a perfect coin.</p>
+        <h4>Finishes</h4>
+        <table>
+          <thead>
+            <tr><th>Finish</th><th>What it is</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Circulation</td><td>Struck for everyday use; from a bank roll it may be UNC.</td></tr>
+            <tr><td>BU / BNC</td><td>"Brilliant uncirculated": a more careful strike, sold in a folder or coin card.</td></tr>
+            <tr><td>Proof</td><td>Polished dies: mirror fields and frosted relief; sold in a case.</td></tr>
+          </tbody>
+        </table>
+        <p class="my-3 rounded-r-sm border-l-[3px] border-l-gold bg-gold-glow px-[0.85rem] py-[0.6rem] text-body"><strong>In Orla Numis</strong>, the grade decides which Numista price gives the coin its value (G, VG, F, VF, XF, AU or UNC). You may write it in Portuguese (MBC, Bela…); coins without a grade, or in proof, get no such price.</p>
+        <h4>Certification</h4>
+        <p>NGC and PCGS (coins) and PMG (banknotes) authenticate and grade on a 1 to 70 scale, and seal the piece in a holder with a certificate number. It pays off for expensive pieces; for common commemoratives, it costs more than it adds.</p>
       </div>
     </details>
 
     <details class="group mb-2 overflow-hidden rounded-sm border border-border-subtle open:border-gold-dim">
-      <summary class="flex cursor-pointer list-none items-center gap-2 bg-surface px-4 py-3 text-base font-semibold text-text-primary transition-colors before:text-chip before:text-text-muted before:content-['▸'] before:transition-transform hover:bg-card-hover group-open:before:rotate-90 [&::-webkit-details-marker]:hidden">Reference Catalogs (RIC, RPC, Sear & More)</summary>
+      <summary class="flex cursor-pointer list-none items-center gap-2 bg-surface px-4 py-3 text-base font-semibold text-text-primary transition-colors before:text-chip before:text-text-muted before:content-['▸'] before:transition-transform hover:bg-card-hover group-open:before:rotate-90 [&::-webkit-details-marker]:hidden">Reference catalogues</summary>
       <div class="data-table overflow-x-auto px-4 py-4 text-base leading-[1.65] text-text-secondary [&_a:hover]:underline [&_code]:text-text-primary [&_h4:first-child]:mt-0 [&_h4]:mt-5 [&_h4]:mb-2 [&_h4]:text-base [&_h4]:text-text-primary [&_li]:mb-[0.35rem] [&_ol]:mb-3 [&_ol]:ml-5 [&_ol]:list-decimal [&_p]:mb-3 [&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:whitespace-pre [&_pre]:rounded-sm [&_pre]:border [&_pre]:border-border-subtle [&_pre]:bg-input [&_pre]:p-3 [&_pre]:text-chip [&_pre]:text-text-primary [&_table]:my-3 [&_table]:table-fixed [&_table]:text-body [&_td]:px-[0.65rem] [&_td]:py-2 [&_td]:break-words [&_th]:px-[0.65rem] [&_th]:py-2 [&_ul]:mb-3 [&_ul]:ml-5 [&_ul]:list-disc">
-        <p>Reference catalogs assign standard numbers to coin types, making identification and communication precise. When you see a number like "RIC 207," it refers to a specific coin type in a specific volume.</p>
-
+        <p>A catalogue gives each type of coin or banknote a number, so everyone means the same piece. The most used for modern coins and banknotes:</p>
         <table>
           <thead>
-            <tr><th>Catalog</th><th>Full Name</th><th>Coverage</th></tr>
+            <tr><th>Catalogue</th><th>Name</th><th>Scope</th></tr>
           </thead>
           <tbody>
-            <tr><td><strong>RIC</strong></td><td>Roman Imperial Coinage</td><td>The definitive reference for Roman Imperial coins (27 BC – 491 AD). 10 volumes covering every emperor. Most commonly cited catalog for Roman coins.</td></tr>
-            <tr><td><strong>RRC</strong></td><td>Roman Republican Coinage</td><td>Crawford's catalog of Roman Republic coins. Referenced as "Cr." or "Crawford."</td></tr>
-            <tr><td><strong>RPC</strong></td><td>Roman Provincial Coinage</td><td>Covers coins minted in Roman provinces (not Rome itself). Many volumes, also available online at rpc.ashmus.ox.ac.uk.</td></tr>
-            <tr><td><strong>Sear</strong></td><td>Roman Coins and Their Values</td><td>David Sear's accessible guide, good for identification and price estimates. 5 volumes for Imperial, separate books for Greek and Byzantine.</td></tr>
-            <tr><td><strong>BMC</strong></td><td>British Museum Catalogue</td><td>Scholarly reference published by the British Museum. Covers Greek, Roman, and other series.</td></tr>
-            <tr><td><strong>SNG</strong></td><td>Sylloge Nummorum Graecorum</td><td>Multi-volume catalog of Greek coins from various museum collections worldwide.</td></tr>
-            <tr><td><strong>DOC</strong></td><td>Dumbarton Oaks Collection</td><td>The primary reference for Byzantine coins.</td></tr>
-            <tr><td><strong>RSC</strong></td><td>Roman Silver Coins</td><td>Seaby's reference focused on silver denominations.</td></tr>
+            <tr><td><strong>Numista</strong></td><td>Numista (N#)</td><td>Free, collaborative catalogue of the world's coins and banknotes, with photos, mintages and prices. Built into Orla Numis.</td></tr>
+            <tr><td><strong>KM</strong></td><td>Standard Catalog of World Coins</td><td>The Krause-Mishler catalogue of world coins; the number most quoted in listings.</td></tr>
+            <tr><td><strong>Y</strong></td><td>Yeoman</td><td>R. S. Yeoman's numbers, still used for some countries and periods.</td></tr>
+            <tr><td><strong>Pick</strong></td><td>Standard Catalog of World Paper Money</td><td>The reference for world banknotes, begun by Albert Pick.</td></tr>
+            <tr><td><strong>Gomes</strong></td><td>Moedas Portuguesas</td><td>Alberto Gomes's catalogue of Portuguese coins, the most used in Portugal.</td></tr>
           </tbody>
         </table>
-
-        <p class="my-3 rounded-r-sm border-l-[3px] border-l-gold bg-gold-glow px-[0.85rem] py-[0.6rem] text-body"><strong>Getting started:</strong> You don't need to buy these expensive books right away. Websites like <a href="https://www.wildwinds.com" target="_blank" rel="noopener">WildWinds</a>, <a href="https://www.acsearch.info" target="_blank" rel="noopener">ACSearch</a>, and <a href="https://en.numista.com" target="_blank" rel="noopener">Numista</a> provide free searchable databases with images and catalog references.</p>
-
-        <h4>How to Read a Catalog Reference</h4>
-        <p><strong>Example: "RIC VII 162"</strong></p>
+        <p class="my-3 rounded-r-sm border-l-[3px] border-l-gold bg-gold-glow px-[0.85rem] py-[0.6rem] text-body"><strong>To start</strong> you need no books: <a href="https://en.numista.com" target="_blank" rel="noopener">Numista</a> and <a href="https://en.ucoin.net" target="_blank" rel="noopener">uCoin</a> are free and give the KM and Pick numbers too.</p>
+        <h4>How to read a reference</h4>
         <ul>
-          <li><strong>RIC</strong> — The catalog (Roman Imperial Coinage)</li>
-          <li><strong>VII</strong> — Volume number (Constantine I era)</li>
-          <li><strong>162</strong> — The specific type number in that volume</li>
+          <li><strong>KM# 631</strong> — that country's type 631 in the Krause-Mishler catalogue.</li>
+          <li><strong>N# 1234</strong> — Numista type 1234; the type's page has the number in its address.</li>
+          <li><strong>Pick 180</strong> — note 180 in the Pick listing of that country (the numbering starts again for each country).</li>
         </ul>
-        <p>Always include the volume number when citing RIC, since type numbers restart in each volume.</p>
-        <p>In coin details, use the structured <strong>Catalog References</strong> section for normalized references (catalog, volume, number, authority URI). The legacy <code>referenceUrl</code>/<code>referenceText</code> fields are still supported for marketplace listing links and backward compatibility.</p>
+        <p>On the coin's page, the <strong>Catalog References</strong> section keeps the catalogue and the number. The legacy <code>referenceUrl</code>/<code>referenceText</code> fields still hold a link to a listing.</p>
       </div>
     </details>
 
     <details class="group mb-2 overflow-hidden rounded-sm border border-border-subtle open:border-gold-dim">
-      <summary class="flex cursor-pointer list-none items-center gap-2 bg-surface px-4 py-3 text-base font-semibold text-text-primary transition-colors before:text-chip before:text-text-muted before:content-['▸'] before:transition-transform hover:bg-card-hover group-open:before:rotate-90 [&::-webkit-details-marker]:hidden">Reading Inscriptions (Legends)</summary>
+      <summary class="flex cursor-pointer list-none items-center gap-2 bg-surface px-4 py-3 text-base font-semibold text-text-primary transition-colors before:text-chip before:text-text-muted before:content-['▸'] before:transition-transform hover:bg-card-hover group-open:before:rotate-90 [&::-webkit-details-marker]:hidden">Reading a coin and a banknote</summary>
       <div class="data-table overflow-x-auto px-4 py-4 text-base leading-[1.65] text-text-secondary [&_a:hover]:underline [&_code]:text-text-primary [&_h4:first-child]:mt-0 [&_h4]:mt-5 [&_h4]:mb-2 [&_h4]:text-base [&_h4]:text-text-primary [&_li]:mb-[0.35rem] [&_ol]:mb-3 [&_ol]:ml-5 [&_ol]:list-decimal [&_p]:mb-3 [&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:whitespace-pre [&_pre]:rounded-sm [&_pre]:border [&_pre]:border-border-subtle [&_pre]:bg-input [&_pre]:p-3 [&_pre]:text-chip [&_pre]:text-text-primary [&_table]:my-3 [&_table]:table-fixed [&_table]:text-body [&_td]:px-[0.65rem] [&_td]:py-2 [&_td]:break-words [&_th]:px-[0.65rem] [&_th]:py-2 [&_ul]:mb-3 [&_ul]:ml-5 [&_ul]:list-disc">
-        <p>Roman coin inscriptions follow conventions that, once understood, make identification much easier. Legends are typically in Latin and read clockwise starting from the lower left.</p>
-
-        <h4>Common Obverse Elements</h4>
+        <p>Knowing where to look helps you identify a piece and spot the variants worth more.</p>
+        <h4>Euro coins</h4>
         <table>
           <thead>
-            <tr><th>Abbreviation</th><th>Meaning</th><th>Example</th></tr>
+            <tr><th>Feature</th><th>What it tells you</th></tr>
           </thead>
           <tbody>
-            <tr><td>IMP</td><td>Imperator (Commander/Emperor)</td><td>IMP CAESAR = Emperor Caesar</td></tr>
-            <tr><td>CAES / CAESAR</td><td>Caesar (title)</td><td>—</td></tr>
-            <tr><td>AVG</td><td>Augustus (title of honor)</td><td>IMP CAES TRAIANVS AVG</td></tr>
-            <tr><td>P M / PONT MAX</td><td>Pontifex Maximus (chief priest)</td><td>—</td></tr>
-            <tr><td>TR P / TRIB POT</td><td>Tribunicia Potestas (tribunician power) — renewed annually, useful for dating</td><td>TR P XV = 15th year of tribunician power</td></tr>
-            <tr><td>COS</td><td>Consul (with number = which consulship)</td><td>COS III = third consulship</td></tr>
-            <tr><td>P P</td><td>Pater Patriae (Father of the Fatherland)</td><td>—</td></tr>
-            <tr><td>D N</td><td>Dominus Noster (Our Lord) — late Roman</td><td>D N CONSTANTIVS P F AVG</td></tr>
-            <tr><td>P F</td><td>Pius Felix (Dutiful and Happy)</td><td>—</td></tr>
+            <tr><td>National side</td><td>The issuing country; the common side only gives the value.</td></tr>
+            <tr><td>Year</td><td>The year of striking, which may differ from the year commemorated.</td></tr>
+            <tr><td>Mint mark</td><td>Some countries strike in several mints: German coins carry A, D, F, G or J; Greek coins of 2002 marked S, F or E were struck in Finland, France and Spain.</td></tr>
+            <tr><td>Edge</td><td>On the 2 euro coin, the edge lettering changes from country to country.</td></tr>
           </tbody>
         </table>
-
-        <h4>Common Reverse Inscriptions</h4>
+        <h4>Euro banknotes</h4>
         <table>
           <thead>
-            <tr><th>Inscription</th><th>Meaning</th></tr>
+            <tr><th>Feature</th><th>What it tells you</th></tr>
           </thead>
           <tbody>
-            <tr><td>S C (on bronzes)</td><td>Senatus Consulto — "by decree of the Senate"</td></tr>
-            <tr><td>VICTORIA AVG</td><td>Victory of the Emperor</td></tr>
-            <tr><td>PAX AVGVSTI</td><td>Peace of the Emperor</td></tr>
-            <tr><td>CONCORDIA</td><td>Harmony/Agreement</td></tr>
-            <tr><td>PROVIDENTIA AVG</td><td>Foresight of the Emperor</td></tr>
-            <tr><td>GLORIA EXERCITVS</td><td>Glory of the Army — common on 4th century bronzes</td></tr>
-            <tr><td>VOT V / X / XX</td><td>Votive offerings for 5/10/20 years of rule</td></tr>
-            <tr><td>FEL TEMP REPARATIO</td><td>Restoration of Happy Times — common Constantine-era type</td></tr>
+            <tr><td>Series</td><td>The first series (2002) or the "Europa" series (since 2013), with Europa's portrait in the watermark.</td></tr>
+            <tr><td>Signature</td><td>The ECB president: Duisenberg, Trichet, Draghi or Lagarde.</td></tr>
+            <tr><td>Serial number</td><td>In the first series, the first letter gives the country (M is Portugal); in the "Europa" series, the printing works.</td></tr>
           </tbody>
         </table>
-
-        <h4>Latin Reading Tips</h4>
+        <h4>Banco de Portugal banknotes</h4>
         <ul>
-          <li><strong>V = U</strong> — Latin had no letter U; AVGVSTVS = Augustus</li>
-          <li><strong>I = J</strong> — No letter J; IVLIA = Julia</li>
-          <li><strong>Ligatures</strong> — Letters sometimes share strokes (AE merged into Æ)</li>
-          <li><strong>Retrograde</strong> — Very early coins sometimes have reversed letters</li>
-          <li><strong>Worn legends</strong> — Use known text patterns and reference photos to fill gaps</li>
+          <li><strong>Chapa</strong> — each banknote design has a plate number ("Chapa 13"), which Orla Numis keeps in <strong>Series or issue</strong>.</li>
+          <li><strong>Issue date</strong> — the same plate was issued on several dates, and some are much scarcer.</li>
+          <li><strong>Signatures</strong> — those of the governor and directors change with the dates and tell the variants apart.</li>
         </ul>
-
-        <p class="my-3 rounded-r-sm border-l-[3px] border-l-gold bg-gold-glow px-[0.85rem] py-[0.6rem] text-body"><strong>Pro tip:</strong> The obverse legend usually tells you WHO (the emperor) and WHEN (via titles like TR P and COS numbers). The reverse tells you the MESSAGE (propaganda, virtues, military victories).</p>
+        <p class="my-3 rounded-r-sm border-l-[3px] border-l-gold bg-gold-glow px-[0.85rem] py-[0.6rem] text-body"><strong>Tip:</strong> on a banknote linked to Numista, choose the issue by its date and signatures; the signatures, the Pick number and the printed date are filled in.</p>
       </div>
     </details>
 
     <details class="group mb-2 overflow-hidden rounded-sm border border-border-subtle open:border-gold-dim">
-      <summary class="flex cursor-pointer list-none items-center gap-2 bg-surface px-4 py-3 text-base font-semibold text-text-primary transition-colors before:text-chip before:text-text-muted before:content-['▸'] before:transition-transform hover:bg-card-hover group-open:before:rotate-90 [&::-webkit-details-marker]:hidden">Buying Your First Coins</summary>
+      <summary class="flex cursor-pointer list-none items-center gap-2 bg-surface px-4 py-3 text-base font-semibold text-text-primary transition-colors before:text-chip before:text-text-muted before:content-['▸'] before:transition-transform hover:bg-card-hover group-open:before:rotate-90 [&::-webkit-details-marker]:hidden">Buying and swapping</summary>
       <div class="data-table overflow-x-auto px-4 py-4 text-base leading-[1.65] text-text-secondary [&_a:hover]:underline [&_code]:text-text-primary [&_h4:first-child]:mt-0 [&_h4]:mt-5 [&_h4]:mb-2 [&_h4]:text-base [&_h4]:text-text-primary [&_li]:mb-[0.35rem] [&_ol]:mb-3 [&_ol]:ml-5 [&_ol]:list-decimal [&_p]:mb-3 [&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:whitespace-pre [&_pre]:rounded-sm [&_pre]:border [&_pre]:border-border-subtle [&_pre]:bg-input [&_pre]:p-3 [&_pre]:text-chip [&_pre]:text-text-primary [&_table]:my-3 [&_table]:table-fixed [&_table]:text-body [&_td]:px-[0.65rem] [&_td]:py-2 [&_td]:break-words [&_th]:px-[0.65rem] [&_th]:py-2 [&_ul]:mb-3 [&_ul]:ml-5 [&_ul]:list-disc">
-        <h4>Where to Buy</h4>
+        <h4>Where to find them</h4>
         <ul>
-          <li><strong>Established auction houses</strong> — CNG (Classical Numismatic Group), Heritage Auctions, Roma Numismatics, Nomos, Leu Numismatik. These guarantee authenticity.</li>
-          <li><strong>Reputable dealers</strong> — Look for dealers who are members of professional organizations (ANA, IAPN, PNG).</li>
-          <li><strong>VCoins / MA-Shops</strong> — Online marketplaces with vetted dealer storefronts. Return policies provide safety.</li>
-          <li><strong>Coin shows</strong> — Great for handling coins and meeting dealers. Many shows have ancient coin sections.</li>
+          <li><strong>In your change and in rolls</strong> — commemorative 2 euro coins and everyday coins, at face value.</li>
+          <li><strong>Mints</strong> — INCM (the Portuguese mint), Monnaie de Paris, Münze Österreich and others sell their collector coins, coin cards and sets.</li>
+          <li><strong>Coin shops and fairs</strong> — to see the pieces in hand and talk to people who know them.</li>
+          <li><strong>Auctions and online marketplaces</strong> — more choice and more risk; prefer sellers with good feedback and returns.</li>
+          <li><strong>Swaps</strong> — Numista and uCoin have swap lists between collectors; in Orla Numis, coins and banknotes with a quantity above 1 make up your list of duplicates to trade.</li>
         </ul>
-
-        <h4>What to Look for in a Coin</h4>
+        <h4>What to check before buying</h4>
         <ul>
-          <li><strong>Centering</strong> — A well-centered strike shows the full design. Off-center coins are less desirable (unless extremely rare).</li>
-          <li><strong>Portrait quality</strong> — Sharp, detailed portraits are more appealing and valuable.</li>
-          <li><strong>Full legends</strong> — Readable legends are important for identification and value.</li>
-          <li><strong>Patina</strong> — Natural patina (surface coloring from age) is desirable. Don't clean ancient coins.</li>
-          <li><strong>Eye appeal</strong> — Subjective but important. A coin should look attractive for its grade.</li>
-          <li><strong>Provenance</strong> — Documented ownership history ("ex-collection") adds value and confirms legitimacy.</li>
+          <li><strong>A photo of the piece itself</strong> — not a catalogue image.</li>
+          <li><strong>The grade</strong> — compare with Numista's photos for the same grade.</li>
+          <li><strong>The packaging</strong> — a coin taken out of its card or case is worth less than one still in it.</li>
+          <li><strong>The reference price</strong> — Numista's prices and recent sales, not asking prices.</li>
+          <li><strong>The mintage</strong> — a small mintage explains a high price; a common one does not.</li>
         </ul>
-
-        <h4>Budget Guidelines</h4>
+        <h4>What it may be worth</h4>
         <table>
           <thead>
-            <tr><th>Budget</th><th>What You Can Expect</th></tr>
+            <tr><th>Piece</th><th>What to expect</th></tr>
           </thead>
           <tbody>
-            <tr><td>$10–$50</td><td>Late Roman bronzes (VG–F), Greek bronzes, uncleaned lots</td></tr>
-            <tr><td>$50–$200</td><td>Better Roman bronzes (VF), common denarii (F–VF), interesting Greek bronzes</td></tr>
-            <tr><td>$200–$500</td><td>Nice denarii (VF–EF), provincial silver, sestertii (F–VF)</td></tr>
-            <tr><td>$500–$2,000</td><td>Choice denarii (EF+), Greek silver drachms, nice sestertii, gold fraction</td></tr>
-            <tr><td>$2,000+</td><td>Gold aurei/solidi, Greek tetradrachms, rare types, top-grade coins</td></tr>
+            <tr><td>Common commemorative, from change</td><td>Face value; a little more in UNC.</td></tr>
+            <tr><td>Coin card or BU</td><td>A few times face value, depending on the mintage.</td></tr>
+            <tr><td>Proof in its case</td><td>More, especially silver ones with small mintages.</td></tr>
+            <tr><td>Microstates</td><td>Monaco, the Vatican, San Marino and Andorra are nearly always worth more than face; Monaco's 2007 2 euro coin (Grace Kelly) is among the dearest.</td></tr>
+            <tr><td>Mint errors</td><td>Only genuine ones, once confirmed; most "error coins" for sale only have wear or damage.</td></tr>
           </tbody>
         </table>
       </div>
     </details>
 
     <details class="group mb-2 overflow-hidden rounded-sm border border-border-subtle open:border-gold-dim">
-      <summary class="flex cursor-pointer list-none items-center gap-2 bg-surface px-4 py-3 text-base font-semibold text-text-primary transition-colors before:text-chip before:text-text-muted before:content-['▸'] before:transition-transform hover:bg-card-hover group-open:before:rotate-90 [&::-webkit-details-marker]:hidden">What to Watch Out For</summary>
+      <summary class="flex cursor-pointer list-none items-center gap-2 bg-surface px-4 py-3 text-base font-semibold text-text-primary transition-colors before:text-chip before:text-text-muted before:content-['▸'] before:transition-transform hover:bg-card-hover group-open:before:rotate-90 [&::-webkit-details-marker]:hidden">Things to watch out for</summary>
       <div class="data-table overflow-x-auto px-4 py-4 text-base leading-[1.65] text-text-secondary [&_a:hover]:underline [&_code]:text-text-primary [&_h4:first-child]:mt-0 [&_h4]:mt-5 [&_h4]:mb-2 [&_h4]:text-base [&_h4]:text-text-primary [&_li]:mb-[0.35rem] [&_ol]:mb-3 [&_ol]:ml-5 [&_ol]:list-decimal [&_p]:mb-3 [&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:whitespace-pre [&_pre]:rounded-sm [&_pre]:border [&_pre]:border-border-subtle [&_pre]:bg-input [&_pre]:p-3 [&_pre]:text-chip [&_pre]:text-text-primary [&_table]:my-3 [&_table]:table-fixed [&_table]:text-body [&_td]:px-[0.65rem] [&_td]:py-2 [&_td]:break-words [&_th]:px-[0.65rem] [&_th]:py-2 [&_ul]:mb-3 [&_ul]:ml-5 [&_ul]:list-disc">
-        <h4>Forgeries & Fakes</h4>
-        <p>Forgery has been a problem in numismatics for centuries. Modern fakes, especially from certain overseas workshops, can be very convincing. Here's how to protect yourself:</p>
+        <h4>Fakes and scams</h4>
         <ul>
-          <li><strong>Buy from reputable sources</strong> — This is the #1 rule. Established auction houses and dealers guarantee authenticity. If a coin is fake, you get your money back.</li>
-          <li><strong>Beware of "too good to be true"</strong> — A rare coin at a bargain price is almost certainly fake. If an eBay listing offers an EF Julius Caesar denarius for $50, walk away.</li>
-          <li><strong>Check weight and diameter</strong> — Fakes often have incorrect weight or dimensions. Invest in a precision scale (0.01g) and calipers.</li>
-          <li><strong>Study die characteristics</strong> — Genuine coins were struck from hand-engraved dies, creating subtle variations. Cast fakes often look "mushy" or have casting bubbles on the edge.</li>
-          <li><strong>Look for casting seams</strong> — Genuine ancient coins were struck (hammered between two dies). Cast fakes may show a seam around the edge where the mold halves met.</li>
-          <li><strong>Use resources</strong> — <a href="https://www.forumancientcoins.com/fakes/" target="_blank" rel="noopener">Forum Ancient Coins Fake Reports</a> and the Fake Ancient Coins group on Facebook are excellent resources.</li>
-          <li><strong>Get it slabbed</strong> — For expensive purchases, consider NGC or PCGS authentication.</li>
+          <li><strong>"This 2 euro coin is worth thousands"</strong> — listings and news like that are nearly always about common coins worth their face value. Check on Numista.</li>
+          <li><strong>"Gold" or coloured coins</strong> — common coins painted or plated after striking, sold as rare. They have no numismatic value.</li>
+          <li><strong>Fake 2 euro coins</strong> — they circulate. Check the weight (8.5 g) and diameter (25.75 mm), the sharpness of the design and the join between the ring and the centre.</li>
+          <li><strong>Fake banknotes</strong> — follow the ECB's advice: feel, look, tilt. Feel the raised print, look at the watermark and security thread against the light, and tilt for the hologram and the colour-changing number.</li>
+          <li><strong>Overgrading</strong> — "UNC" on a worn coin is common. Learn to grade from reference photos.</li>
+          <li><strong>Fake holders</strong> — there are counterfeit NGC, PCGS and PMG holders too: check the certificate number on the service's website.</li>
         </ul>
-
-        <h4>Cleaning</h4>
-        <p class="my-3 rounded-r-sm border-l-[3px] border-l-warning bg-status-error-tint px-[0.85rem] py-[0.6rem] text-body text-text-primary">🚫 <strong>Never clean an ancient coin.</strong> Cleaning almost always reduces a coin's value, often dramatically. The natural patina that develops over centuries is considered part of the coin's character and beauty.</p>
+        <h4>Looking after the collection</h4>
+        <p class="my-3 rounded-r-sm border-l-[3px] border-l-warning bg-status-error-tint px-[0.85rem] py-[0.6rem] text-body text-text-primary">🚫 <strong>Never clean a coin.</strong> Brushing, polishing or cleaning products leave scratches and strip the original lustre, and a cleaned coin is worth much less.</p>
         <ul>
-          <li><strong>No brushing, polishing, or chemical dips</strong> — These remove patina permanently</li>
-          <li><strong>Avoid "coin cleaning" products</strong> — They are designed for modern coins and will damage ancients</li>
-          <li><strong>"Tooled" coins</strong> — Some fakes or cleaned coins have been re-engraved with a tool to restore detail. Look for unnatural scratch patterns in the fields.</li>
-          <li><strong>Exception</strong> — Professional conservators can stabilize bronze disease or remove harmful deposits, but this is specialized work, not cleaning.</li>
+          <li><strong>Hold it by the edge</strong> — preferably with cotton or nitrile gloves; fingers leave marks that turn into stains.</li>
+          <li><strong>No PVC</strong> — soft PVC flips and pages release chemicals that stain coins. Use capsules, cardboard 2x2 holders or PVC-free albums.</li>
+          <li><strong>Banknotes</strong> — keep them flat, in polyester sleeves, without folding, clips or tape.</li>
+          <li><strong>Place</strong> — cool, dry and dark; humidity and temperature swings damage metal and paper.</li>
+          <li><strong>Coin cards and cases</strong> — do not open them: the coin is worth more in its original packaging.</li>
         </ul>
-
-        <h4>Common Scams & Pitfalls</h4>
-        <ul>
-          <li><strong>Uncleaned coin lots</strong> — Bulk lots of "uncleaned Roman coins" are a fun gamble for learning, but rarely contain anything valuable. Most will be low-grade Late Roman bronzes. Don't overpay.</li>
-          <li><strong>eBay from certain regions</strong> — Be very cautious buying from regions known for producing fakes. Stick to sellers with excellent feedback and return policies.</li>
-          <li><strong>"Guaranteed authentic"</strong> — Anyone can write this. A guarantee is only as good as the seller's reputation and return policy.</li>
-          <li><strong>Over-grading</strong> — Sellers sometimes describe coins more generously than warranted. Learn to grade yourself by studying reference photos.</li>
-          <li><strong>Misattributed coins</strong> — A coin labeled as one emperor may actually be another. Always verify the identification yourself using references.</li>
-          <li><strong>Legal concerns</strong> — Be aware of cultural heritage laws. Buy coins with documented provenance or from dealers who comply with import/export regulations. Some countries restrict the export of antiquities.</li>
-        </ul>
-
-        <h4>Red Flags Summary</h4>
+        <h4>Red flags at a glance</h4>
         <table>
           <thead>
-            <tr><th>🚩 Red Flag</th><th>What It Means</th></tr>
+            <tr><th>🚩 Red flag</th><th>What it means</th></tr>
           </thead>
           <tbody>
-            <tr><td>Price far below market value</td><td>Likely fake or misrepresented</td></tr>
-            <tr><td>No return policy</td><td>Seller isn't confident in authenticity</td></tr>
-            <tr><td>Casting bubbles on edge</td><td>Coin was cast (poured), not struck</td></tr>
-            <tr><td>Wrong weight or dimensions</td><td>Common sign of modern reproduction</td></tr>
-            <tr><td>Unnaturally shiny surface</td><td>Coin has been cleaned or is a modern fake</td></tr>
-            <tr><td>Seam around the edge</td><td>Cast fake from a two-part mold</td></tr>
-            <tr><td>"Museum quality" on eBay</td><td>Marketing language from unreliable sellers</td></tr>
+            <tr><td>Price far above Numista's for a common coin</td><td>A scam or a mistake: common coins are worth face value</td></tr>
+            <tr><td>Price far below for a rare one</td><td>Probably fake</td></tr>
+            <tr><td>Wrong weight or diameter</td><td>A counterfeit</td></tr>
+            <tr><td>Unnatural colour or shine</td><td>A painted, plated or cleaned coin</td></tr>
+            <tr><td>A catalogue photo instead of the piece</td><td>You do not know what you will get</td></tr>
+            <tr><td>No returns</td><td>The seller does not trust what they sell</td></tr>
           </tbody>
         </table>
       </div>
     </details>
 
     <details class="group mb-2 overflow-hidden rounded-sm border border-border-subtle open:border-gold-dim">
-      <summary class="flex cursor-pointer list-none items-center gap-2 bg-surface px-4 py-3 text-base font-semibold text-text-primary transition-colors before:text-chip before:text-text-muted before:content-['▸'] before:transition-transform hover:bg-card-hover group-open:before:rotate-90 [&::-webkit-details-marker]:hidden">Helpful Resources</summary>
+      <summary class="flex cursor-pointer list-none items-center gap-2 bg-surface px-4 py-3 text-base font-semibold text-text-primary transition-colors before:text-chip before:text-text-muted before:content-['▸'] before:transition-transform hover:bg-card-hover group-open:before:rotate-90 [&::-webkit-details-marker]:hidden">Useful resources</summary>
       <div class="data-table overflow-x-auto px-4 py-4 text-base leading-[1.65] text-text-secondary [&_a:hover]:underline [&_code]:text-text-primary [&_h4:first-child]:mt-0 [&_h4]:mt-5 [&_h4]:mb-2 [&_h4]:text-base [&_h4]:text-text-primary [&_li]:mb-[0.35rem] [&_ol]:mb-3 [&_ol]:ml-5 [&_ol]:list-decimal [&_p]:mb-3 [&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:whitespace-pre [&_pre]:rounded-sm [&_pre]:border [&_pre]:border-border-subtle [&_pre]:bg-input [&_pre]:p-3 [&_pre]:text-chip [&_pre]:text-text-primary [&_table]:my-3 [&_table]:table-fixed [&_table]:text-body [&_td]:px-[0.65rem] [&_td]:py-2 [&_td]:break-words [&_th]:px-[0.65rem] [&_th]:py-2 [&_ul]:mb-3 [&_ul]:ml-5 [&_ul]:list-disc">
-        <h4>Online Databases & References</h4>
+        <h4>Catalogues and official sites</h4>
         <ul>
-          <li><a href="https://www.wildwinds.com" target="_blank" rel="noopener"><strong>WildWinds</strong></a> — Free database of ancient coin images organized by ruler and catalog reference</li>
-          <li><a href="https://en.numista.com" target="_blank" rel="noopener"><strong>Numista</strong></a> — Collaborative coin catalog with detailed type information (integrated into this app)</li>
-          <li><a href="https://www.acsearch.info" target="_blank" rel="noopener"><strong>ACSearch</strong></a> — Auction archives with realized prices — essential for valuation</li>
-          <li><a href="https://www.coinarchives.com" target="_blank" rel="noopener"><strong>CoinArchives</strong></a> — Searchable archive of past auction lots with images and realized prices — great for valuation and attribution</li>
-          <li><a href="https://rpc.ashmus.ox.ac.uk" target="_blank" rel="noopener"><strong>RPC Online</strong></a> — Free searchable database of Roman Provincial coins</li>
-          <li><a href="https://www.forumancientcoins.com" target="_blank" rel="noopener"><strong>Forum Ancient Coins</strong></a> — Dealer, educational articles, and community discussion forum</li>
+          <li><a href="https://en.numista.com" target="_blank" rel="noopener"><strong>Numista</strong></a> — catalogue of the world's coins and banknotes, with prices and swaps (built into this app)</li>
+          <li><a href="https://en.ucoin.net" target="_blank" rel="noopener"><strong>uCoin</strong></a> — catalogue and collection manager; Orla Numis imports uCoin collections</li>
+          <li><a href="https://www.ecb.europa.eu" target="_blank" rel="noopener"><strong>European Central Bank</strong></a> — each year's commemorative coins and the banknotes' security features</li>
+          <li><a href="https://www.bportugal.pt" target="_blank" rel="noopener"><strong>Banco de Portugal</strong></a> — Portuguese banknotes and coins, from the escudo to the euro</li>
+          <li><a href="https://www.incm.pt" target="_blank" rel="noopener"><strong>INCM</strong></a> — Portuguese collector coins and their release plan</li>
         </ul>
-
         <h4>Communities</h4>
         <ul>
-          <li><a href="https://www.reddit.com/r/AncientCoins/" target="_blank" rel="noopener"><strong>r/AncientCoins</strong></a> — Active Reddit community for identification help, purchases, and discussion</li>
-          <li><a href="https://www.cointalk.com/forums/ancient-coins.pair7/" target="_blank" rel="noopener"><strong>CoinTalk Ancient Coins</strong></a> — Long-running numismatic forum</li>
-          <li><strong>Facebook groups</strong> — "Ancient Coins," "Fake Ancient Coins" (educational), and regional groups</li>
+          <li><a href="https://en.numista.com/forum/" target="_blank" rel="noopener"><strong>Numista forum</strong></a> — identification, swaps and news, with sections by country</li>
+          <li><a href="https://www.reddit.com/r/coins/" target="_blank" rel="noopener"><strong>r/coins</strong></a> — Reddit community for identification and discussion</li>
+          <li><a href="https://www.reddit.com/r/banknotes/" target="_blank" rel="noopener"><strong>r/banknotes</strong></a> — the same, for banknotes</li>
         </ul>
-
-        <h4>Books for Beginners</h4>
+        <h4>Books</h4>
         <ul>
-          <li><em>Ancient Coin Collecting</em> by Wayne Sayles — The classic introduction to the hobby</li>
-          <li><em>Roman Coins and Their Values</em> by David Sear — Identification and pricing guide (5 volumes)</li>
-          <li><em>A Dictionary of Ancient Roman Coins</em> by John Melville Jones — Explains all the terminology</li>
-          <li><em>Handbook of Greek Coinage</em> by Oliver Hoover — If Greek coins interest you</li>
+          <li><em>Standard Catalog of World Coins</em> (Krause) — the KM numbers, in volumes by century</li>
+          <li><em>Standard Catalog of World Paper Money</em> (Pick) — the world's banknotes</li>
+          <li><em>Moedas Portuguesas e do Território Português antes da Fundação da Nacionalidade</em>, by Alberto Gomes — Portuguese coins and their values</li>
         </ul>
       </div>
     </details>

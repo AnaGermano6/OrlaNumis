@@ -63,16 +63,15 @@ async function wait(ms: number) {
   await flushPromises()
 }
 
-// One year, typed as the first and the last.
-async function setYears(wrapper: ReturnType<typeof mount>, from: string, to = from) {
-  await wrapper.get('#catalog-year-from').setValue(from)
-  await wrapper.get('#catalog-year-to').setValue(to)
+// The one year searched.
+async function setYear(wrapper: ReturnType<typeof mount>, year: string) {
+  await wrapper.get('#catalog-year').setValue(year)
 }
 
 async function searchAndOpenFirstResult() {
   const wrapper = mount(NumistaCatalogBrowser)
   await wrapper.get('#catalog-query').setValue('50 escudos')
-  await setYears(wrapper, '1968')
+  await setYear(wrapper, '1968')
   await wrapper.get('form').trigger('submit')
   await flushPromises()
   await wrapper.get('ul li button').trigger('click')
@@ -110,6 +109,30 @@ describe('NumistaCatalogBrowser', () => {
 
   afterEach(() => setLocale('en'))
 
+  it('holds the search in one card: the words, the country, the year, the filters and the buttons', () => {
+    const wrapper = mount(NumistaCatalogBrowser)
+    const card = wrapper.get('[data-testid="catalog-filters"]')
+
+    expect(card.element.tagName).toBe('FORM')
+    expect(card.attributes('role')).toBe('search')
+    for (const field of ['#catalog-query', '#catalog-country', '#catalog-year', '[data-testid="catalog-status-held"]', '[data-testid="catalog-save-search"]', 'button[type="submit"]']) {
+      expect(card.find(field).exists(), field).toBe(true)
+    }
+    expect(wrapper.findAll('form')).toHaveLength(1)
+    // One year, not a range.
+    expect(wrapper.find('#catalog-year-from').exists()).toBe(false)
+  })
+
+  it("shows no flag for an issuer that is not a country the app knows", async () => {
+    mocks.searchNumistaIssuers.mockResolvedValue({ data: { status: 'ok', issuers: [{ code: 'bayreuth_city', name: 'Bayreuth, Cidade de', parent: 'Estados Germânicos' }, { code: 'chine', name: 'China, República Popular da', parent: 'China' }] } })
+    const wrapper = mount(NumistaCatalogBrowser)
+
+    await wrapper.get('#catalog-country').setValue('cid')
+    await wait(300)
+
+    expect(wrapper.findAll('[role="option"]').map((option) => option.text())).toEqual(['Bayreuth, Cidade de · Estados Germânicos', '🇨🇳China, República Popular da · China'])
+  })
+
   it('suggests countries and searches within the chosen one', async () => {
     mocks.searchNumistaIssuers.mockResolvedValue({ data: { status: 'ok', issuers: [{ code: 'portugal', name: 'Portugal' }, { code: 'portuguese_india', name: 'Portuguese India', parent: 'India' }] } })
     const wrapper = mount(NumistaCatalogBrowser)
@@ -119,12 +142,13 @@ describe('NumistaCatalogBrowser', () => {
 
     expect(mocks.searchNumistaIssuers).toHaveBeenCalledWith('port', 'en')
     const options = wrapper.findAll('[role="option"]')
-    expect(options.map((option) => option.text())).toEqual(['Portugal', 'Portuguese India · India'])
+    // Each with its flag: a colony flies its mother country's.
+    expect(options.map((option) => option.text())).toEqual(['🇵🇹Portugal', '🇵🇹Portuguese India · India'])
     await options[0]!.trigger('mousedown')
-    expect(wrapper.text()).toContain('Portugal')
+    expect(wrapper.get('[data-testid="catalog-country-chosen"]').text()).toBe('🇵🇹Portugal')
     expect(wrapper.find('#catalog-country').exists()).toBe(false)
 
-    await setYears(wrapper, '-44')
+    await setYear(wrapper, '-44')
     await wrapper.get('form').trigger('submit')
     await flushPromises()
 
@@ -319,7 +343,7 @@ describe('NumistaCatalogBrowser', () => {
     expect(wrapper.find('[data-testid="catalog-souvenir"]').exists()).toBe(false)
   })
 
-  it('keeps the results to the years chosen, to what the collection has, and in the order chosen', async () => {
+  it('keeps the results to what the collection has, in the order chosen, and asks Numista for one year', async () => {
     setLocale('pt-PT')
     mocks.getNumistaTypeHoldings.mockResolvedValue({ data: { types: [{ id: 2, collection: 1, wishlist: 0 }, { id: 3, collection: 0, wishlist: 1, wishlistCoinId: 30 }] } })
     mocks.searchNumistaCatalog.mockResolvedValue({
@@ -345,13 +369,6 @@ describe('NumistaCatalogBrowser', () => {
     expect(ids()).toEqual(['catalog-result-2', 'catalog-result-3', 'catalog-result-1', 'catalog-result-4'])
     expect(localStorage.getItem('catalog:sort')).toBe('yearAsc')
 
-    // A range of years keeps them to it, without asking Numista again.
-    await setYears(wrapper, '1978', '1985')
-    expect(ids()).toEqual(['catalog-result-3', 'catalog-result-1'])
-    expect(wrapper.get('[data-testid="catalog-result-count"]').text()).toBe('40 moedas encontradas · 2 das 4 carregadas correspondem aos filtros')
-    expect(mocks.searchNumistaCatalog).toHaveBeenCalledTimes(1)
-    await setYears(wrapper, '', '')
-
     // Those the collection has, those it has not, those wished for.
     await wrapper.get('[data-testid="catalog-status-held"]').setValue(true)
     expect(ids()).toEqual(['catalog-result-2'])
@@ -360,6 +377,14 @@ describe('NumistaCatalogBrowser', () => {
     expect(ids()).toEqual(['catalog-result-3', 'catalog-result-1', 'catalog-result-4'])
     await wrapper.get('[data-testid="catalog-status-wished"]').setValue(true)
     expect(ids()).toEqual(['catalog-result-3'])
+    expect(wrapper.get('[data-testid="catalog-result-count"]').text()).toBe('40 moedas encontradas · 1 das 4 carregadas correspondem aos filtros')
+
+    // One year, asked of Numista with the words, which stay in their field.
+    await setYear(wrapper, '1980')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(mocks.searchNumistaCatalog).toHaveBeenLastCalledWith({ q: '100 escudos', issuer: undefined, year: 1980, page: 1, lang: 'pt' })
+    expect((wrapper.get('#catalog-query').element as HTMLInputElement).value).toBe('100 escudos')
 
     // As a grid, remembered (a list at first).
     expect(wrapper.get('[data-testid="catalog-results"]').classes()).not.toContain('sm:grid-cols-2')
@@ -367,11 +392,11 @@ describe('NumistaCatalogBrowser', () => {
     expect(wrapper.get('[data-testid="catalog-results"]').classes()).toContain('sm:grid-cols-2')
     expect(localStorage.getItem('catalog:layout')).toBe('grid')
 
-    // The words searched, as a chip; every filter off at once, the search starts again.
-    expect(wrapper.get('[data-testid="catalog-query-chip"]').text()).toBe('100 escudos')
-    expect((wrapper.get('#catalog-query').element as HTMLInputElement).value).toBe('')
+    // Every filter off at once, the words and the year too: the search starts again.
     await wrapper.get('[data-testid="catalog-clear"]').trigger('click')
-    expect(wrapper.find('[data-testid="catalog-query-chip"]').exists()).toBe(false)
+    expect((wrapper.get('#catalog-query').element as HTMLInputElement).value).toBe('')
+    expect((wrapper.get('#catalog-year').element as HTMLInputElement).value).toBe('')
+    expect(wrapper.find('[data-testid="catalog-clear"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="catalog-results"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="catalog-intro"]').exists()).toBe(true)
   })
@@ -379,7 +404,9 @@ describe('NumistaCatalogBrowser', () => {
   it('saves a search, runs a saved one again and forgets it', async () => {
     setLocale('pt-PT')
     mocks.listCatalogSavedSearches.mockResolvedValue({ data: { searches: [
-      { id: 7, category: 'coin', issuerCode: 'portugal', issuerName: 'Portugal', query: '100 escudos', yearFrom: 1970, yearTo: 1990, createdAt: '2026-11-30T10:00:00Z' },
+      { id: 7, category: 'coin', issuerCode: 'portugal', issuerName: 'Portugal', query: '100 escudos', yearFrom: 1985, yearTo: 1985, createdAt: '2026-11-30T10:00:00Z' },
+      // Saved when a search had a range of years: searched without it.
+      { id: 6, category: 'coin', issuerCode: 'portugal', issuerName: 'Portugal', query: '1 escudo', yearFrom: 1970, yearTo: 1990, createdAt: '2026-11-29T10:00:00Z' },
     ] } })
     mocks.saveCatalogSearch.mockResolvedValue({ status: 201, data: { id: 8, category: 'coin', query: 'denário', createdAt: '2026-11-30T11:00:00Z' } })
     mocks.deleteCatalogSavedSearch.mockResolvedValue({})
@@ -388,12 +415,19 @@ describe('NumistaCatalogBrowser', () => {
     expect(mocks.listCatalogSavedSearches).toHaveBeenCalledWith('coin')
 
     const saved = wrapper.get('[data-testid="catalog-saved-7"]')
-    expect(saved.text()).toBe('Portugal · 100 escudos · 1970–1990')
+    expect(saved.text()).toBe('Portugal · 100 escudos · 1985')
     await saved.trigger('click')
     await flushPromises()
-    expect(mocks.searchNumistaCatalog).toHaveBeenCalledWith({ q: '100 escudos', issuer: 'portugal', year: undefined, page: 1, lang: 'pt' })
+    expect(mocks.searchNumistaCatalog).toHaveBeenCalledWith({ q: '100 escudos', issuer: 'portugal', year: 1985, page: 1, lang: 'pt' })
     expect(wrapper.get('[data-testid="catalog-country-chosen"]').text()).toContain('Portugal')
-    expect((wrapper.get('#catalog-year-from').element as HTMLInputElement).value).toBe('1970')
+    expect((wrapper.get('#catalog-query').element as HTMLInputElement).value).toBe('100 escudos')
+    expect((wrapper.get('#catalog-year').element as HTMLInputElement).value).toBe('1985')
+
+    const ranged = wrapper.get('[data-testid="catalog-saved-6"]')
+    expect(ranged.text()).toBe('Portugal · 1 escudo')
+    await ranged.trigger('click')
+    await flushPromises()
+    expect(mocks.searchNumistaCatalog).toHaveBeenLastCalledWith({ q: '1 escudo', issuer: 'portugal', year: undefined, page: 1, lang: 'pt' })
 
     await wrapper.get('[data-testid="catalog-clear"]').trigger('click')
     await wrapper.get('#catalog-query').setValue('denário')
@@ -457,7 +491,7 @@ describe('NumistaCatalogBrowser', () => {
     expect(heart.attributes('title')).toBe('Está 2 vezes na lista de desejos: retire-as na lista de desejos')
   })
 
-  it('searches again when the words or the country are taken off, and starts over with neither', async () => {
+  it('searches again without the words or the country, and starts over with neither', async () => {
     setLocale('pt-PT')
     mocks.searchNumistaIssuers.mockResolvedValue({ data: { status: 'ok', issuers: [{ code: 'portugal', name: 'Portugal' }] } })
     const wrapper = mount(NumistaCatalogBrowser)
@@ -472,7 +506,8 @@ describe('NumistaCatalogBrowser', () => {
     await flushPromises()
     expect(mocks.searchNumistaCatalog).toHaveBeenLastCalledWith({ q: '50 escudos', issuer: 'portugal', year: undefined, page: 1, lang: 'pt' })
 
-    await wrapper.get('[data-testid="catalog-query-chip"] button').trigger('click')
+    await wrapper.get('#catalog-query').setValue('')
+    await wrapper.get('form').trigger('submit')
     await flushPromises()
     expect(mocks.searchNumistaCatalog).toHaveBeenLastCalledWith({ q: undefined, issuer: 'portugal', year: undefined, page: 1, lang: 'pt' })
 

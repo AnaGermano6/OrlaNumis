@@ -56,12 +56,16 @@ type Coin struct {
 	ID   uint   `gorm:"primaryKey" json:"id"`
 	Name string `gorm:"not null" json:"name" binding:"max=200"`
 	// Kind is what the item is: a coin or a banknote (see CoinKind…).
-	Kind         string   `gorm:"type:varchar(16);not null;default:'coin';index" json:"kind" enums:"coin,banknote"`
-	Category     Category `gorm:"type:varchar(20);not null;default:'Other'" json:"category" binding:"omitempty,max=64"`
-	Denomination string   `json:"denomination" binding:"max=200"`
-	Ruler        string   `json:"ruler" binding:"max=200"`
-	Era          Era      `gorm:"type:varchar(64)" json:"era" binding:"omitempty,max=64"`
-	DateRange    string   `gorm:"type:varchar(200)" json:"dateRange" binding:"max=200"`
+	Kind string `gorm:"type:varchar(16);not null;default:'coin';index" json:"kind" enums:"coin,banknote"`
+	// Category is kept but no longer shown (every coin was Modern); see Theme.
+	Category Category `gorm:"type:varchar(20);not null;default:'Other'" json:"category" binding:"omitempty,max=64"`
+	// Theme is what the coin shows or celebrates (Sport, Animals…), one of
+	// Admin › Propriedades' themes, or empty.
+	Theme        string `gorm:"type:varchar(64);not null;default:''" json:"theme" binding:"max=64"`
+	Denomination string `json:"denomination" binding:"max=200"`
+	Ruler        string `json:"ruler" binding:"max=200"`
+	Era          Era    `gorm:"type:varchar(64)" json:"era" binding:"omitempty,max=64"`
+	DateRange    string `gorm:"type:varchar(200)" json:"dateRange" binding:"max=200"`
 	// Year is derived from DateRange (first year, negative for BC) for sorting and grouping.
 	Year *int `gorm:"index" json:"year"`
 	// Country is the issuing country or authority (e.g. from the Numista issuer).
@@ -76,6 +80,11 @@ type Coin struct {
 	Period string `gorm:"type:varchar(120);default:''" json:"period"`
 	// Quantity is how many of this coin or note the collector has (1 or more).
 	Quantity int `gorm:"not null;default:1" json:"quantity" minimum:"1" maximum:"9999"`
+	// ForTrade says the collector offers it to trade, held once or more: all
+	// its copies are on the trade list (a coin held more than once is there
+	// anyway, with its copies beyond the first). Set from the galleries'
+	// selection; never on the wishlist.
+	ForTrade bool `gorm:"not null;default:false" json:"forTrade"`
 	// Presentation is how the coin is kept or was issued (see CoinPresentations).
 	Presentation string `gorm:"type:varchar(20);default:''" json:"presentation"`
 	// Rarity is a fixed scale (see CoinRarities). RarityRating is a legacy free-text field.

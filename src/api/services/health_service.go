@@ -457,13 +457,14 @@ func (s *HealthService) computeTopMissingFields(counts map[string]int, totalCoin
 
 // scoreCoinMetadata computes metadata completeness (0-100) from the fields
 // a modern coin or banknote has: face value, country, monetary system, mint
-// (coins only), category, material and grade.
+// (coins only), category, material and grade. The theme and the mint's place
+// on the map are asked for in the checklist but not scored: a score must not
+// drop with an update, and a few mints are not on the map.
 func (s *HealthService) scoreCoinMetadata(coin *repository.EligibleCoinRow) int {
 	fields := []string{
 		coin.Denomination,
 		coin.Country,
 		coin.MonetarySystem,
-		coin.Category,
 		coin.Material,
 		coin.Grade,
 	}
@@ -603,12 +604,25 @@ func (s *HealthService) generateCoinChecklist(coin *repository.EligibleCoinRow) 
 			ActionHint: HealthActionEditMetadata,
 		})
 	}
-	if coin.Category == "" {
+	// The mint written but not placed on the map (the collection's map and
+	// its mints' statistics leave it out). Low: a few mints are not on it.
+	if coin.Mint != "" && coin.MintLocationID == nil && coin.Kind != models.CoinKindBanknote {
 		items = append(items, MissingChecklistItem{
-			Key:        "metadata.category",
+			Key:        "metadata.mintLocation",
 			Dimension:  ChecklistDimensionMetadata,
-			Label:      "Category",
-			Severity:   ChecklistSeverityMedium,
+			Label:      "Mint on the map",
+			Severity:   ChecklistSeverityLow,
+			ActionHint: HealthActionEditMetadata,
+		})
+	}
+	// What it shows (Sport…), for the themes' statistics; the themes' page
+	// suggests one from the name.
+	if coin.Theme == "" {
+		items = append(items, MissingChecklistItem{
+			Key:        "metadata.theme",
+			Dimension:  ChecklistDimensionMetadata,
+			Label:      "Theme",
+			Severity:   ChecklistSeverityLow,
 			ActionHint: HealthActionEditMetadata,
 		})
 	}

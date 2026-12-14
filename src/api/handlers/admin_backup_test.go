@@ -42,7 +42,7 @@ func TestAdminBackups(t *testing.T) {
 		}
 		return nil
 	}
-	backups := services.NewBackupService(repository.NewBackupRepository(db), filepath.Join(root, "data", "ancientcoins.db"), uploads, filepath.Join(root, "backups"), "4.3.0", settings, services.NewLogger(100), check)
+	backups := services.NewBackupService(repository.NewBackupRepository(db), filepath.Join(root, "data", "orlanumis.db"), uploads, filepath.Join(root, "backups"), "4.3.0", settings, services.NewLogger(100), check)
 	restarted := 0
 	handler := NewAdminBackupHandler(backups, services.NewBackupScheduler(backups, settings, services.NewLogger(100)), settings, "~/Aurearia-backups/test", func() { restarted++ })
 	group := router.Group("/api/backups-test")
@@ -83,7 +83,7 @@ func TestAdminBackups(t *testing.T) {
 		t.Fatalf("download: %d", w.Code)
 	}
 	zipBytes := w.Body.Bytes()
-	if w := coinRequest(router, http.MethodGet, "/api/backups-test/..%2Fdata%2Fancientcoins.db", nil); w.Code != http.StatusNotFound {
+	if w := coinRequest(router, http.MethodGet, "/api/backups-test/..%2Fdata%2Forlanumis.db", nil); w.Code != http.StatusNotFound {
 		t.Fatalf("download outside the folder: %d", w.Code)
 	}
 

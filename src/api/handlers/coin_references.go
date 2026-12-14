@@ -12,10 +12,9 @@ import (
 
 // CoinReferenceHandler handles structured reference CRUD endpoints.
 type CoinReferenceHandler struct {
-	repo         *repository.CoinReferenceRepository
-	svc          *services.CoinReferenceService
-	migrationSvc *services.ReferenceMigrationService
-	periods      *services.CoinPeriodService
+	repo    *repository.CoinReferenceRepository
+	svc     *services.CoinReferenceService
+	periods *services.CoinPeriodService
 }
 
 // WithPeriods works out a coin's period again when its references change
@@ -35,9 +34,8 @@ func (h *CoinReferenceHandler) refreshPeriod(coinID, userID uint) {
 func NewCoinReferenceHandler(
 	repo *repository.CoinReferenceRepository,
 	svc *services.CoinReferenceService,
-	migrationSvc *services.ReferenceMigrationService,
 ) *CoinReferenceHandler {
-	return &CoinReferenceHandler{repo: repo, svc: svc, migrationSvc: migrationSvc}
+	return &CoinReferenceHandler{repo: repo, svc: svc}
 }
 
 // Create adds a structured reference to a coin.
@@ -212,27 +210,4 @@ func (h *CoinReferenceHandler) respondReferenceValidationError(c *gin.Context, e
 	default:
 		respondError(c, http.StatusInternalServerError, "Failed to validate reference", err)
 	}
-}
-
-// MigrateLegacy migrates legacy rarity_rating fields to structured references for the authenticated user.
-//
-//	@Summary		Migrate legacy references
-//	@Description	Migrates legacy rarity_rating text to structured CoinReference records for the authenticated user's coins. Non-destructive operation.
-//	@Tags			Coin References
-//	@Produce		json
-//	@Success		200	{object}	MigrationResultDTO
-//	@Failure		401	{object}	ErrorResponse
-//	@Failure		500	{object}	ErrorResponse
-//	@Security		BearerAuth
-//	@Router			/references/migrate-legacy [post]
-func (h *CoinReferenceHandler) MigrateLegacy(c *gin.Context) {
-	userID := c.GetUint("userId")
-
-	result, err := h.migrationSvc.MigrateLegacyReferences(userID)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Migration failed"})
-		return
-	}
-
-	c.JSON(http.StatusOK, result)
 }

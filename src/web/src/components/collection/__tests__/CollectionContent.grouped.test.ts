@@ -64,4 +64,21 @@ describe('CollectionContent grouping and list layout', () => {
     const wrapper = mountContent({ groupBy: 'year', truncated: true, total: 2500 })
     expect(wrapper.text()).toContain('Showing the first 3 of 2500 coins')
   })
+
+  it('selects the page, or every coin of a search longer than it', async () => {
+    setLocale('pt-PT')
+    const wrapper = mountContent({ selectMode: true, total: 312 })
+    const buttons = wrapper.findAll('button').map((button) => button.text())
+    expect(buttons).toEqual(['Selecionar esta página', 'Selecionar as 312 moedas', 'Desmarcar tudo'])
+    await wrapper.get('[data-testid="gallery-select-search"]').trigger('click')
+    expect(wrapper.emitted('select-search')).toHaveLength(1)
+
+    const busy = mountContent({ selectMode: true, total: 312, selectingSearch: true })
+    expect(busy.get('[data-testid="gallery-select-search"]').attributes('disabled')).toBeDefined()
+
+    // Every coin found is shown: nothing more to select.
+    const all = mountContent({ selectMode: true })
+    expect(all.find('[data-testid="gallery-select-search"]').exists()).toBe(false)
+    expect(all.findAll('button')[0]!.text()).toBe('Selecionar tudo')
+  })
 })

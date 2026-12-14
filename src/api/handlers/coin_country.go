@@ -149,7 +149,7 @@ func (h *CoinCountryHandler) Periods(c *gin.Context) {
 // Denominations lists the collection's face values with coin counts.
 //
 //	@Summary		List collection face values
-//	@Description	Returns each face value of the user's collection coins (excluding the wishlist), as written, with how many coins have it, the most common first.
+//	@Description	Returns each face value of the user's collection coins (excluding the wishlist) with how many coins have it, the most common first; one written in more than one way ("2 euro", "2 Euros") is listed once, as most of its coins write it, and the coin list's face value filter keeps all of them.
 //	@Tags			Coins
 //	@Produce		json
 //	@Param			kind	query		string	false	"Only coins or only banknotes (every item when omitted)"	Enums(coin, banknote)
@@ -200,6 +200,35 @@ func (h *CoinCountryHandler) Eras(c *gin.Context) {
 	}
 	if counts == nil {
 		counts = []repository.EraCount{}
+	}
+	c.JSON(http.StatusOK, counts)
+}
+
+// Themes lists the collection's themes with coin counts.
+//
+//	@Summary		List collection themes
+//	@Description	Returns each theme of the user's collection coins (excluding the wishlist) with how many coins have it, the most common first; the coin list takes one as its theme filter.
+//	@Tags			Coins
+//	@Produce		json
+//	@Param			kind	query		string	false	"Only coins or only banknotes (every item when omitted)"	Enums(coin, banknote)
+//	@Success		200		{array}		repository.ThemeCount
+//	@Failure		400		{object}	ErrorResponse
+//	@Failure		500		{object}	ErrorResponse
+//	@Security		BearerAuth
+//	@Router			/coins/themes [get]
+func (h *CoinCountryHandler) Themes(c *gin.Context) {
+	kind, ok := coinKindQuery(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "kind must be 'coin' or 'banknote'"})
+		return
+	}
+	counts, err := h.coins.ThemeCounts(c.GetUint("userId"), kind)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to list themes"})
+		return
+	}
+	if counts == nil {
+		counts = []repository.ThemeCount{}
 	}
 	c.JSON(http.StatusOK, counts)
 }

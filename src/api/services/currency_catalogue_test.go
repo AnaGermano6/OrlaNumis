@@ -174,6 +174,11 @@ func (n *currencyNumista) Issues(context.Context, int) ([]byte, error) {
 	return nil, errors.New("not asked")
 }
 
+// serviceNumistaClock is a Numista clock that reads a test's day.
+type serviceNumistaClock func() time.Time
+
+func (c serviceNumistaClock) Now() time.Time { return c() }
+
 func newCurrencyCatalogue(t *testing.T, client *currencyNumista, now time.Time) *CoinReleasesService {
 	t.Helper()
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
@@ -188,7 +193,12 @@ func newCurrencyCatalogue(t *testing.T, client *currencyNumista, now time.Time) 
 	if err := db.AutoMigrate(&models.NumistaCacheEntry{}); err != nil {
 		t.Fatal(err)
 	}
-	cache := NewNumistaResponseCache(repository.NewNumistaCacheRepository(db), nil, nil)
+	// The cache tells fresh from old by the test's first day, not the real
+	// one: a test written for a past day keeps working on the days after (and,
+	// as the real clock within one run, it stands still while the test's days
+	// go by).
+	clock := serviceNumistaClock(func() time.Time { return now })
+	cache := NewNumistaResponseCache(repository.NewNumistaCacheRepository(db), clock, nil)
 	service := NewCoinReleasesService(nil).WithNumista(NewNumistaCatalogService(client, cache)).WithCurrencies()
 	service.now = func() time.Time { return now }
 	// Every search in one reading, unless a test sets the day's share.

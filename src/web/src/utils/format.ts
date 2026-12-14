@@ -127,6 +127,7 @@ export function imageTypeLabel(type: string): string {
 const FIELD_NAME_KEYS: Record<string, MessageKey> = {
   name: 'coinFields.name',
   category: 'coinFields.category',
+  theme: 'coinFields.theme',
   material: 'coinFields.material',
   denomination: 'coinFields.denomination',
   ruler: 'coinFields.ruler',

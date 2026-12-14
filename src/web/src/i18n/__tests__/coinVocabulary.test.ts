@@ -8,6 +8,7 @@ import {
   eraLabel,
   loadCoinVocabulary,
   resetCoinVocabulary,
+  themeLabel,
 } from '@/i18n/coinVocabulary'
 import { COIN_ERAS } from '@/types'
 import { formatOptionLabelMap, parseOptionLabelMap } from '@/utils/options'
@@ -104,5 +105,20 @@ describe('option label maps', () => {
   it('formats only configured options with a name, in option order', () => {
     expect(formatOptionLabelMap(['Greek', 'Roman', 'Other'], { Roman: ' Romana ', Greek: 'Grega', Gone: 'X', Other: ' ' }))
       .toBe('Greek=Grega\nRoman=Romana')
+  })
+
+  it("names the themes in Portuguese: the admin's name, else the default theme's, else as stored", async () => {
+    setLocale('pt-PT')
+    expect(themeLabel('Sport')).toBe('Desporto')
+    expect(themeLabel('navigation')).toBe('Navegação')
+    expect(themeLabel('Rivers')).toBe('Rivers')
+    expect(coinVocabulary.themes).toContain('Fauna')
+
+    mockOptions({ categories: ['Modern'], themes: ['Rivers', 'Sport'], eras: ['modern'], labels: { 'pt-PT': { categories: {}, eras: {}, themes: { rivers: 'Rios' } } } })
+    await loadCoinVocabulary()
+    expect(coinVocabulary.themes).toEqual(['Rivers', 'Sport'])
+    expect(themeLabel('Rivers')).toBe('Rios')
+    setLocale('en')
+    expect(themeLabel('Rivers')).toBe('Rivers')
   })
 })

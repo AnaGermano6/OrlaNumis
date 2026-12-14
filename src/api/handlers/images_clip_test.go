@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -405,4 +406,55 @@ func TestUploadMultipart_CircleClip_NonOwner(t *testing.T) {
 			t.Errorf("expected no files written, but found %d entries in %s", len(entries), coinDir)
 		}
 	}
+}
+
+// A photo of the user's, from a page on the net, records where it came from
+// in the coin's notes, after what they already say.
+func TestUploadMultipart_CreditGoesToTheNotes(t *testing.T) {
+	router, db, _, userID, coinID := setupClipTestEnv(t)
+	if err := db.Model(&models.Coin{}).Where("id = ?", coinID).Update("notes", "Bought in Lisbon.").Error; err != nil {
+		t.Fatal(err)
+	}
+	upload := func(credit string) int {
+		body := &bytes.Buffer{}
+		writer := multipart.NewWriter(body)
+		part, _ := writer.CreateFormFile("image", "photo.jpg")
+		part.Write(makeSyntheticJPEG(40, 40))
+		writer.WriteField("imageType", "obverse")
+		writer.WriteField("credit", credit)
+		writer.Close()
+		req := httptest.NewRequest(http.MethodPost, "/coins/"+fmt.Sprint(coinID)+"/images", body)
+		req.Header.Set("Content-Type", writer.FormDataContentType())
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		return w.Code
+	}
+
+	if code := upload("  Obverse photo: www.example.test – https://www.example.test/lot/1  "); code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d", code)
+	}
+	var coin models.Coin
+	if err := db.First(&coin, coinID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if coin.Notes != "Bought in Lisbon.\nObverse photo: www.example.test – https://www.example.test/lot/1" {
+		t.Fatalf("notes = %q", coin.Notes)
+	}
+
+	// Without a credit the notes stay as they are; a credit too long is refused.
+	if code := upload(""); code != http.StatusCreated {
+		t.Fatalf("expected 201 without a credit, got %d", code)
+	}
+	if code := upload(strings.Repeat("x", 501)); code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for a long credit, got %d", code)
+	}
+	var images int64
+	db.Model(&models.CoinImage{}).Where("coin_id = ?", coinID).Count(&images)
+	if images != 2 {
+		t.Fatalf("expected 2 images, got %d", images)
+	}
+	if err := db.First(&coin, coinID).Error; err != nil || strings.Count(coin.Notes, "Obverse photo") != 1 {
+		t.Fatalf("notes = %q, %v", coin.Notes, err)
+	}
+	_ = userID
 }

@@ -25,7 +25,7 @@ describe('CoinCard layout', () => {
 
   it('shows its dates when it has no year, and leaves out an unknown material', () => {
     const details = card({ year: null, dateRange: '1910-1920', material: 'Other' } as Partial<Coin>).get('[data-testid="coin-card-details"]')
-    expect(details.text()).toBe('1910-1920 · Moderna')
+    expect(details.text()).toBe('1910-1920')
   })
 
   it('shows its grade in short in the corner, with its name on hover', () => {

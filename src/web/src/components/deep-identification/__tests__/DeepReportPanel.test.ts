@@ -10,7 +10,6 @@ function baseReport(overrides: Partial<DeepReport> = {}): DeepReport {
     coverage: [
       { provider: 'numista', status: 'contributed' },
       { provider: 'ngc', status: 'not_automated', note: 'Link out only', linkOut: 'https://ngccoin.com/x' },
-      { provider: 'rpc', status: 'unavailable' },
     ],
     partialSuccess: false,
     generatedAt: '2030-01-01T00:00:00Z',
@@ -46,7 +45,16 @@ describe('DeepReportPanel', () => {
   })
 
   it('renders every provider coverage status distinctly, never collapsing not_automated/unavailable into no_match', () => {
-    const wrapper = mount(DeepReportPanel, { props: { report: baseReport() } })
+    const wrapper = mount(DeepReportPanel, {
+      props: {
+        report: baseReport({
+          coverage: [
+            { provider: 'numista', status: 'unavailable' },
+            { provider: 'ngc', status: 'not_automated', note: 'Link out only', linkOut: 'https://ngccoin.com/x' },
+          ],
+        }),
+      },
+    })
     const text = wrapper.text()
     expect(text).toContain('Manual verification')
     expect(text).toContain('Unavailable')

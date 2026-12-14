@@ -16,10 +16,10 @@ The collection has three views:
 
 The search takes the first row; below it, every field has the same size, in equal columns:
 
-- **Face value** — the collection's face values, most common first, with how many coins of each
+- **Face value** — the collection's face values, most common first, with how many coins of each; one written in more than one way ("2 euro", "2 Euros", "10 cêntimos de euro" beside "10 cêntimos") is one choice, named as most of its coins write it, and keeps all of them. Each face value is kept in one spelling, coins and banknotes alike, its first letter a capital: at the start after the update that brought it, the items written in a way that only differs by case, accents, plural or fractions were given the way most write it ("2 euro" and "2 Euros" → "2 Euro"; the "de euro" of a cent stays), and since then every item that is saved (added, edited, imported or promoted from a draft) takes that spelling; a face value none of them has is kept as typed, a capital first
 - **Sort** — recently updated, newest or oldest first, value, random
 - **View by** — all coins, or grouped by country, period, monetary system, year, rarity or presentation. **Period** groups each country's coins by period, most recent first, as uCoin lists them: **Portugal · República Portuguesa 1986–2001**, **Portugal · União Europeia (Euro) 2002–2024**, **Reino Unido · Rainha Isabel II 1971–2008**, with the country's flag; a period whose name gives no years shows those of its coins, and coins without a period come last in their country (see [Period](coin-details.md#period)). A monetary system is named as Numista names its currency, with its dates (**Escudo (1911-2001)**, **Real (decimalizado, 1835-1910)**, so the réis of Portugal and the real of Brazil stay apart); every euro coin, whatever its country, is in **Euro**. Coins without one come last
-- **Country** — each with its flag, including *Extinct countries* (USSR, Yugoslavia, Ottoman Empire…)
+- **Country** — each with its flag, including *Extinct countries* (USSR, Yugoslavia, Ottoman Empire…), in alphabetical order in the app's language ("África do Sul" with the A's)
 - **Period** — once a country is chosen, its periods, the most recent first, with how many coins each has (**República Portuguesa 1986–2001 (48)**, **União Europeia (Euro) 2002–2024 (55)**); choosing another country starts the choice again. `GET /api/coins/periods?country=` lists them; `GET /api/coins?period=` filters by one
 - **Coin type** — standard circulation, circulating commemorative or non-circulating, as Numista classifies it
 - **Presentation** — loose, coincard, capsule…
@@ -30,11 +30,17 @@ The search takes the first row; below it, every field has the same size, in equa
 
 Search covers the name, denomination, ruler, era, mint, inscriptions, notes and country.
 
+The mint is kept in one spelling too, the way most of the collection's coins write it: "Imprensa Nacional - Casa da Moeda (INCM)" and "(incm)" are saved as "Imprensa Nacional - Casa da Moeda" (case, accents, punctuation and a mint mark in brackets at the end do not count; "Royal Mint (Tower Hill)" is another mint). A coin saved with its mint written and no map location is linked to the mint location it names (see [Statistics](statistics.md)). The mints everyone has are written by their Portuguese names: a coin saved with "Austrian Mint" (as Numista writes it) is saved with "Casa da Moeda da Áustria".
+
+The coin form's mint is picked from a list grouped by country (each with its flag; your own mints first, «Desconhecida» at the top, «Criar nova casa da moeda…» at the end), with a box that finds one by its name, another name it goes by, its city or its country ("Lisboa", "Royal Mint", "Áustria").
+
 A filter turned on from the collection overview (current or commemorative coins, only the duplicates to trade) shows as a chip above the gallery; its × removes it.
+
+A coin or banknote offered to trade from the selection shows the trade icon beside its quantity. **Only on the trade list**, among the gallery's filters (coins and banknotes), shows every item on the trade list: held more than once, or offered to trade. **See in the gallery**, on the trade list, opens the gallery with that filter on (the banknotes' as `/banknotes?trade=true`).
 
 The country's flag also shows in the titles of the view by country (coins, banknotes and set albums), and in the list layout of coins and banknotes alike. The flags are the system's emoji, so they need no download; Chrome and Edge on Windows show the two letters of the country code instead.
 
-Countries that no longer exist have no emoji. Those that flew a living country's flag show its emoji everywhere: Czechoslovakia the Czech Republic's, the Ottoman Empire Turkey's, and colonies their mother country's (Portuguese India 🇵🇹, Dutch East Indies 🇳🇱, French West Africa 🇫🇷, British India 🇬🇧…). For the others (USSR, Yugoslavia, East Germany, Netherlands Antilles, French Indochina, Zaire, Rhodesia, South Vietnam, the German states and more) the app draws the flag, shown in the titles, the list and the galleries' **Country** menu. That menu is the app's own, not the browser's, so its options can show the drawings: it opens with a click or the arrow keys, moves with the arrows, Home and End, jumps to a typed letter, chooses with Enter and closes with Escape.
+Countries that no longer exist have no emoji. Those that flew a living country's flag show its emoji everywhere: Czechoslovakia the Czech Republic's, the Ottoman Empire Turkey's, and colonies their mother country's (Portuguese India 🇵🇹, Dutch East Indies 🇳🇱, French West Africa 🇫🇷, British India 🇬🇧, British West Indies 🇬🇧, Belgian Congo 🇧🇪…); a part of a country flies its country's (the Azores 🇵🇹, the Galápagos 🇪🇨, Easter Island 🇨🇱). Numista's names count whatever the browser calls the country: República Checa, Myanmar, Trinidade e Tobago, Congo, República Democrática do, Bahrein, Palestina and others have their flag in every browser, and the eurozone the European Union's. For the others (USSR, Yugoslavia, East Germany, Netherlands Antilles, French Indochina, Zaire, Rhodesia, South Vietnam, the German states and more) the app draws the flag, shown in the titles, the list and the galleries' **Country** menu. That menu is the app's own, not the browser's, so its options can show the drawings: it opens with a click or the arrow keys, moves with the arrows, Home and End, jumps to a typed letter, chooses with Enter and closes with Escape.
 
 Grouping by country fills in, once per browser session, the country of coins linked to Numista but saved without one.
 
@@ -71,8 +77,12 @@ POST   /api/coins                 # Create a coin
 GET    /api/coins/:id             # Coin details
 PUT    /api/coins/:id             # Update a coin
 DELETE /api/coins/:id             # Delete a coin
-POST   /api/coins/bulk            # Bulk actions: set, delete
+POST   /api/coins/bulk            # Bulk actions: set, delete, export, grade, theme, rarity, presentation, monetarySystem, trade
+POST   /api/coins/bulk/undo       # Puts back what the last bulk change (its undoKey) replaced
+GET    /api/coins/ids             # The ids of every coin the list's filters keep (to select a whole search)
+GET    /api/coins/monetary-system-suggestions  # A monetary system for each item with none (nothing saved)
 GET    /api/coins/denominations   # Face values with their counts
+GET    /api/coins/themes          # Themes with their counts
 GET    /api/coins/countries       # Countries with their counts
 ```
 
@@ -82,9 +92,10 @@ GET    /api/coins/countries       # Countries with their counts
 - `search` — full-text search
 - `denomination`, `country`, `extinct`, `presentation`, `rarity`
 - `circulation`, `commemorative`, `classification`
-- `category`, `era`
+- `theme`, `era` (and `category`, no longer shown); a coin added with no theme gets the one its name tells (see [Statistics](statistics.md#suggest-themes))
 - `set` — a set ID
 - `repeated` — only coins held more than once
+- `trade` — only coins on the trade list: held more than once, or offered to trade (`forTrade`)
 - `wishlist` — `true` for the wish list, `false` for the collection
 - `sort`, `order`, `seed` — sorting
 - `page`, `limit` — pagination (up to 100 per page)

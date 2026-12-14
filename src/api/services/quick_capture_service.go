@@ -545,6 +545,11 @@ func (s *QuickCaptureService) PromoteDraft(userID, draftID uint, input PromoteDr
 		return nil, &QuickCapturePromotionValidationError{Fields: fieldErrors}
 	}
 
+	// With no theme chosen, the one its name tells, as any item added.
+	if s.coinSvc != nil {
+		s.coinSvc.ApplyAutomaticTheme(coin)
+	}
+
 	// Transactional promotion
 	_, createdCoin, err := s.repo.PromoteDraftTransaction(draftID, userID, coin, stagedReferences)
 	if err != nil {

@@ -44,7 +44,7 @@
           <option value="false">{{ t('map.controls.regularOnly') }}</option>
         </select>
       </label>
-      <label v-if="eras.length > 1 || filters.era" class="flex min-w-0 flex-col gap-1">
+      <label v-if="showsEra() && (eras.length > 1 || filters.era)" class="flex min-w-0 flex-col gap-1">
         <span class="section-label mb-0">{{ t('map.controls.era') }}</span>
         <select :value="filters.era" class="form-select h-[38px] bg-card text-body" data-testid="map-era" @change="setFilter('era', ($event.target as HTMLSelectElement).value)">
           <option value="">{{ t('map.controls.allEras') }}</option>
@@ -89,7 +89,7 @@
 import ClearFiltersButton from '@/components/ui/ClearFiltersButton.vue'
 import { t } from '@/i18n'
 import { mapT, type MapKind } from '@/utils/mapText'
-import { eraLabel } from '@/i18n/coinVocabulary'
+import { eraLabel, showsEra } from '@/i18n/coinVocabulary'
 import { CONTINENT_LABEL_KEYS, EMPTY_MAP_FILTERS, hasMapFilters, type ContinentTotals, type MapFilters, type MapMetric, type MapTarget } from '@/utils/collectionMap'
 import type { Continent } from '@/utils/mapGeography'
 

@@ -148,8 +148,8 @@ const messages: Messages['sets'] = {
     title: 'Completude por país',
     viewLabel: 'Ver',
     views: {
-      sets: 'Conjuntos',
-      countries: 'Por país',
+      sets: { one: 'Conjuntos ({count})', other: 'Conjuntos ({count})' },
+      countries: { one: 'Por país ({count})', other: 'Por país ({count})' },
     },
     intro: 'Progresso da sua coleção por país, incluindo moedas presentes em mais de um conjunto.',
     empty: 'Nenhum dos seus conjuntos tem ainda lugares por país: têm-nos os conjuntos do catálogo e dos desafios.',

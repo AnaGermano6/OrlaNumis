@@ -14,6 +14,7 @@ const mockMatchCategoryEra = vi.fn()
 const mockAgentChatStream = vi.fn()
 const mockGetCoinCopilotCapability = vi.fn()
 const mockCreateCoin = vi.fn()
+const mockListCatalogs = vi.fn(async () => [{ id: 1, catalog: 'KM' }, { id: 2, catalog: 'Numista' }])
 const mockScrapeImage = vi.fn()
 const mockProxyImage = vi.fn()
 const mockUploadImage = vi.fn()
@@ -25,6 +26,7 @@ vi.mock('@/api/client', () => ({
   getAgentStatus: vi.fn(async () => ({ data: { configured: true } })),
   agentChatStream: (...args: unknown[]) => mockAgentChatStream(...args),
   createCoin: (...args: unknown[]) => mockCreateCoin(...args),
+  listCatalogs: () => mockListCatalogs(),
   scrapeImage: (...args: unknown[]) => mockScrapeImage(...args),
   proxyImage: (...args: unknown[]) => mockProxyImage(...args),
   uploadImage: (...args: unknown[]) => mockUploadImage(...args),
@@ -220,6 +222,21 @@ describe('useCoinSearchChat wishlist payload', () => {
     })
   })
 
+  it('keeps only the references to registered catalogues, in their spelling', () => {
+    const payload = buildWishlistCoinPayload(makeSuggestion({
+      candidateReferences: [
+        { catalog: 'KM', number: '631' },
+        { catalog: 'NGC', number: '6379244-002' },
+        { catalog: 'NUMISTA', number: '64' },
+        { catalog: 'REDBOOK', number: '12' },
+      ],
+    }), undefined, ['KM', 'Numista', 'Pick', 'Y'])
+
+    expect(payload.references?.map((ref) => `${ref.catalog} ${ref.number}`)).toEqual(['KM 631', 'Numista 64'])
+    // None registered: no references at all.
+    expect(buildWishlistCoinPayload(makeSuggestion({ candidateReferences: [{ catalog: 'NGC', number: '1' }] }), undefined, ['KM']).references).toBeUndefined()
+  })
+
   it('does not require or send catalog references for wishlist suggestions', () => {
     const payload = buildWishlistCoinPayload(makeSuggestion({
       candidateReferences: [
@@ -252,6 +269,18 @@ describe('useCoinSearchChat wishlist payload', () => {
     expect(payload.ruler).toHaveLength(200)
     expect(payload.referenceUrl).toHaveLength(2000)
     expect(payload.referenceText).toHaveLength(2000)
+  })
+
+  it('saves a suggestion with the references to registered catalogues only', async () => {
+    const { chat } = mountChat()
+
+    await chat.addToWishlist(makeSuggestion({
+      candidateReferences: [{ catalog: 'NGC', number: '6379244-002' }, { catalog: 'KM', number: '631' }],
+    }), 'dealer-2')
+
+    expect(mockListCatalogs).toHaveBeenCalled()
+    const payload = mockCreateCoin.mock.calls.at(-1)?.[0] as { references?: Array<{ catalog: string }> }
+    expect(payload.references?.map((ref) => ref.catalog)).toEqual(['KM'])
   })
 
   it('creates one allowlisted wishlist coin and ignores a repeated action', async () => {

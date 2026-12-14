@@ -81,6 +81,8 @@ type appDeps struct {
 func buildDeps(cfg *config.Config) (*appDeps, context.CancelFunc) {
 	// Create logger and settings service
 	logger := services.NewLogger(1000)
+	// Warnings and errors outlive a restart; those from before come back now.
+	services.StartLogArchive(repository.NewLogArchiveRepository(database.DB), logger)
 	settingsRepo := repository.NewSettingsRepository(database.DB)
 	settingsSvc := services.NewSettingsService(settingsRepo)
 	settingsSvc.SyncLogLevel(logger)

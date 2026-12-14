@@ -1,19 +1,20 @@
 <template>
   <div class="stats-section card">
     <h2 class="mb-5 text-md">{{ t('stats.heatMap.title') }}</h2>
-    <div v-if="heatMapEras.length && heatMapCategories.length" class="flex flex-col gap-3">
+    <p v-if="by === 'period'" class="-mt-3 mb-4 text-body text-text-secondary">{{ t('stats.heatMap.byPeriod') }}</p>
+    <div v-if="heatMapEras.length && heatMapThemes.length" class="flex flex-col gap-3">
       <ZoomableSurface :interactive="false" :aria-label="t('stats.heatMap.aria')">
-        <div class="grid min-w-[300px] gap-[2px] p-3 max-[480px]:min-w-0 max-[480px]:gap-px" :style="{ gridTemplateColumns: `minmax(60px, 80px) repeat(${heatMapCategories.length}, 1fr)` }">
+        <div class="grid min-w-[300px] gap-[2px] p-3 max-[480px]:min-w-0 max-[480px]:gap-px" :style="{ gridTemplateColumns: `${by === 'period' ? 'minmax(90px, 180px)' : 'minmax(60px, 80px)'} repeat(${heatMapThemes.length}, 1fr)` }">
           <div></div>
-          <div v-for="cat in heatMapCategories" :key="cat" class="overflow-hidden text-ellipsis whitespace-nowrap px-[0.15rem] py-[0.25rem] text-center text-micro font-semibold text-text-secondary max-[480px]:px-[0.1rem] max-[480px]:py-[0.2rem] max-[480px]:text-2xs">{{ categoryLabel(cat) }}</div>
+          <div v-for="cat in heatMapThemes" :key="cat" class="overflow-hidden text-ellipsis whitespace-nowrap px-[0.15rem] py-[0.25rem] text-center text-micro font-semibold text-text-secondary max-[480px]:px-[0.1rem] max-[480px]:py-[0.2rem] max-[480px]:text-2xs">{{ themeLabel(cat) }}</div>
           <template v-for="era in heatMapEras" :key="era">
-            <div class="flex max-w-[80px] items-center overflow-hidden text-ellipsis whitespace-nowrap pr-[0.35rem] text-micro font-semibold text-text-secondary max-[480px]:max-w-[60px] max-[480px]:pr-[0.2rem] max-[480px]:text-2xs">{{ eraLabel(era) }}</div>
+            <div class="flex items-center overflow-hidden text-ellipsis whitespace-nowrap pr-[0.35rem] text-micro font-semibold text-text-secondary max-[480px]:pr-[0.2rem] max-[480px]:text-2xs" :class="by === 'period' ? 'max-w-[180px] max-[480px]:max-w-[90px]' : 'max-w-[80px] max-[480px]:max-w-[60px]'" :title="rowTitle(era)">{{ rowLabel(era) }}</div>
             <div
-              v-for="cat in heatMapCategories"
+              v-for="cat in heatMapThemes"
               :key="`${era}-${cat}`"
               class="flex aspect-square min-h-[28px] cursor-pointer items-center justify-center rounded-sm border border-border-subtle transition hover:z-10 hover:scale-110 hover:shadow-[var(--shadow-gold-hover)] max-[480px]:min-h-[24px]"
               :style="{ backgroundColor: cellColor(heatMapData[`${era}|${cat}`] ?? 0) }"
-              :title="t('stats.heatMap.cell', { era: eraLabel(era), category: categoryLabel(cat), count: heatMapData[`${era}|${cat}`] ?? 0 })"
+              :title="t('stats.heatMap.cell', { era: rowTitle(era), theme: themeLabel(cat), count: heatMapData[`${era}|${cat}`] ?? 0 })"
               @click="navigateToFiltered(era, cat)"
             >
               <span v-if="(heatMapData[`${era}|${cat}`] ?? 0) > 0" class="text-micro font-bold text-text-primary max-[480px]:text-2xs">{{ heatMapData[`${era}|${cat}`] }}</span>
@@ -33,35 +34,56 @@
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
-import { getDistribution } from '@/api/client'
+import { useOpenGallery } from '@/composables/useOpenGallery'
+import { getDistribution, type DistributionCell } from '@/api/client'
 import ZoomableSurface from '@/components/ZoomableSurface.vue'
 import { t } from '@/i18n'
-import { categoryLabel, eraLabel } from '@/i18n/coinVocabulary'
+import { eraLabel, themeLabel } from '@/i18n/coinVocabulary'
 
-const router = useRouter()
+const props = withDefaults(defineProps<{
+  /** The rows: the eras, or each country's periods (when they take the era's place). */
+  by?: 'era' | 'period'
+}>(), { by: 'era' })
+
+const openGallery = useOpenGallery()
+
+// A period row is one of its country, keyed by both.
+const SEPARATOR = '\u241F'
+const rowKey = (cell: DistributionCell) => (props.by === 'period' ? `${cell.country ?? ''}${SEPARATOR}${cell.period ?? ''}` : cell.era)
+const rowParts = (key: string) => {
+  const [country = '', period = ''] = key.split(SEPARATOR)
+  return { country, period }
+}
+const rowLabel = (key: string) => (props.by === 'period' ? rowParts(key).period : eraLabel(key))
+const rowTitle = (key: string) => {
+  if (props.by !== 'period') return eraLabel(key)
+  const { country, period } = rowParts(key)
+  return `${period} · ${country}`
+}
 
 const heatMapData = ref<Record<string, number>>({})
 const heatMapEras = ref<string[]>([])
-const heatMapCategories = ref<string[]>([])
+const heatMapThemes = ref<string[]>([])
 const heatMapMax = ref(1)
 
 async function fetchDistribution() {
   try {
-    const res = await getDistribution()
+    const res = await getDistribution(props.by)
     const cells = res.data?.cells ?? []
     const eras = new Set<string>()
     const cats = new Set<string>()
     const map: Record<string, number> = {}
     let max = 1
     for (const cell of cells) {
-      eras.add(cell.era)
-      cats.add(cell.category)
-      map[`${cell.era}|${cell.category}`] = cell.count
+      const row = rowKey(cell)
+      eras.add(row)
+      cats.add(cell.theme)
+      map[`${row}|${cell.theme}`] = cell.count
       if (cell.count > max) max = cell.count
     }
-    heatMapEras.value = [...eras].sort()
-    heatMapCategories.value = [...cats].sort()
+    // The eras in order; the periods as they come, by country.
+    heatMapEras.value = props.by === 'period' ? [...eras] : [...eras].sort()
+    heatMapThemes.value = [...cats].sort()
     heatMapData.value = map
     heatMapMax.value = max
   } catch { /* ignore */ }
@@ -74,14 +96,16 @@ function cellColor(count: number): string {
   return `color-mix(in srgb, var(--accent-gold) ${percentage}%, transparent)`
 }
 
-function navigateToFiltered(era: string, category: string) {
-  if ((heatMapData.value[`${era}|${category}`] ?? 0) > 0) {
-    router.push({ path: '/', query: { category } })
-  }
+// The coins of that era (or period) and theme, in the gallery.
+function navigateToFiltered(row: string, theme: string) {
+  if ((heatMapData.value[`${row}|${theme}`] ?? 0) === 0) return
+  if (props.by === 'period') openGallery({ ...rowParts(row), theme })
+  else openGallery({ era: row, theme })
 }
 
 // It loads when it appears (the pages show it once the stats say there is
-// more than one era or category); a page refreshes it through fetchDistribution.
+// more than one era, or a period, and a theme); a page refreshes it through
+// fetchDistribution.
 onMounted(() => { void fetchDistribution() })
 
 defineExpose({ fetchDistribution })

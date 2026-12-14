@@ -39,7 +39,7 @@ func (r *SchedulerRegistry) StopAll() {
 }
 
 //	@title						Orla Numis API
-//	@version					1.9.0
+//	@version					1.10.0
 //	@description				REST API for managing a personal coin collection. Supports coin CRUD, image uploads, AI-powered analysis, user management, and admin features.
 //	@BasePath					/api
 //	@securityDefinitions.apikey	BearerAuth
@@ -66,6 +66,12 @@ func loadAppVersion() string {
 
 func main() {
 	cfg := config.Load()
+
+	// The database of an older version (ancientcoins.db) takes its new
+	// name before anything opens it.
+	if err := database.MoveLegacyDatabase(cfg.DBPath); err != nil {
+		log.Fatalf("Could not rename the database: %v", err)
+	}
 
 	docs.SwaggerInfo.Version = loadAppVersion()
 

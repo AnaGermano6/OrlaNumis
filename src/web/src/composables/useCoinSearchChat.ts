@@ -1,6 +1,6 @@
 import { computed, ref, nextTick, onMounted, onBeforeUnmount, type Ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { agentChatStream, cancelCollectionProposal, commitCollectionProposal, createCoin, getApiErrorMessage, matchCategoryEra, proxyImage, scrapeImage, uploadImage, saveConversation, getPortfolioSummary, getAgentStatus } from '@/api/client'
+import { agentChatStream, cancelCollectionProposal, commitCollectionProposal, createCoin, getApiErrorMessage, listCatalogs, matchCategoryEra, proxyImage, scrapeImage, uploadImage, saveConversation, getPortfolioSummary, getAgentStatus } from '@/api/client'
 import { MATERIALS, type CoinMutationPayload, type CoinSuggestion, type CoinShow, type AgentChatAppContext, type AgentChatMessage, type Category, type CollectionChatResponse, type Material } from '@/types'
 import { useDialog } from '@/composables/useDialog'
 import { useCoinOptions } from '@/composables/useCoinOptions'
@@ -162,24 +162,44 @@ function shouldKeepCandidateReference(ref: { catalog?: string; number?: string; 
 }
 
 /**
+ * The catalogue codes of Admin › Registo de catálogos, or null when they
+ * cannot be read (the server then decides).
+ */
+async function registeredCatalogCodes(): Promise<string[] | null> {
+  try {
+    return (await listCatalogs()).map((entry) => entry.catalog)
+  } catch {
+    return null
+  }
+}
+
+/**
  * Builds the create-coin payload for an AI-suggested wishlist coin.
  * `resolved` carries category/era values already reconciled against the
  * live admin-defined lists (see resolveCategoryAndEra); when omitted, this
  * falls back to the legacy default-list-only behavior, which is what the
  * unit tests below exercise directly without needing to mock the resolver.
+ * `registeredCatalogs`, when known, keeps only the references to catalogues
+ * the app registers (in their registered spelling): the server refuses a coin
+ * citing any other, such as NGC or the Red Book, which it no longer registers.
  */
 export function buildWishlistCoinPayload(
   coin: CoinSuggestion,
   resolved?: { category?: string; era?: string },
+  registeredCatalogs?: readonly string[] | null,
 ): CoinMutationPayload {
+  const registered = registeredCatalogs
+    ? new Map(registeredCatalogs.map((code) => [code.trim().toUpperCase(), code]))
+    : null
   const category = resolved?.category
     ? (resolved.category as Category)
     : VALID_CATEGORIES.includes(coin.category) ? coin.category as Category : 'Other'
   const material = VALID_MATERIALS.includes(coin.material) ? coin.material as Material : 'Other'
   const candidateReferences = (coin.candidateReferences ?? [])
     .filter(shouldKeepCandidateReference)
+    .filter((ref) => !registered || registered.has(limitText(ref.catalog, FIELD_LIMITS.referenceCatalog).toUpperCase()))
     .map((ref) => ({
-      catalog: limitText(ref.catalog, FIELD_LIMITS.referenceCatalog),
+      catalog: registered?.get(limitText(ref.catalog, FIELD_LIMITS.referenceCatalog).toUpperCase()) ?? limitText(ref.catalog, FIELD_LIMITS.referenceCatalog),
       volume: limitText(ref.volume, FIELD_LIMITS.referenceVolume),
       number: limitText(ref.number, FIELD_LIMITS.referenceNumber),
       uri: limitText(ref.uri, FIELD_LIMITS.referenceUri),
@@ -561,7 +581,8 @@ export function useCoinSearchChat(options: UseCoinSearchChatOptions) {
         // User cancelled the category/era confirmation - don't create the coin.
         return
       }
-      const created = await createCoin(buildWishlistCoinPayload(coin, resolved))
+      const registered = coin.candidateReferences?.length ? await registeredCatalogCodes() : null
+      const created = await createCoin(buildWishlistCoinPayload(coin, resolved, registered))
 
       let imageAttached = false
 

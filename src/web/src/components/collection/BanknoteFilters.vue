@@ -32,6 +32,14 @@
         <option v-for="option in classifications" :key="option.key" :value="option.key">{{ collectionClassificationLabel(option) }} ({{ option.count }})</option>
       </select>
     </label>
+    <!-- The banknotes' themes, when one has a theme (or one is chosen, from the statistics). -->
+    <label v-if="showTheme" class="flex min-w-0 flex-col gap-1">
+      <span class="section-label mb-0">{{ t('coinFields.theme') }}</span>
+      <select :value="theme" class="form-select h-10 w-full bg-card py-0 text-body" data-testid="banknotes-theme" @change="$emit('update:theme', ($event.target as HTMLSelectElement).value)">
+        <option value="">{{ t('collection.view.allThemes') }}</option>
+        <option v-for="option in themeChoices" :key="option.theme" :value="option.theme">{{ themeLabel(option.theme) }}<template v-if="option.count"> ({{ option.count }})</template></option>
+      </select>
+    </label>
     <!-- The banknotes' eras, when they have more than one (or one is chosen, from the statistics). -->
     <label v-if="showEra" class="flex min-w-0 flex-col gap-1">
       <span class="section-label mb-0">{{ t('coinFields.era') }}</span>
@@ -39,6 +47,11 @@
         <option value="">{{ t('collection.view.allEras') }}</option>
         <option v-for="option in eraChoices" :key="option.era" :value="option.era">{{ eraLabel(option.era) }}<template v-if="option.count"> ({{ option.count }})</template></option>
       </select>
+    </label>
+    <!-- Only those on the trade list: held more than once, or offered to trade. -->
+    <label v-if="trade !== undefined" class="flex min-h-10 min-w-0 cursor-pointer items-center gap-2 self-end text-body text-text-primary" data-testid="banknotes-trade-filter">
+      <input type="checkbox" class="h-4 w-4 accent-[var(--accent-gold)]" :checked="trade" @change="$emit('update:trade', ($event.target as HTMLInputElement).checked)" />
+      {{ t('collection.view.tradeOnly') }}
     </label>
     <div v-if="props.showLayout" class="flex min-w-0 flex-col gap-1">
       <span class="section-label mb-0">{{ t('collection.view.layout') }}</span>
@@ -65,8 +78,8 @@
 // the banknotes on a wider screen, in the filters sheet on a phone.
 import { computed } from 'vue'
 import { LayoutGrid, List } from 'lucide-vue-next'
-import type { CoinEraCount, CollectionClassification } from '@/api/client'
-import { eraLabel } from '@/i18n/coinVocabulary'
+import type { CoinEraCount, CoinThemeCount, CollectionClassification } from '@/api/client'
+import { eraLabel, showsEra, themeLabel } from '@/i18n/coinVocabulary'
 import CountrySelect, { type CountrySelectOption } from '@/components/CountrySelect.vue'
 import { t, type MessageKey } from '@/i18n'
 import { BANKNOTE_GROUPINGS, collectionClassificationLabel, type BanknoteGrouping } from '@/utils/coinAttributes'
@@ -85,11 +98,17 @@ const props = withDefaults(defineProps<{
   era?: string
   /** The banknotes' eras, with their counts. */
   eraOptions?: CoinEraCount[]
+  /** '' or one theme (People…). */
+  theme?: string
+  /** The banknotes' themes, with their counts. */
+  themeOptions?: CoinThemeCount[]
+  /** Only the banknotes on the trade list; no such filter when not given. */
+  trade?: boolean
   /** One under another, as in a phone's sheet. */
   stacked?: boolean
   /** The grid or list choice among them (a wider screen has it beside the search). */
   showLayout?: boolean
-}>(), { stacked: false, showLayout: true, era: '', eraOptions: () => [] })
+}>(), { stacked: false, showLayout: true, era: '', eraOptions: () => [], theme: '', themeOptions: () => [], trade: undefined })
 
 defineEmits<{
   'update:sortKey': [value: string]
@@ -97,6 +116,8 @@ defineEmits<{
   'update:country': [value: string]
   'update:classification': [value: string]
   'update:era': [value: string]
+  'update:theme': [value: string]
+  'update:trade': [value: boolean]
   'update:layout': [value: BanknoteLayout]
 }>()
 
@@ -113,7 +134,14 @@ const LAYOUTS: { id: BanknoteLayout, label: MessageKey, icon: typeof LayoutGrid 
 ]
 
 const showClassification = computed(() => props.classifications.length > 0 || props.classification !== '')
-const showEra = computed(() => props.eraOptions.length > 1 || props.era !== '')
+const showEra = computed(() => showsEra() && (props.eraOptions.length > 1 || props.era !== ''))
+const showTheme = computed(() => props.themeOptions.length > 0 || props.theme !== '')
+// The themes with their counts, and the one chosen elsewhere (the statistics') when the banknotes have none of it.
+const themeChoices = computed((): CoinThemeCount[] =>
+  props.theme && !props.themeOptions.some((option) => option.theme === props.theme)
+    ? [...props.themeOptions, { theme: props.theme, count: 0 }]
+    : props.themeOptions,
+)
 // The eras with their counts, and the one chosen elsewhere (the statistics') when the banknotes have none of it.
 const eraChoices = computed((): CoinEraCount[] =>
   props.era && !props.eraOptions.some((option) => option.era === props.era)
@@ -121,5 +149,5 @@ const eraChoices = computed((): CoinEraCount[] =>
     : props.eraOptions,
 )
 // A column per field on a wide screen.
-const columns = computed(() => ['lg:grid-cols-3', 'lg:grid-cols-4', 'lg:grid-cols-5', 'lg:grid-cols-6'][Number(showClassification.value) + Number(showEra.value) + Number(props.showLayout)])
+const columns = computed(() => ['lg:grid-cols-3', 'lg:grid-cols-4', 'lg:grid-cols-5', 'lg:grid-cols-6', 'lg:grid-cols-7'][Number(showClassification.value) + Number(showTheme.value) + Number(showEra.value) + Number(props.showLayout)])
 </script>

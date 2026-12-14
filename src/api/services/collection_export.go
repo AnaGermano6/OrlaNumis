@@ -83,10 +83,13 @@ type exportLabels struct {
 	sheet, file                                                                string
 	id, kind, coin, banknote, name, country, system, denomination, year, dates string
 	mint, material, weight, diameter, grade, presentation, rarity, quantity    string
+	theme                                                                      string
 	purchasePrice, purchaseDate, purchasedFrom, value, valueDate, references   string
 	numista, sets, notes, wishlist, yes                                        string
 	series, serial, signatures, printer, width, height                         string
 	materials, presentations, rarities                                         map[string]string
+	// themes are the default themes' names, keyed by the lower-case value.
+	themes map[string]string
 }
 
 var exportLabelsByLang = map[string]exportLabels{
@@ -97,7 +100,7 @@ var exportLabelsByLang = map[string]exportLabels{
 		diameter: "Diâmetro (mm)", grade: "Grau", presentation: "Apresentação", rarity: "Raridade", quantity: "Quantidade",
 		purchasePrice: "Preço de compra (%s)", purchaseDate: "Data de compra", purchasedFrom: "Local de compra",
 		value: "Valor atual (%s)", valueDate: "Valor atualizado em", references: "Referências", numista: "Numista",
-		sets: "Conjuntos", notes: "Notas", wishlist: "Lista de desejos", yes: "Sim",
+		sets: "Conjuntos", notes: "Notas", wishlist: "Lista de desejos", yes: "Sim", theme: "Tema",
 		series: "Série", serial: "Número de série", signatures: "Assinaturas", printer: "Impressor", width: "Largura (mm)", height: "Altura (mm)",
 		materials: map[string]string{
 			"Gold": "Ouro", "Silver": "Prata", "Bronze": "Bronze", "Copper": "Cobre", "Electrum": "Eletro", "Billon": "Bilhão",
@@ -113,6 +116,10 @@ var exportLabelsByLang = map[string]exportLabels{
 		rarities: map[string]string{
 			"common": "Comum", "uncommon": "Pouco comum", "scarce": "Escassa", "rare": "Rara", "very_rare": "Muito rara", "extremely_rare": "Extremamente rara",
 		},
+		themes: map[string]string{
+			"sport": "Desporto", "fauna": "Fauna", "flora": "Flora", "people": "Personalidades", "architecture": "Arquitetura",
+			"history": "História", "art": "Arte", "science": "Ciência", "navigation": "Navegação", "transport": "Transportes", "europe": "Europa",
+		},
 	},
 	"en": {
 		sheet: "Collection", file: "collection",
@@ -121,7 +128,7 @@ var exportLabelsByLang = map[string]exportLabels{
 		diameter: "Diameter (mm)", grade: "Grade", presentation: "Presentation", rarity: "Rarity", quantity: "Quantity",
 		purchasePrice: "Purchase price (%s)", purchaseDate: "Purchase date", purchasedFrom: "Purchased from",
 		value: "Current value (%s)", valueDate: "Value updated", references: "References", numista: "Numista",
-		sets: "Sets", notes: "Notes", wishlist: "Wishlist", yes: "Yes",
+		sets: "Sets", notes: "Notes", wishlist: "Wishlist", yes: "Yes", theme: "Theme",
 		series: "Series", serial: "Serial number", signatures: "Signatures", printer: "Printer", width: "Width (mm)", height: "Height (mm)",
 		materials: map[string]string{"Paper": "Paper", "Polymer": "Polymer", "Hybrid": "Hybrid (paper and polymer)"},
 		presentations: map[string]string{
@@ -157,8 +164,19 @@ func (e CollectionExport) FileName(format string) string {
 // BuildCollectionExport lays coins out as a spreadsheet, in the order given.
 // The banknotes' own columns (series, serial number…) are there only when
 // a banknote is; the wishlist column only when a wished coin is.
-func BuildCollectionExport(coins []models.Coin, lang, currency string, now time.Time) CollectionExport {
+// themeNames are the admin's own names of the themes in lang (Admin ›
+// Propriedades), before the default themes' names; nil for none.
+func BuildCollectionExport(coins []models.Coin, lang, currency string, themeNames map[string]string, now time.Time) CollectionExport {
 	labels := exportLabelsFor(lang)
+	themeName := func(value string) string {
+		lower := strings.ToLower(strings.TrimSpace(value))
+		for key, name := range themeNames {
+			if strings.ToLower(strings.TrimSpace(key)) == lower && strings.TrimSpace(name) != "" {
+				return name
+			}
+		}
+		return exportLabel(labels.themes, lower, value)
+	}
 	banknotes, wished := false, false
 	for i := range coins {
 		banknotes = banknotes || coins[i].Kind == models.CoinKindBanknote
@@ -181,6 +199,7 @@ func BuildCollectionExport(coins []models.Coin, lang, currency string, now time.
 		{labels.country, 18, func(coin *models.Coin) ExportCell { return textCell(coin.Country) }},
 		{labels.system, 24, func(coin *models.Coin) ExportCell { return textCell(coin.MonetarySystem) }},
 		{labels.denomination, 14, func(coin *models.Coin) ExportCell { return textCell(coin.Denomination) }},
+		{labels.theme, 14, func(coin *models.Coin) ExportCell { return textCell(themeName(coin.Theme)) }},
 		{labels.year, 7, func(coin *models.Coin) ExportCell {
 			if coin.Year == nil {
 				return ExportCell{}
@@ -262,11 +281,16 @@ func BuildCollectionExport(coins []models.Coin, lang, currency string, now time.
 }
 
 // exportLabel names a stored value in the export's language, or keeps it.
-func exportLabel(names map[string]string, value string) string {
-	if name, ok := names[value]; ok {
+// exportLabel is the name of the key in names, or else the value itself
+// (the key when no value is given).
+func exportLabel(names map[string]string, key string, value ...string) string {
+	if name, ok := names[key]; ok {
 		return name
 	}
-	return value
+	if len(value) > 0 {
+		return value[0]
+	}
+	return key
 }
 
 // CSV writes the spreadsheet as Excel opens it in the language's countries:

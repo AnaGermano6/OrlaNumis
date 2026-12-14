@@ -4,7 +4,7 @@
         "description": "REST API for managing a personal coin collection. Supports coin CRUD, image uploads, AI-powered analysis, user management, and admin features.",
         "title": "Orla Numis API",
         "contact": {},
-        "version": "1.9.0"
+        "version": "1.10.0"
     },
     "basePath": "/api",
     "paths": {
@@ -432,7 +432,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "The backup's zip: manifest.json, the database (database/ancientcoins.db) and every upload (uploads/…). It holds every user's data, password hashes included: keep it safe. Admin only.",
+                "description": "The backup's zip: manifest.json, the database (database/orlanumis.db; database/ancientcoins.db in a backup of an older version) and every upload (uploads/…). It holds every user's data, password hashes included: keep it safe. Admin only.",
                 "produces": [
                     "application/zip"
                 ],
@@ -786,6 +786,88 @@
                 }
             }
         },
+        "/admin/coin-properties/move": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Gives every coin of every user that has the category, theme or era \"from\" the value \"to\", after the option was renamed or taken out of the list (save the list first: \"to\" must be an option a coin may have, or empty to leave it unset). The coins' update time is left alone. Admin only.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Admin"
+                ],
+                "summary": "Move coins to another category, theme or era",
+                "parameters": [
+                    {
+                        "description": "What to move",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handlers.CoinPropertyMoveRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.CoinPropertyMoveResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/coin-properties/usage": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Counts the coins of every user, the wishlist's too, by category, by theme and by era, the most used first, so Admin › Propriedades can show which options are in use. Admin only.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Admin"
+                ],
+                "summary": "Coins by category, theme and era",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.CoinPropertyUsageResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/admin/collection-currency": {
             "post": {
                 "security": [
@@ -936,7 +1018,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns recent in-memory application logs, optionally filtered by level. Admin only.",
+                "description": "Returns the recent application logs (in memory, with the warnings and errors kept from before the last restart) and the AI agent's, optionally only those of a level and above. Admin only.",
                 "produces": [
                     "application/json"
                 ],
@@ -961,7 +1043,7 @@
                             "error"
                         ],
                         "type": "string",
-                        "description": "Filter by log level",
+                        "description": "Only this level and those above it",
                         "name": "level",
                         "in": "query"
                     }
@@ -3870,14 +3952,14 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns the admin-configured category and era choices with translated display names, and the collection currency (EUR, USD, GBP…) coin prices and values are kept in",
+                "description": "Returns the admin-configured category, theme and era choices with translated display names, and the collection currency (EUR, USD, GBP…) coin prices and values are kept in",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "Coins"
                 ],
-                "summary": "Get coin category and era options",
+                "summary": "Get coin category, theme and era options",
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -4138,6 +4220,12 @@
                     },
                     {
                         "type": "string",
+                        "description": "Filter by theme, one of the admin-configured themes",
+                        "name": "theme",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
                         "description": "Filter by era (ancient, medieval, modern)",
                         "name": "era",
                         "in": "query"
@@ -4156,7 +4244,7 @@
                     },
                     {
                         "type": "string",
-                        "description": "Filter by face value, as written (\\",
+                        "description": "Filter by face value, however each coin writes it (\\",
                         "name": "denomination",
                         "in": "query"
                     },
@@ -4179,6 +4267,12 @@
                         "type": "boolean",
                         "description": "Only coins held more than once (a quantity above one), the copies there to trade",
                         "name": "repeated",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Only coins on the trade list: held more than once, or offered to trade (forTrade)",
+                        "name": "trade",
                         "in": "query"
                     },
                     {
@@ -4395,7 +4489,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Performs a bulk action (set, delete, export) on selected coins.",
+                "description": "Performs a bulk action on selected coins: set (add them to a set), delete, export, grade (give them one grade: UNC, AU, XF, VF, F, VG, G, BNC, PRF or P, \"\" for none), theme (one of Admin › Propriedades' themes, \"\" for none), rarity (common, uncommon, scarce, rare, very_rare or extremely_rare, \"\" for none), presentation (loose, coincard, capsule, flip, proof_set, blister or slab, \"\" for none), monetarySystem (as a coin stores it, \"Escudo (1911-2001)\", at most 120 characters; \"\" for none) or trade (\"true\" offers the collection's ones to trade, all their copies on the trade list; \"false\" stops offering them). With an undoKey, the set and value actions answer undoable: true when the change can be undone with POST /coins/bulk/undo (for 10 minutes, while it is the user's last bulk change).",
                 "consumes": [
                     "application/json"
                 ],
@@ -4427,6 +4521,58 @@
                     },
                     "400": {
                         "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/coins/bulk/undo": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Puts back what the user's last bulk change (a set or value action sent with this undoKey) replaced: the coins' grades, themes, rarities, presentations, monetary systems or trade-list places, or takes them out of the set they were added to. Only the last change, within 10 minutes, once; 410 when it is no longer there.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Coins"
+                ],
+                "summary": "Undo a bulk change",
+                "parameters": [
+                    {
+                        "description": "The change's undo key",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handlers.BulkUndoRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    },
+                    "410": {
+                        "description": "Gone",
                         "schema": {
                             "$ref": "#/definitions/handlers.ErrorResponse"
                         }
@@ -4539,7 +4685,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns each face value of the user's collection coins (excluding the wishlist), as written, with how many coins have it, the most common first.",
+                "description": "Returns each face value of the user's collection coins (excluding the wishlist) with how many coins have it, the most common first; one written in more than one way (\"2 euro\", \"2 Euros\") is listed once, as most of its coins write it, and the coin list's face value filter keeps all of them.",
                 "produces": [
                     "application/json"
                 ],
@@ -4973,6 +5119,49 @@
                 }
             }
         },
+        "/coins/ids": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Takes the same filters as GET /coins (kind, search, country, theme, trade…) and returns the ids of every coin they keep, not one page (at most 5000), with how many there are: to select them all for a bulk action.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Coins"
+                ],
+                "summary": "Ids of the coins a search finds",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.CoinIDsResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/coins/intake/commit": {
             "post": {
                 "security": [
@@ -5230,6 +5419,37 @@
                 }
             }
         },
+        "/coins/monetary-system-suggestions": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Proposes a monetary system for each collection item (coin or banknote, not the wishlist) with none: the one of its Numista type when the app keeps the type (source numista; no Numista request is made), or else the only one its country used in its year (source country): among the collection's other items, then the euro (a face value in euros, or a member of the euro area since it joined) and Portugal's escudo (1911–2001). Items with no clue are left out. Nothing is saved: apply them with the monetarySystem bulk action.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Coins"
+                ],
+                "summary": "Suggest monetary systems",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.MonetarySystemSuggestionsResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/coins/numista-fill": {
             "get": {
                 "security": [
@@ -5420,7 +5640,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Makes, as a PDF (with a photo of each item) or a CSV, the user's duplicates to trade (coins and banknotes held more than once, with how many there are to spare), the wishlist, or both; sorted by country, year and name, in Portuguese or English. Values are included only when asked for, and the contact, when given, is printed at the top and not stored.",
+                "description": "Makes, as a PDF (with a photo of each item) or a CSV, the user's trade list (coins and banknotes held more than once, with how many there are to spare, and those offered to trade, all of their copies), the wishlist, or both; sorted by country, year and name, in Portuguese or English. Values are included only when asked for, and the contact, when given, is printed at the top and not stored.",
                 "consumes": [
                     "application/json"
                 ],
@@ -5623,6 +5843,89 @@
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/handlers.CollectionSummaryResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/coins/theme-suggestions": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Proposes one of Admin › Propriedades' themes for each collection item (coin or banknote, not the wishlist) with none: from the words of what its name celebrates (\"Jogos Olímpicos\" → Sport, \"Castelo\" → Architecture), in Portuguese or English, or failing that from its sides' descriptions. Items no theme's words are found in are left out. Nothing is saved: apply them with the theme bulk action.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Coins"
+                ],
+                "summary": "Suggest themes",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ThemeSuggestionsResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/coins/themes": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns each theme of the user's collection coins (excluding the wishlist) with how many coins have it, the most common first; the coin list takes one as its theme filter.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Coins"
+                ],
+                "summary": "List collection themes",
+                "parameters": [
+                    {
+                        "enum": [
+                            "coin",
+                            "banknote"
+                        ],
+                        "type": "string",
+                        "description": "Only coins or only banknotes (every item when omitted)",
+                        "name": "kind",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/repository.ThemeCount"
+                            }
                         }
                     },
                     "400": {
@@ -6252,6 +6555,12 @@
                         "default": "false",
                         "description": "Clip to circular transparent PNG",
                         "name": "circleClip",
+                        "in": "formData"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Where the photo comes from, added to the coin's notes (at most 500 characters)",
+                        "name": "credit",
                         "in": "formData"
                     }
                 ],
@@ -10035,43 +10344,6 @@
                 }
             }
         },
-        "/references/migrate-legacy": {
-            "post": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Migrates legacy rarity_rating text to structured CoinReference records for the authenticated user's coins. Non-destructive operation.",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Coin References"
-                ],
-                "summary": "Migrate legacy references",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.MigrationResultDTO"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.ErrorResponse"
-                        }
-                    }
-                }
-            }
-        },
         "/scrape-image": {
             "get": {
                 "security": [
@@ -11830,7 +12102,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns era × category counts for the heat map visualization.",
+                "description": "Returns era × theme counts for the heat map visualization (the coins with an era and a theme), or with by=period each period of each country × theme (the coins with a period and a theme).",
                 "produces": [
                     "application/json"
                 ],
@@ -11838,6 +12110,19 @@
                     "Coins"
                 ],
                 "summary": "Get collection distribution",
+                "parameters": [
+                    {
+                        "enum": [
+                            "era",
+                            "period"
+                        ],
+                        "type": "string",
+                        "default": "era",
+                        "description": "The heat map's rows",
+                        "name": "by",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -12570,6 +12855,25 @@
                 },
                 "setId": {
                     "type": "integer"
+                },
+                "undoKey": {
+                    "description": "UndoKey, on the set and value actions, keeps what the change replaces\nso POST /coins/bulk/undo can put it back; the requests of one change\n(more than 200 coins, or several values at once) carry the same key.",
+                    "type": "string"
+                },
+                "value": {
+                    "description": "Value is the grade, theme, rarity, presentation or monetary system of\nthose actions (\"\" takes it away), and \"true\" or \"false\" for the trade\naction.",
+                    "type": "string"
+                }
+            }
+        },
+        "handlers.BulkUndoRequest": {
+            "type": "object",
+            "required": [
+                "undoKey"
+            ],
+            "properties": {
+                "undoKey": {
+                    "type": "string"
                 }
             }
         },
@@ -13054,6 +13358,11 @@
                     "type": "string",
                     "maxLength": 300
                 },
+                "theme": {
+                    "description": "Theme is one of Admin › Propriedades' themes, or empty.",
+                    "type": "string",
+                    "maxLength": 64
+                },
                 "vendorInvoice": {
                     "type": "string",
                     "maxLength": 200
@@ -13086,6 +13395,22 @@
                 "message": {
                     "type": "string",
                     "example": "Coin deleted"
+                }
+            }
+        },
+        "handlers.CoinIDsResponse": {
+            "type": "object",
+            "properties": {
+                "ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "total": {
+                    "description": "Total is how many coins it finds; more than len(ids) past MaxListIDs.",
+                    "type": "integer",
+                    "example": 312
                 }
             }
         },
@@ -13170,6 +13495,12 @@
                     "additionalProperties": {
                         "type": "string"
                     }
+                },
+                "themes": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
                 }
             }
         },
@@ -13187,6 +13518,16 @@
                     "type": "string",
                     "example": "EUR"
                 },
+                "eraDisplay": {
+                    "description": "EraDisplay is how the app shows the era: as a property of its own,\nhidden, or with the coin's period in its place (the default).",
+                    "type": "string",
+                    "enum": [
+                        "era",
+                        "hidden",
+                        "period"
+                    ],
+                    "example": "period"
+                },
                 "eras": {
                     "type": "array",
                     "items": {
@@ -13197,6 +13538,71 @@
                     "type": "object",
                     "additionalProperties": {
                         "$ref": "#/definitions/handlers.CoinOptionLabels"
+                    }
+                },
+                "themes": {
+                    "description": "Themes are the themes a coin may have (Admin › Propriedades), in order.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "handlers.CoinPropertyMoveRequest": {
+            "type": "object",
+            "required": [
+                "property"
+            ],
+            "properties": {
+                "from": {
+                    "type": "string",
+                    "example": "Sport"
+                },
+                "property": {
+                    "type": "string",
+                    "enum": [
+                        "category",
+                        "theme",
+                        "era"
+                    ],
+                    "example": "theme"
+                },
+                "to": {
+                    "description": "To is empty to leave the theme or era unset.",
+                    "type": "string",
+                    "example": "Sports"
+                }
+            }
+        },
+        "handlers.CoinPropertyMoveResponse": {
+            "type": "object",
+            "properties": {
+                "moved": {
+                    "type": "integer",
+                    "example": 3
+                }
+            }
+        },
+        "handlers.CoinPropertyUsageResponse": {
+            "type": "object",
+            "properties": {
+                "categories": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/repository.PropertyCount"
+                    }
+                },
+                "eras": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/repository.PropertyCount"
+                    }
+                },
+                "themes": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/repository.PropertyCount"
                     }
                 }
             }
@@ -13583,6 +13989,11 @@
                 "signatures": {
                     "type": "string",
                     "maxLength": 300
+                },
+                "theme": {
+                    "description": "Theme is one of Admin › Propriedades' themes, or empty for none.",
+                    "type": "string",
+                    "maxLength": 64
                 },
                 "vendorInvoice": {
                     "type": "string",
@@ -14327,23 +14738,6 @@
                 }
             }
         },
-        "handlers.MigrationResultDTO": {
-            "type": "object",
-            "properties": {
-                "failed": {
-                    "type": "integer",
-                    "example": 3
-                },
-                "skipped": {
-                    "type": "integer",
-                    "example": 45
-                },
-                "succeeded": {
-                    "type": "integer",
-                    "example": 12
-                }
-            }
-        },
         "handlers.MonetarySystemCount": {
             "type": "object",
             "properties": {
@@ -14354,6 +14748,17 @@
                 "monetarySystem": {
                     "type": "string",
                     "example": "Escudo (1911-2001)"
+                }
+            }
+        },
+        "handlers.MonetarySystemSuggestionsResponse": {
+            "type": "object",
+            "properties": {
+                "suggestions": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/services.MonetarySystemSuggestion"
+                    }
                 }
             }
         },
@@ -14857,6 +15262,17 @@
                 },
                 "values": {
                     "$ref": "#/definitions/handlers.ValueSummary"
+                }
+            }
+        },
+        "handlers.ThemeSuggestionsResponse": {
+            "type": "object",
+            "properties": {
+                "suggestions": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/services.ThemeSuggestion"
+                    }
                 }
             }
         },
@@ -15851,6 +16267,7 @@
                     "type": "string"
                 },
                 "category": {
+                    "description": "Category is kept but no longer shown (every coin was Modern); see Theme.",
                     "maxLength": 64,
                     "allOf": [
                         {
@@ -15911,6 +16328,10 @@
                             "$ref": "#/definitions/models.Era"
                         }
                     ]
+                },
+                "forTrade": {
+                    "description": "ForTrade says the collector offers it to trade, held once or more: all\nits copies are on the trade list (a coin held more than once is there\nanyway, with its copies beyond the first). Set from the galleries'\nselection; never on the wishlist.",
+                    "type": "boolean"
                 },
                 "grade": {
                     "type": "string",
@@ -16083,6 +16504,11 @@
                 },
                 "sourceAlertCandidateId": {
                     "type": "integer"
+                },
+                "theme": {
+                    "description": "Theme is what the coin shows or celebrates (Sport, Animals…), one of\nAdmin › Propriedades' themes, or empty.",
+                    "type": "string",
+                    "maxLength": 64
                 },
                 "updatedAt": {
                     "type": "string"
@@ -18178,13 +18604,19 @@
         "repository.DistributionCell": {
             "type": "object",
             "properties": {
-                "category": {
-                    "type": "string"
-                },
                 "count": {
                     "type": "integer"
                 },
+                "country": {
+                    "type": "string"
+                },
                 "era": {
+                    "type": "string"
+                },
+                "period": {
+                    "type": "string"
+                },
+                "theme": {
                     "type": "string"
                 }
             }
@@ -18236,6 +18668,17 @@
                 }
             }
         },
+        "repository.PropertyCount": {
+            "type": "object",
+            "properties": {
+                "count": {
+                    "type": "integer"
+                },
+                "value": {
+                    "type": "string"
+                }
+            }
+        },
         "repository.RulerCountryCount": {
             "type": "object",
             "properties": {
@@ -18250,6 +18693,26 @@
                 "ruler": {
                     "type": "string",
                     "example": "Terceira República"
+                }
+            }
+        },
+        "repository.ThemeCount": {
+            "type": "object",
+            "properties": {
+                "banknotes": {
+                    "type": "integer"
+                },
+                "coins": {
+                    "description": "Coins and Banknotes split Count by kind (in the statistics only).",
+                    "type": "integer"
+                },
+                "count": {
+                    "type": "integer",
+                    "example": 12
+                },
+                "theme": {
+                    "type": "string",
+                    "example": "Sport"
                 }
             }
         },
@@ -19299,6 +19762,53 @@
                 }
             }
         },
+        "services.MonetarySystemSuggestion": {
+            "type": "object",
+            "properties": {
+                "coinId": {
+                    "type": "integer",
+                    "example": 1488
+                },
+                "country": {
+                    "type": "string",
+                    "example": "Portugal"
+                },
+                "denomination": {
+                    "type": "string",
+                    "example": "50 Escudos"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "coin",
+                        "banknote"
+                    ],
+                    "example": "coin"
+                },
+                "monetarySystem": {
+                    "description": "MonetarySystem is as a coin stores it (\"Euro\", \"Escudo (1911-2001)\").",
+                    "type": "string",
+                    "example": "Escudo (1911-2001)"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "50 Escudos 1968"
+                },
+                "source": {
+                    "description": "Source is where it was found: the item's Numista type, as the app keeps\nit (sure), or its country and year (from the collection's other items,\nthe euro or the escudo), a guess to check.",
+                    "type": "string",
+                    "enum": [
+                        "numista",
+                        "country"
+                    ],
+                    "example": "numista"
+                },
+                "year": {
+                    "type": "integer",
+                    "example": 1968
+                }
+            }
+        },
         "services.PreciousMetals": {
             "type": "object",
             "properties": {
@@ -19432,6 +19942,54 @@
                 },
                 "year": {
                     "type": "integer"
+                }
+            }
+        },
+        "services.ThemeSuggestion": {
+            "type": "object",
+            "properties": {
+                "coinId": {
+                    "type": "integer",
+                    "example": 1488
+                },
+                "country": {
+                    "type": "string",
+                    "example": "Portugal"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "coin",
+                        "banknote"
+                    ],
+                    "example": "coin"
+                },
+                "match": {
+                    "description": "Match is the words that gave the theme, as written (\"Futebol\").",
+                    "type": "string",
+                    "example": "Futebol"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "2 euro 2016 – Campeonato Europeu de Futebol, França 2016"
+                },
+                "source": {
+                    "description": "Source is where its words were found: its name (what it celebrates,\nafter the dash) or its sides' descriptions, a weaker clue.",
+                    "type": "string",
+                    "enum": [
+                        "name",
+                        "description"
+                    ],
+                    "example": "name"
+                },
+                "theme": {
+                    "description": "Theme is one of Admin › Propriedades' themes, as stored (\"Sport\").",
+                    "type": "string",
+                    "example": "Sport"
+                },
+                "year": {
+                    "type": "integer",
+                    "example": 2016
                 }
             }
         },

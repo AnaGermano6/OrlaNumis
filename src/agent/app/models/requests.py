@@ -78,7 +78,7 @@ MAX_DEEP_IMAGES = 4  # obverse + reverse + up to MaxDeepIdentificationHintArtifa
 MAX_DEEP_NOTES_LENGTH = 10000
 MAX_DEEP_PROVIDER_CATALOG_ENTRIES = 10
 MAX_DEEP_PROVIDER_OVERRIDE_ENTRIES = 10
-DEEP_PROVIDER_NAMES = {"numista", "ngc", "rpc"}
+DEEP_PROVIDER_NAMES = {"numista", "ngc"}
 
 BoundedMessage = Annotated[str, StringConstraints(max_length=MAX_MESSAGE_LENGTH)]
 BoundedHistoryMessage = Annotated[str, StringConstraints(max_length=MAX_HISTORY_MESSAGE_LENGTH)]
@@ -814,7 +814,7 @@ class DeepProviderCatalogEntry(StrictRequestModel):
     `unavailable` evidence row (FR-025).
     """
 
-    provider: Literal["numista", "ngc", "rpc"]
+    provider: Literal["numista", "ngc"]
     automatable: bool
     # Wire contract §2 forward-compatibility placeholder (contracts/agent-
     # internal-contract.md §2): Go already sends a per-provider call budget
@@ -883,7 +883,7 @@ class DeepIdentifyRequest(StrictRequestModel):
     obverse_prompt: BoundedPrompt = ""
     reverse_prompt: BoundedPrompt = ""
     quick_evidence: QuickEvidence | None = None
-    provider_override: list[Literal["numista", "ngc", "rpc"]] = Field(
+    provider_override: list[Literal["numista", "ngc"]] = Field(
         default_factory=list, max_length=MAX_DEEP_PROVIDER_OVERRIDE_ENTRIES
     )
     provider_catalog: list[DeepProviderCatalogEntry] = Field(

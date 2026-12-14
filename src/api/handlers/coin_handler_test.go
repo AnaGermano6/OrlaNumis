@@ -99,12 +99,13 @@ func setupCoinHandlerRouter(t *testing.T) (*gin.Engine, *gorm.DB) {
 		WithCatalogRegistrySupport(catalogRegistryRepo).
 		WithSettingsSupport(settingsSvc)
 	handler := NewCoinHandler(coinRepo, coinSvc, services.NewLogger(100)).WithSettingsSupport(settingsSvc)
-	coinReferenceHandler := NewCoinReferenceHandler(coinReferenceRepo, coinReferenceSvc, nil)
+	coinReferenceHandler := NewCoinReferenceHandler(coinReferenceRepo, coinReferenceSvc)
 
 	r := gin.New()
 	protected := r.Group("/api")
 	protected.Use(coinTestAuthMiddleware())
 	protected.GET("/coins", handler.List)
+	protected.GET("/coins/ids", handler.ListIDs)
 	protected.GET("/coins/:id", handler.Get)
 	protected.POST("/coins", handler.Create)
 	protected.PUT("/coins/:id", handler.Update)
@@ -570,12 +571,34 @@ func TestCoinHandler_GetCoinOptions_Defaults(t *testing.T) {
 	if !slices.Equal(resp.Eras, []string{"ancient", "medieval", "modern"}) {
 		t.Fatalf("eras = %v", resp.Eras)
 	}
+	if len(resp.Themes) != 11 || resp.Themes[0] != "Sport" {
+		t.Fatalf("themes = %v", resp.Themes)
+	}
 	pt, ok := resp.Labels["pt-PT"]
 	if !ok || len(pt.Categories) != 0 || len(pt.Eras) != 0 {
 		t.Fatalf("expected empty pt-PT labels, got %+v", resp.Labels)
 	}
 	if resp.Currency != "USD" {
 		t.Fatalf("currency = %q", resp.Currency)
+	}
+	if resp.EraDisplay != "period" {
+		t.Fatalf("era display = %q, want period", resp.EraDisplay)
+	}
+}
+
+// The era is shown as set in Admin › Propriedades; an unknown value reads as
+// the period.
+func TestCoinHandler_GetCoinOptions_EraDisplay(t *testing.T) {
+	router, db := setupCoinHandlerRouter(t)
+	createTestUser(t, db, 1, "options-reader")
+	settingsRepo := repository.NewSettingsRepository(db)
+	for value, want := range map[string]string{"era": "era", " Hidden ": "hidden", "period": "period", "sideways": "period"} {
+		if err := settingsRepo.Upsert(services.SettingCoinEraDisplay, value); err != nil {
+			t.Fatal(err)
+		}
+		if got := getCoinOptions(t, router).EraDisplay; got != want {
+			t.Errorf("%q: era display %q, want %q", value, got, want)
+		}
 	}
 }
 
@@ -589,6 +612,8 @@ func TestCoinHandler_GetCoinOptions_ConfiguredListsAndLabels(t *testing.T) {
 		services.SettingCoinCategoryLabelsPtPT: "Celtic=Celta",
 		services.SettingCoinEraLabelsPtPT:      "Republican=Republicana",
 		services.SettingCollectionCurrency:     "EUR",
+		services.SettingCoinThemes:             "Rivers\nSport",
+		services.SettingCoinThemeLabelsPtPT:    "Rivers=Rios",
 	}
 	for key, value := range seed {
 		if err := settingsRepo.Upsert(key, value); err != nil {
@@ -605,9 +630,13 @@ func TestCoinHandler_GetCoinOptions_ConfiguredListsAndLabels(t *testing.T) {
 		t.Fatalf("eras = %v", resp.Eras)
 	}
 	pt := resp.Labels["pt-PT"]
-	if pt.Categories["Celtic"] != "Celta" || pt.Eras["Republican"] != "Republicana" {
+	if pt.Categories["Celtic"] != "Celta" || pt.Eras["Republican"] != "Republicana" || pt.Themes["Rivers"] != "Rios" {
 		t.Fatalf("pt-PT labels = %+v", pt)
 	}
+	if !slices.Equal(resp.Themes, []string{"Rivers", "Sport"}) {
+		t.Fatalf("themes = %v", resp.Themes)
+	}
+
 	if resp.Currency != "EUR" {
 		t.Fatalf("currency = %q", resp.Currency)
 	}
@@ -1565,5 +1594,73 @@ func TestCoinHandler_Create_WishlistWithReferencesStoresReferences(t *testing.T)
 	}
 	if refs[0].Catalog != "RIC" || refs[0].Volume != "II" || refs[0].Number != "162" {
 		t.Fatalf("expected normalized RIC II 162, got %#v", refs[0])
+	}
+}
+
+// Every coin a search finds, not one page: the ids, with the same filters as the list.
+func TestCoinHandler_ListIDs(t *testing.T) {
+	router, db := setupCoinHandlerRouter(t)
+	createTestUser(t, db, 1, "ids-owner")
+	createTestUser(t, db, 2, "ids-other")
+	for i := 0; i < 120; i++ {
+		db.Create(&models.Coin{Name: fmt.Sprintf("Escudo %d", i), Country: "Portugal", UserID: 1})
+	}
+	db.Create(&models.Coin{Name: "Florim", Country: "Países Baixos", UserID: 1})
+	db.Create(&models.Coin{Name: "Escudo de outro", Country: "Portugal", UserID: 2})
+	db.Create(&models.Coin{Name: "Nota", Kind: models.CoinKindBanknote, Country: "Portugal", UserID: 1})
+
+	request := httptest.NewRequest(http.MethodGet, "/api/coins/ids?kind=coin&country=Portugal&wishlist=false", nil)
+	request.Header.Set("Authorization", authHeader(1))
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", response.Code, response.Body.String())
+	}
+	var got CoinIDsResponse
+	if err := json.Unmarshal(response.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Total != 120 || len(got.IDs) != 120 {
+		t.Fatalf("total %d, %d ids", got.Total, len(got.IDs))
+	}
+
+	request = httptest.NewRequest(http.MethodGet, "/api/coins/ids?sort=nope", nil)
+	request.Header.Set("Authorization", authHeader(1))
+	response = httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+	if response.Code != http.StatusBadRequest {
+		t.Fatalf("a sort the list refuses: %d", response.Code)
+	}
+}
+
+// A monetary system for the items with none, from their country and year;
+// the wishlist and another user's items are left out.
+func TestMonetarySystemSuggestionHandler(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	db := setupCoinHandlerTestDB(t)
+	createTestUser(t, db, 1, "systems-owner")
+	createTestUser(t, db, 2, "systems-other")
+	year := func(value int) *int { return &value }
+	db.Create(&models.Coin{Name: "50 centavos 1968", Country: "Portugal", Year: year(1968), UserID: 1})
+	db.Create(&models.Coin{Name: "2 euro 2009", Country: "Portugal", Year: year(2009), UserID: 1, MonetarySystem: "Euro"})
+	db.Create(&models.Coin{Name: "Desejada 1968", Country: "Portugal", Year: year(1968), UserID: 1, IsWishlist: true})
+	db.Create(&models.Coin{Name: "De outro 1968", Country: "Portugal", Year: year(1968), UserID: 2})
+	handler := NewMonetarySystemSuggestionHandler(services.NewMonetarySystemSuggestionService(repository.NewCoinRepository(db), nil), nil)
+	r := gin.New()
+	r.GET("/api/coins/monetary-system-suggestions", coinTestAuthMiddleware(), handler.Suggestions)
+
+	request := httptest.NewRequest(http.MethodGet, "/api/coins/monetary-system-suggestions", nil)
+	request.Header.Set("Authorization", authHeader(1))
+	response := httptest.NewRecorder()
+	r.ServeHTTP(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", response.Code, response.Body.String())
+	}
+	var got MonetarySystemSuggestionsResponse
+	if err := json.Unmarshal(response.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Suggestions) != 1 || got.Suggestions[0].Name != "50 centavos 1968" || got.Suggestions[0].MonetarySystem != "Escudo (1911-2001)" || got.Suggestions[0].Source != "country" {
+		t.Fatalf("suggestions = %+v", got.Suggestions)
 	}
 }

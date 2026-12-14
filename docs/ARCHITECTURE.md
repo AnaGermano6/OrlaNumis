@@ -298,7 +298,7 @@ Routes are lazy-loaded. Auth-protected routes use `meta: { requiresAuth: true }`
 | Store | Key State | Key Actions |
 |-------|-----------|-------------|
 | `auth` | `token`, `user`, `refreshToken` | `doLogin`, `doRegister`, `logout` |
-| `coins` | `coins[]`, `currentCoin`, `stats`, `valueHistory`, `searchQuery`, `selectedCategory` | `fetchCoins`, `fetchCoin`, `createCoin`, `updateCoin`, `deleteCoin`, `fetchStats` |
+| `coins` | `coins[]`, `currentCoin`, `stats`, `valueHistory`, `searchQuery`, the gallery filters (`selectedCountry`, `selectedEra`, `selectedTheme`…) | `fetchCoins`, `fetchCoin`, `createCoin`, `updateCoin`, `deleteCoin`, `fetchStats` |
 
 Auth state is persisted in `localStorage` and rehydrated on app load.
 
@@ -610,7 +610,7 @@ SQLite via GORM. All tables are auto-migrated from Go model structs in `database
 
 | Model | Table | Key Fields | Relations |
 |-------|-------|-----------|-----------|
-| `Coin` | `coins` | Kind (coin/banknote), Name, Category, Denomination, Ruler, Era, Year, Country, Mint, Material, Weight, Grade, Quantity, PurchasePrice, CurrentValue, IsWishlist, ListingStatus, UserID | → User, → []CoinImage, → []CoinReference, → []CoinSet |
+| `Coin` | `coins` | Kind (coin/banknote), Name, Category (kept, not shown), Theme, Denomination, Ruler, Era, Year, Country, Mint, Material, Weight, Grade, Quantity, PurchasePrice, CurrentValue, IsWishlist, ListingStatus, UserID | → User, → []CoinImage, → []CoinReference, → []CoinSet |
 | `CoinImage` | `coin_images` | CoinID, FilePath, ImageType (obverse/reverse/detail), IsPrimary | → Coin |
 | `CoinSet` | `coin_sets` | UserID, Name, Color, SetType (`standard`/`goal`/`smart`/`agentic`/`checklist`), SmartCriteria, TargetCompletionDate, AgenticStatus | → User, → []CoinSetMembership, → []CoinSetTarget |
 | `CoinSetMembership` | `coin_set_memberships` | SetID, CoinID, Notes | Join table for manual set membership |
@@ -801,7 +801,7 @@ cd src/web && npx vue-tsc --noEmit
 
 | Env Var | Default | Purpose |
 |---------|---------|---------|
-| `DB_PATH` | `./ancientcoins.db` | SQLite database file |
+| `DB_PATH` | `./orlanumis.db` | SQLite database file (the `ancientcoins.db` of an older version, in the same folder, takes this name at start) |
 | `JWT_SECRET` | (required in prod, min 32 chars) | JWT signing key |
 | `PORT` | `8080` | HTTP listen port |
 | `UPLOAD_DIR` | `./uploads` | Coin image storage |
@@ -829,7 +829,7 @@ AI provider, model names, system prompts, scheduler configs, and feature toggles
 Deep Analysis defaults to disabled. Its settings cover enablement, worker count,
 per-user concurrency, queue depth, hard timeout, event/result retention,
 provider count and Numista call budget. Numista is the only automated provider;
-RPC remains disabled and non-automatable.
+NGC is link-out only.
 
 The admin-only Deep Analysis operations view combines durable aggregate job and
 provider-run status/latency with process-local SSE, cleanup, and janitor
@@ -858,5 +858,5 @@ setting. Provider-reported input/output token totals remain observable.
 | **PWA over native app** | One codebase for desktop and mobile. Offline-capable with Workbox. Installable from browser. |
 | **No emojis in UI** | Numismatic audience. Professional tone. Enforced by convention. |
 | **Settings as key-value pairs** | Flexible runtime config without schema migrations. Admin UI for non-technical users. |
-| **Provider-specific authority boundaries** | Numista provides catalog evidence; NGC is link-out only; RPC automation is paused. |
+| **Provider-specific authority boundaries** | Numista provides catalog evidence; NGC is link-out only. |
 | **Confirm-gated deep writes** | Provider evidence can propose fields but cannot mutate a coin or draft without explicit owner review and apply. |

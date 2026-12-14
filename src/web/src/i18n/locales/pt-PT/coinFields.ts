@@ -22,6 +22,8 @@ const messages: Messages['coinFields'] = {
   purchaseLocation: 'Local de compra',
   weightG: 'Peso (g)',
   category: 'Categoria',
+  theme: 'Tema',
+  noTheme: 'Sem tema',
   dateRange: 'Intervalo de datas',
   obverseInscription: 'Legenda do anverso',
   reverseInscription: 'Legenda do reverso',

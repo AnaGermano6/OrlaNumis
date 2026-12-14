@@ -145,4 +145,25 @@ describe('RealPhotoPicker', () => {
     expect(wrapper.get('li').findAll('button').map((button) => button.text())).toEqual(['Frente', 'Verso'])
     expect(wrapper.get('li img').attributes('alt')).toBe('Foto da nota')
   })
+
+  it('offers shorter searches made of the words when none is found', async () => {
+    mocks.searchCoinPhotos.mockResolvedValue({ data: { status: 'ok', query: '', photos: [] } })
+    const wrapper = mount(RealPhotoPicker, {
+      props: { initialQuery: '20 Euro (2002 Series) – Zona do Euro', modelValue: {}, kind: 'banknote' },
+    })
+    await flushPromises()
+
+    const empty = wrapper.get('[data-testid="real-photos-empty"]')
+    expect(empty.text()).toContain('No photos found')
+    const suggestions = wrapper.findAll('[data-testid="real-photos-suggestion"]')
+    expect(suggestions.map((button) => button.text())).toEqual(['Try: 20 Euro', 'Try: 2002 Series'])
+
+    await suggestions[0]!.trigger('click')
+    await flushPromises()
+    expect(mocks.searchCoinPhotos).toHaveBeenLastCalledWith({ q: '20 Euro', numistaTypeId: undefined, lang: 'en', kind: 'banknote' })
+    expect((wrapper.get('input[type="search"]').element as HTMLInputElement).value).toBe('20 Euro')
+    // "20 Euro" has no shorter search.
+    expect(wrapper.find('[data-testid="real-photos-suggestion"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="real-photos-empty"]').text()).toContain('Try fewer or different words.')
+  })
 })

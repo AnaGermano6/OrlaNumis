@@ -643,7 +643,7 @@ func ValidateDeepAnalysisHandoffResult(result DeepAnalysisHandoffResult) error {
 		}
 		coverageProviders := map[string]bool{}
 		for _, coverage := range result.Result.Coverage {
-			if !oneOf(coverage.Provider, "numista", "ngc", "rpc") ||
+			if !oneOf(coverage.Provider, "numista", "ngc") ||
 				!oneOf(coverage.Status, "pending", "running", "contributed", "no_match", "failed",
 					"timed_out", "skipped", "not_automated", "unavailable") ||
 				coverageProviders[coverage.Provider] {
@@ -653,7 +653,7 @@ func ValidateDeepAnalysisHandoffResult(result DeepAnalysisHandoffResult) error {
 		}
 		attributionProviders := map[string]bool{}
 		for _, attribution := range result.Result.Attributions {
-			if !oneOf(attribution.Provider, "numista", "ngc", "rpc") ||
+			if !oneOf(attribution.Provider, "numista", "ngc") ||
 				attribution.Label == "" || attributionProviders[attribution.Provider] {
 				return ErrInvalidCopilotFrame
 			}

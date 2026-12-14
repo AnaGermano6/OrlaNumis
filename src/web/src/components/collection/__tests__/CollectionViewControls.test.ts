@@ -2,11 +2,15 @@ import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 import CollectionViewControls from '../CollectionViewControls.vue'
 import { setLocale } from '@/i18n'
+import { coinVocabulary, resetCoinVocabulary } from '@/i18n/coinVocabulary'
 
 const baseProps = { groupBy: 'none' as const, layout: 'grid' as const, country: '', presentation: '', rarity: '', countryOptions: [] }
 
 describe('CollectionViewControls', () => {
-  afterEach(() => setLocale('en'))
+  afterEach(() => {
+    setLocale('en')
+    resetCoinVocabulary()
+  })
 
   it('offers the Numista kinds of coin in the collection, with their counts', async () => {
     setLocale('pt-PT')
@@ -91,6 +95,7 @@ describe('CollectionViewControls', () => {
   })
 
   it("offers the coins' eras with their counts when they have more than one", async () => {
+    coinVocabulary.eraDisplay = 'era'
     setLocale('pt-PT')
     const wrapper = mount(CollectionViewControls, {
       props: { ...baseProps, eraOptions: [{ era: 'modern', count: 480 }, { era: 'ancient', count: 2 }] },
@@ -102,6 +107,7 @@ describe('CollectionViewControls', () => {
   })
 
   it('has no era filter for a single era, unless one is chosen', () => {
+    coinVocabulary.eraDisplay = 'era'
     setLocale('pt-PT')
     const one = mount(CollectionViewControls, { props: { ...baseProps, eraOptions: [{ era: 'modern', count: 480 }] } })
     expect(one.find('[data-testid="era-filter"]').exists()).toBe(false)
@@ -111,5 +117,32 @@ describe('CollectionViewControls', () => {
     const select = chosen.get('[data-testid="era-filter"]')
     expect(select.findAll('option').map((option) => option.text())).toEqual(['Todas as épocas', 'moderna (480)', 'medieval'])
     expect((select.element as HTMLSelectElement).value).toBe('medieval')
+  })
+
+  it("offers the coins' themes with their counts once a coin has one, in Portuguese", async () => {
+    setLocale('pt-PT')
+    const none = mount(CollectionViewControls, { props: { ...baseProps } })
+    expect(none.find('[data-testid="theme-filter"]').exists()).toBe(false)
+
+    const wrapper = mount(CollectionViewControls, { props: { ...baseProps, themeOptions: [{ theme: 'Sport', count: 12 }] } })
+    const select = wrapper.get('[data-testid="theme-filter"]')
+    expect(select.findAll('option').map((option) => option.text())).toEqual(['Todos os temas', 'Desporto (12)'])
+    await select.setValue('Sport')
+    expect(wrapper.emitted('update:theme')).toEqual([['Sport']])
+
+    // Chosen on the statistics' page: shown, even when the coins have none of it.
+    const chosen = mount(CollectionViewControls, { props: { ...baseProps, theme: 'Fauna' } })
+    expect((chosen.get('[data-testid="theme-filter"]').element as HTMLSelectElement).value).toBe('Fauna')
+  })
+
+  it('turns on only the coins on the trade list, where the gallery asks for it', async () => {
+    setLocale('pt-PT')
+    expect(mount(CollectionViewControls, { props: baseProps }).find('[data-testid="trade-filter"]').exists()).toBe(false)
+
+    const wrapper = mount(CollectionViewControls, { props: { ...baseProps, trade: false } })
+    const filter = wrapper.get('[data-testid="trade-filter"]')
+    expect(filter.text()).toBe('Só na lista de trocas')
+    await filter.get('input').setValue(true)
+    expect(wrapper.emitted('update:trade')).toEqual([[true]])
   })
 })

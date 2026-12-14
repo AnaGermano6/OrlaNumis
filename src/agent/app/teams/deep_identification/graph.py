@@ -42,7 +42,6 @@ from app.teams.deep_identification.hypothesis import (
 )
 from app.teams.deep_identification.providers import ngc as ngc_provider
 from app.teams.deep_identification.providers import numista as numista_provider
-from app.teams.deep_identification.providers import rpc as rpc_provider
 from app.teams.deep_identification.query_terms import build_query_terms
 from app.teams.deep_identification.router import route
 from app.teams.deep_identification.state import DeepIdentificationState
@@ -54,7 +53,6 @@ logger = logging.getLogger(__name__)
 _AUTOMATED_PROVIDER_NODES = {
     "numista": numista_provider.run,
 }
-_TRIVIAL_PROVIDER_NODES = {"rpc": rpc_provider.run}
 
 
 def _face_coin_context(quick_evidence: QuickEvidence | None, notes: str) -> CoinData:
@@ -139,14 +137,13 @@ async def router_node(state: DeepIdentificationState) -> dict:
     return {"selected": decision.selected, "skipped": decision.skipped, "router_rationale": decision.rationale}
 
 
-# Providers with no free-text query — no automated call at all (ngc/rpc,
-# terms-of-use/no-public-api).
+# Providers with no free-text query — no automated call at all (ngc,
+# terms of use).
 # Kept as fixed, non-user-derived strings so `provider_started` still says
 # *something* useful (FR-040) without duplicating each provider node's own
 # field-decoding logic here.
 _PROVIDER_STATIC_STARTED_NOTES = {
     "ngc": "Link-out only; NGC terms of use prohibit automated queries.",
-    "rpc": "Not automated; no public API is available.",
 }
 
 # Defensive bound on any query text placed on a provider_started frame —
@@ -203,8 +200,6 @@ async def _run_one_provider(
 
     if name == "ngc":
         return ngc_provider.run(entry, quick_evidence)
-    if name in _TRIVIAL_PROVIDER_NODES:
-        return _TRIVIAL_PROVIDER_NODES[name](entry)
 
     fn = _AUTOMATED_PROVIDER_NODES.get(name)
     if fn is None:

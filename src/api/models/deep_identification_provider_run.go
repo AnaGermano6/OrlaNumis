@@ -9,7 +9,6 @@ type DeepProviderName string
 const (
 	DeepProviderNumista DeepProviderName = "numista"
 	DeepProviderNGC     DeepProviderName = "ngc"
-	DeepProviderRPC     DeepProviderName = "rpc"
 )
 
 // DeepProviderRunStatus is the per-provider-attempt state machine

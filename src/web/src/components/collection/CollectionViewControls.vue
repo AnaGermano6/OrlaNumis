@@ -31,8 +31,17 @@
       </select>
     </label>
 
+    <!-- The collection's themes, when a coin has one (or one is chosen, from the statistics). -->
+    <label v-if="shows('more') && (themeOptions.length || theme)" class="flex min-w-0 flex-col gap-1">
+      <span class="section-label mb-0">{{ t('coinFields.theme') }}</span>
+      <select class="form-select h-10 w-full bg-card py-0 text-body" :value="theme" data-testid="theme-filter" @change="$emit('update:theme', ($event.target as HTMLSelectElement).value)">
+        <option value="">{{ t('collection.view.allThemes') }}</option>
+        <option v-for="option in themeChoices" :key="option.theme" :value="option.theme">{{ themeLabel(option.theme) }}<template v-if="option.count"> ({{ option.count }})</template></option>
+      </select>
+    </label>
+
     <!-- The collection's eras, when it has more than one (or one is chosen, from the statistics). -->
-    <label v-if="shows('more') && (eraOptions.length > 1 || era)" class="flex min-w-0 flex-col gap-1">
+    <label v-if="shows('more') && showsEra() && (eraOptions.length > 1 || era)" class="flex min-w-0 flex-col gap-1">
       <span class="section-label mb-0">{{ t('coinFields.era') }}</span>
       <select class="form-select h-10 w-full bg-card py-0 text-body" :value="era" data-testid="era-filter" @change="$emit('update:era', ($event.target as HTMLSelectElement).value)">
         <option value="">{{ t('collection.view.allEras') }}</option>
@@ -54,6 +63,12 @@
         <option value="">{{ t('collection.view.allRarities') }}</option>
         <option v-for="option in COIN_RARITIES" :key="option" :value="option">{{ rarityLabel(option) }}</option>
       </select>
+    </label>
+
+    <!-- Only those on the trade list: held more than once, or offered to trade. -->
+    <label v-if="shows('more') && trade !== undefined" class="flex min-h-10 min-w-0 cursor-pointer items-center gap-2 self-end text-body text-text-primary" data-testid="trade-filter">
+      <input type="checkbox" class="h-4 w-4 accent-[var(--accent-gold)]" :checked="trade" @change="$emit('update:trade', ($event.target as HTMLInputElement).checked)" />
+      {{ t('collection.view.tradeOnly') }}
     </label>
 
     <div v-if="showLayout && shows('more')" class="flex min-w-0 flex-col gap-1">
@@ -86,8 +101,8 @@ import { computed } from 'vue'
 import { EXTINCT_COUNTRIES, extinctQuery } from '@/utils/countryFilter'
 import { extinctCountryName } from '@/utils/setAlbum'
 import CountrySelect, { type CountrySelectOption } from '@/components/CountrySelect.vue'
-import type { CoinCountryCount, CoinEraCount, CoinPeriodCount, CollectionClassification } from '@/api/client'
-import { eraLabel } from '@/i18n/coinVocabulary'
+import type { CoinCountryCount, CoinEraCount, CoinPeriodCount, CoinThemeCount, CollectionClassification } from '@/api/client'
+import { eraLabel, showsEra, themeLabel } from '@/i18n/coinVocabulary'
 import { periodYears } from '@/utils/coinPeriods'
 import { formatNumistaYear } from '@/utils/numistaCatalog'
 import { t, type MessageKey } from '@/i18n'
@@ -137,6 +152,12 @@ const props = withDefaults(defineProps<{
   era?: string
   /** The eras of the collection's coins, with their counts. */
   eraOptions?: CoinEraCount[]
+  /** '' or one theme (Sport…). */
+  theme?: string
+  /** The themes of the collection's coins, with their counts. */
+  themeOptions?: CoinThemeCount[]
+  /** Only the coins on the trade list; no such filter when not given. */
+  trade?: boolean
   showLayout?: boolean
   /** One control per line, for the PWA menu. */
   stacked?: boolean
@@ -145,7 +166,7 @@ const props = withDefaults(defineProps<{
   extinctCountries?: number
   /** Only the usual controls (grouping, country) or only the others; every one when not given. */
   only?: 'main' | 'more'
-}>(), { showLayout: true, stacked: false, fillingCountries: false, extinctCountries: 0, classifications: () => [], classification: '', era: '', eraOptions: () => [], period: '', periodOptions: () => [], only: undefined })
+}>(), { showLayout: true, stacked: false, fillingCountries: false, extinctCountries: 0, classifications: () => [], classification: '', era: '', eraOptions: () => [], theme: '', themeOptions: () => [], trade: undefined, period: '', periodOptions: () => [], only: undefined })
 
 function shows(part: 'main' | 'more'): boolean {
   return !props.only || props.only === part
@@ -158,8 +179,10 @@ defineEmits<{
   'update:period': [value: string]
   'update:classification': [value: string]
   'update:era': [value: string]
+  'update:theme': [value: string]
   'update:presentation': [value: string]
   'update:rarity': [value: string]
+  'update:trade': [value: boolean]
 }>()
 
 // A period whose name gives no years shows those of its coins.
@@ -178,6 +201,13 @@ const countryChoices = computed((): CountrySelectOption[] => [
   ...(props.country !== EXTINCT_COUNTRIES && extinctQuery(props.country) ? [{ value: props.country, label: extinctCountryName(extinctQuery(props.country)) }] : []),
   ...props.countryOptions.map((option) => ({ value: option.country, label: `${option.country} (${option.count})`, country: option.country })),
 ])
+
+// The themes with their counts, and the one chosen elsewhere (the statistics') when the coins have none of it.
+const themeChoices = computed((): CoinThemeCount[] =>
+  props.theme && !props.themeOptions.some((option) => option.theme === props.theme)
+    ? [...props.themeOptions, { theme: props.theme, count: 0 }]
+    : props.themeOptions,
+)
 
 // The eras with their counts, and the one chosen elsewhere (the statistics') when the coins have none of it.
 const eraChoices = computed((): CoinEraCount[] =>

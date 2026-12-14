@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -69,7 +70,7 @@ func newBackupTest(t *testing.T) *backupTest {
 	t.Helper()
 	root := t.TempDir()
 	test := &backupTest{
-		dbPath:    filepath.Join(root, "data", "ancientcoins.db"),
+		dbPath:    filepath.Join(root, "data", "orlanumis.db"),
 		uploadDir: filepath.Join(root, "uploads"),
 		dir:       filepath.Join(root, "backups"),
 	}
@@ -128,7 +129,7 @@ func TestBackupService_MakesListsAndPrunes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.Join(zipNames(t, path), ", "); got != "database/ancientcoins.db, manifest.json, uploads/avatars/1.png, uploads/coin-1/obverse.jpg" {
+	if got := strings.Join(zipNames(t, path), ", "); got != "database/orlanumis.db, manifest.json, uploads/avatars/1.png, uploads/coin-1/obverse.jpg" {
 		t.Fatalf("zip = %s", got)
 	}
 	if test.settings.GetSetting(SettingBackupStatus) != "ok" {
@@ -318,6 +319,7 @@ func TestUploadEntryPath(t *testing.T) {
 		`uploads/a\..\b`:             "",
 		"uploads/.restoring/a.png":   "",
 		"uploads/":                   "",
+		"database/orlanumis.db":      "",
 		"database/ancientcoins.db":   "",
 		"other/a.png":                "",
 	} {
@@ -366,5 +368,69 @@ func TestBackupScheduler_RunsDailyAndCatchesUp(t *testing.T) {
 	}
 	if status := scheduler.GetStatus(); status.Enabled || status.Name != "Automatic Backup" {
 		t.Fatalf("status = %+v", status)
+	}
+}
+
+// A backup made by an older version holds database/ancientcoins.db: it is
+// restored as well.
+func TestBackupService_RestoresABackupOfTheOldName(t *testing.T) {
+	test := newBackupTest(t)
+	backup, err := test.backups.Create(BackupKindManual)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path, err := test.backups.Path(backup.Name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The same backup, its database under the old name.
+	original, err := zip.OpenReader(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var buffer bytes.Buffer
+	zw := zip.NewWriter(&buffer)
+	for _, file := range original.File {
+		name := file.Name
+		if name == "database/orlanumis.db" {
+			name = "database/ancientcoins.db"
+		}
+		w, err := zw.Create(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, err := file.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := io.Copy(w, r); err != nil {
+			t.Fatal(err)
+		}
+		r.Close()
+	}
+	original.Close()
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	old, err := test.backups.SaveUpload(bytes.NewReader(buffer.Bytes()))
+	if err != nil {
+		t.Fatalf("a backup of the old name was refused: %v", err)
+	}
+
+	if err := test.db.Create(&models.Coin{Name: "5 euro 2023", UserID: 1}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := test.backups.StageRestore(old.Name); err != nil {
+		t.Fatal(err)
+	}
+	sqlDB, _ := test.db.DB()
+	sqlDB.Close()
+	if result := ApplyPendingRestore(test.dbPath, test.uploadDir); result == nil || !result.OK {
+		t.Fatalf("result = %+v", result)
+	}
+	var coins int64
+	openBackupTestDB(t, test.dbPath).Model(&models.Coin{}).Count(&coins)
+	if coins != 1 {
+		t.Fatalf("coins after restoring = %d, want 1", coins)
 	}
 }

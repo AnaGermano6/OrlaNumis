@@ -9,7 +9,7 @@ import random
 from app.models.responses import ProviderClaim, ProviderEvidence
 from app.teams.deep_identification.evaluator import detect_disagreements
 from app.teams.deep_identification.merge import sort_claims, validate_citations
-from app.teams.deep_identification.providers import ngc, rpc
+from app.teams.deep_identification.providers import ngc
 
 
 def test_validate_citations_drops_off_allowlist_host():
@@ -29,7 +29,6 @@ def test_validate_citations_allows_all_documented_hosts():
     hosts = {
         "numista": "https://en.numista.com/catalogue/1",
         "ngc": "https://www.ngccoin.com/verify/1",
-        "rpc": "https://rpc.ashmus.ox.ac.uk/id/1",
     }
     for provider, citation in hosts.items():
         claims = [ProviderClaim(field="x", value="y", confidence=0.5, citation=citation)]
@@ -47,24 +46,24 @@ def test_sort_claims_is_deterministic_for_identical_inputs_in_any_order():
             ProviderClaim(field="mint", value="Rome", confidence=0.6, citation="https://en.numista.com/c/1"),
         ],
     )
-    row_rpc = ProviderEvidence(
-        provider="rpc",
+    row_ngc = ProviderEvidence(
+        provider="ngc",
         status="contributed",
         automatable=True,
         claims=[
-            ProviderClaim(field="mint", value="Rome", confidence=0.9, citation="https://rpc.ashmus.ox.ac.uk/id/1"),
+            ProviderClaim(field="mint", value="Rome", confidence=0.9, citation="https://www.ngccoin.com/verify/1"),
         ],
     )
 
-    order_a = sort_claims([row_numista, row_rpc])
-    order_b = sort_claims([row_rpc, row_numista])
+    order_a = sort_claims([row_numista, row_ngc])
+    order_b = sort_claims([row_ngc, row_numista])
 
     fields_a = [(field, row.provider, claim.value) for field, row, claim in order_a]
     fields_b = [(field, row.provider, claim.value) for field, row, claim in order_b]
     assert fields_a == fields_b
     # Ordering key is (field, provider_rank, -confidence, citation) per §5 —
     # provider_rank takes precedence over confidence, so numista (rank 0)
-    # sorts before rpc (rank 2) even though rpc's confidence is higher.
+    # sorts before ngc (rank 1) even though ngc's confidence is higher.
     assert fields_a[0][1] == "numista"
 
 
@@ -101,7 +100,7 @@ def test_conflicting_provider_claims_remain_an_unresolved_disagreement():
             ],
         ),
         ProviderEvidence(
-            provider="rpc",
+            provider="ngc",
             status="contributed",
             automatable=True,
             claims=[
@@ -109,7 +108,7 @@ def test_conflicting_provider_claims_remain_an_unresolved_disagreement():
                     field="mint",
                     value="Antioch",
                     confidence=0.7,
-                    citation="https://rpc.ashmus.ox.ac.uk/id/antioch",
+                    citation="https://www.ngccoin.com/verify/antioch",
                 )
             ],
         ),
@@ -123,22 +122,18 @@ def test_conflicting_provider_claims_remain_an_unresolved_disagreement():
     assert disagreements[0].resolution == "unresolved"
     assert {(ref.provider, ref.claim_index) for ref in disagreements[0].claim_refs} == {
         ("numista", 0),
-        ("rpc", 0),
+        ("ngc", 0),
     }
 
 
-def test_ngc_rpc_never_emit_no_match():
+def test_ngc_never_emits_no_match():
     from app.models.requests import DeepProviderCatalogEntry
 
     ngc_entry = DeepProviderCatalogEntry(provider="ngc", automatable=False, link_out="https://www.ngccoin.com/verify/")
-    rpc_entry = DeepProviderCatalogEntry(provider="rpc", automatable=False, reason="no_public_api")
 
-    ngc_result = ngc.run(ngc_entry, None)
-    rpc_result = rpc.run(rpc_entry)
+    result = ngc.run(ngc_entry, None)
 
-    assert ngc_result.status == "not_automated"
-    assert rpc_result.status == "unavailable"
-    for result in (ngc_result, rpc_result):
-        assert result.status != "no_match"
-        assert result.automatable is False
-        assert result.claims == []
+    assert result.status == "not_automated"
+    assert result.status != "no_match"
+    assert result.automatable is False
+    assert result.claims == []

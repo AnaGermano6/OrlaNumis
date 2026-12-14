@@ -48,7 +48,7 @@ type ShareListItem struct {
 	Year         string
 	Denomination string
 	Grade        string
-	// Available is how many there are to trade (the duplicates'); 0 for a wanted item.
+	// Available is how many there are to trade (see TradeAvailable); 0 for a wanted item.
 	Available  int
 	References string
 	NumistaURL string
@@ -99,12 +99,12 @@ var shareListLabels = map[string]ShareListLabels{
 var shareListTitles = map[string]map[string][3]string{
 	// Per language: the list's title, the line under it, and the file's name.
 	"pt": {
-		ShareListTrades:   {"Lista de trocas", "Peças repetidas que tenho para trocar.", "lista-de-trocas"},
+		ShareListTrades:   {"Lista de trocas", "Peças que tenho para trocar.", "lista-de-trocas"},
 		ShareListWishlist: {"Procuro", "Peças que procuro.", "procuro"},
 		ShareListBoth:     {"Trocas e procuras", "", "trocas-e-procuras"},
 	},
 	"en": {
-		ShareListTrades:   {"Trade list", "Duplicates I have to trade.", "trade-list"},
+		ShareListTrades:   {"Trade list", "Coins and banknotes I have to trade.", "trade-list"},
 		ShareListWishlist: {"Wanted", "Coins and banknotes I am looking for.", "wanted"},
 		ShareListBoth:     {"Trades and wants", "", "trades-and-wants"},
 	},
@@ -201,7 +201,7 @@ func shareListItem(coin *models.Coin, kind string, values bool) ShareListItem {
 		item.Year = strings.TrimSpace(coin.DateRange)
 	}
 	if kind == ShareListTrades {
-		item.Available = max(coin.Quantity-1, 0)
+		item.Available = TradeAvailable(coin)
 	}
 	if id := NumistaTypeIDForCoin(coin); id != 0 {
 		item.NumistaURL, _ = models.CanonicalNumistaURL(id)
@@ -211,6 +211,15 @@ func shareListItem(coin *models.Coin, kind string, values bool) ShareListItem {
 		item.Value = &value
 	}
 	return item
+}
+
+// TradeAvailable is how many of a coin there are to trade: all of them when
+// it is offered to trade, otherwise its copies beyond the first.
+func TradeAvailable(coin *models.Coin) int {
+	if coin.ForTrade {
+		return max(coin.Quantity, 1)
+	}
+	return max(coin.Quantity-1, 0)
 }
 
 // shareListReferences names a coin's catalogue references ("KM 631 · Numista 2933").

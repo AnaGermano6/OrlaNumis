@@ -101,8 +101,7 @@
           "provider": {
             "enum": [
               "numista",
-              "ngc",
-              "rpc"
+              "ngc"
             ],
             "title": "Provider",
             "type": "string"
@@ -279,8 +278,7 @@
         "items": {
           "enum": [
             "numista",
-            "ngc",
-            "rpc"
+            "ngc"
           ],
           "type": "string"
         },
@@ -714,8 +712,7 @@
           "provider": {
             "enum": [
               "numista",
-              "ngc",
-              "rpc"
+              "ngc"
             ],
             "title": "Provider",
             "type": "string"
@@ -740,8 +737,7 @@
           "provider": {
             "enum": [
               "numista",
-              "ngc",
-              "rpc"
+              "ngc"
             ],
             "title": "Provider",
             "type": "string"

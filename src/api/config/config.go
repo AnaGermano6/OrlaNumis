@@ -40,7 +40,7 @@ func Load() *Config {
 		log.Fatal("FATAL: JWT_SECRET must be at least 32 characters long")
 	}
 
-	dbPath := getEnv("DB_PATH", "./ancientcoins.db")
+	dbPath := getEnv("DB_PATH", "./orlanumis.db")
 	backupDir := getEnv("BACKUP_DIR", filepath.Join(filepath.Dir(dbPath), "backups"))
 	return &Config{
 		DBPath:                    dbPath,

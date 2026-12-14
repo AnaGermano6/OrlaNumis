@@ -26,7 +26,7 @@ the last list seen.
 - **Denomination** — Value (denarius, aureus, sestertius, etc.)
 - **Ruler** — Authority or monarch on the coin
 - **Era** — Time period (ancient, medieval, modern)
-- **Category** — one of the admin-configured categories (Modern and Other by default)
+- **Theme** — what the coin shows or celebrates (Sport, Fauna, People…), one of the themes in Admin › Propriedades, or none. It shows beside the name, on the card when there is no monetary system, on the share card and in the spreadsheet export, and the galleries filter by it.
 - **Monetary system** — see below
 
 ### Monetary System
@@ -39,16 +39,17 @@ catalogue, and for coins already saved by **Complete records from Numista**
 (see [Completing Records from Numista](numista-integration.md#completing-records-from-numista));
 it can also be typed, with the collection's systems suggested.
 
-It takes the place of the era and the category, which ancient coins need and
-a modern collection does not:
+It takes the place of the era, which ancient coins need and a modern
+collection does not:
 
 - **Galleries** — **View by** monetary system, coins and banknotes.
 - **Cards** — the system without its dates ("Escudo"), with the full name on
-  hover, in place of the category; the category shows while there is no
-  system.
+  hover; the theme shows while there is no system.
 - **Statistics** — **By monetary system**, the twelve most common and the
-  rest added up. The charts by category and by era, and their heat map, show
-  only when the collection has more than one category or era.
+  rest added up. **By theme** shows once a coin has a theme (a theme opens
+  its coins or its banknotes); the chart by era only when the collection has
+  more than one, and the era × theme heat map when it has more than one era
+  and a theme.
 
 ### Period
 
@@ -166,13 +167,14 @@ Registered at every start, for modern coins and banknotes:
 - **Y** — Y numbers
 - **Pick** — Standard Catalog of World Paper Money (banknotes)
 - **Numista** — Numista catalog ID
-- **NGC** — NGC certification
-- **REDBOOK** — Red Book (US coins)
 
 Others can be added in Admin → Catalogs. Until October 2026 the app also
 registered catalogues of ancient and medieval coins (RIC, RPC, SNG, Sear,
-Crawford, Spink…); those no reference used were removed once, and one added
-again in Admin is kept.
+Crawford, Spink…), and until December 2026 NGC certification and the Red Book
+(US coins); those no reference used were removed once, and one added again in
+Admin is kept. While NGC is not registered, the AI identification reads an NGC
+certificate without making it a reference, and a wishlist coin saved from the
+chat keeps only the references to registered catalogues.
 
 ### Numista Integration
 - Direct search from the coin detail page

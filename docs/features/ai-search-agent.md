@@ -159,7 +159,7 @@ conversation text; they do not prove a live model's tool-selection behavior.
 
 ### Collection Questions
 - Answers owner-scoped collection questions using the same collection tools exposed to the Python agent service
-- Supports prompts such as "Which coins in my collection are missing an era?" and "Summarize my most valuable coins"
+- Supports prompts such as "Which coins in my collection have no theme?" and "Summarize my most valuable coins"
 - Read-only questions can search the collection, retrieve one coin, summarize totals, and rank top coins by value
 - Write-style collection updates remain confirm-gated through the existing proposal and commit flow
 
@@ -221,7 +221,7 @@ Enter natural language descriptions:
 - "100 escudos de 1989 em BNC"
 - "Notas de 500 escudos de 1987 em estado UNC"
 - "Find upcoming coin shows in the next 30 days"
-- "Which coins in my collection are missing an era?"
+- "Which coins in my collection have no theme?"
 
 ### Real-Time Status
 
@@ -251,7 +251,7 @@ Estimated Price: $485
 ### Candidate Catalog References
 
 Search results include structured references:
-- Catalog (RIC, RPC, SNG, Numista, etc.)
+- Catalog (KM, Y, Pick, Numista)
 - Volume number (if applicable)
 - Catalog entry number
 - Optional invoice number and authority URI

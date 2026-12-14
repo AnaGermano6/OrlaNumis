@@ -15,6 +15,18 @@ describe('findMintPlace', () => {
     expect(find('Roma (R)')).toBe('builtin:rome')
     expect(find('Mexican Mint (Mo)')).toBe('builtin:mexico')
     expect(find('Porto (PPPP)')).toBe('builtin:porto')
+    expect(find('Austrian Mint')).toBe('builtin:vienna')
+    expect(find('Casa da Moeda da Áustria')).toBe('builtin:vienna')
+    expect(find('Fabrika Suvenir')).toBe('builtin:samokov')
+  })
+
+  it('names every mint in Portuguese, as the server does', () => {
+    const names = MODERN_MINTS.map((place) => place.name)
+    for (const english of ['Royal Mint', 'Austrian Mint', 'Royal Dutch Mint', 'Mexican Mint', 'Japan Mint', 'Irish Mint']) {
+      expect(names).not.toContain(english)
+    }
+    expect(names).toContain('Casa da Moeda Real do Reino Unido')
+    expect(new Set(MODERN_MINTS.map((place) => place.key)).size).toBe(MODERN_MINTS.length)
   })
 
   it('reads a mint mark by the coin\'s country', () => {
@@ -22,6 +34,11 @@ describe('findMintPlace', () => {
     expect(find('D', 'US')).toBe('builtin:denver')
     expect(find('A', 'DE')).toBe('builtin:berlin')
     expect(find('J', 'DE')).toBe('builtin:hamburg')
+    expect(find('B', 'FR')).toBe('builtin:beaumont')
+    expect(find('BI', 'IT')).toBe('builtin:birmingham')
+    expect(find('L', 'RU')).toBe('builtin:st-petersburg')
+    expect(find('B', 'AR')).toBe('builtin:royal-mint')
+    expect(find('State Mint', 'RO')).toBe('builtin:bucharest')
     // Alone, a letter names no mint.
     expect(find('D')).toBeUndefined()
     expect(find('State Mint')).toBeUndefined()

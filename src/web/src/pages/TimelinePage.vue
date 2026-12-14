@@ -84,7 +84,7 @@
                 <div class="min-w-0 flex flex-1 flex-col gap-1">
                   <span class="truncate text-base font-semibold text-text-primary">{{ coin.name }}</span>
                   <span class="flex min-w-0 gap-2 text-sm">
-                    <span class="font-medium" :style="{ color: categoryColor(coin.category) }">{{ categoryLabel(coin.category) }}</span>
+                    <span v-if="coin.theme" class="font-medium" :style="{ color: colorForLabel(coin.theme) }">{{ themeLabel(coin.theme) }}</span>
                     <span v-if="coin.ruler" class="truncate text-text-secondary">{{ coin.ruler }}</span>
                   </span>
                   <span v-if="coin.purchaseDate" class="text-sm text-text-muted">{{ formatDate(coin.purchaseDate) }}</span>
@@ -111,10 +111,10 @@ import { formatCurrency } from '@/utils/format'
 import { ref, computed, onMounted } from 'vue'
 import { Clock, Image as ImageIcon } from 'lucide-vue-next'
 import { t, intlLocale } from '@/i18n'
-import { categoryLabel } from '@/i18n/coinVocabulary'
+import { themeLabel } from '@/i18n/coinVocabulary'
+import { colorForLabel } from '@/utils/categoryColor'
 import { getCoins } from '@/api/client'
 import type { Coin, CoinKind } from '@/types'
-import { CATEGORY_COLORS } from '@/types'
 import PullToRefresh from '@/components/PullToRefresh.vue'
 import AuthenticatedImage from '@/components/AuthenticatedImage.vue'
 import DesktopPageContext from '@/components/DesktopPageContext.vue'
@@ -123,10 +123,6 @@ const loading = ref(true)
 const allCoins = ref<Coin[]>([])
 // The timeline shows the coins or the banknotes, never both at once.
 const kind = ref<CoinKind>('coin')
-
-function categoryColor(cat: string): string {
-  return (CATEGORY_COLORS as Record<string, string>)[cat] || '#888'
-}
 
 function getPrimaryImage(coin: Coin): string | null {
   if (!coin.images || coin.images.length === 0) return null

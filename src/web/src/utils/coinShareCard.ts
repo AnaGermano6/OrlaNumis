@@ -1,7 +1,7 @@
 import type { Coin, CoinImage } from '@/types'
 import { isPrivateUploadPath, privateMediaObjectUrl } from '@/utils/media'
 import { t } from '@/i18n'
-import { categoryLabel, eraLabel } from '@/i18n/coinVocabulary'
+import { eraLabel, themeLabel } from '@/i18n/coinVocabulary'
 import { materialLabel } from '@/utils/format'
 
 const CARD_WIDTH = 1080
@@ -35,7 +35,8 @@ export interface CoinShareCardField {
 
 export interface CoinShareCardMetadata {
   title: string
-  category: string
+  /** The coin's theme, shown under its name ('' for none). */
+  theme: string
   fields: CoinShareCardField[]
 }
 
@@ -84,7 +85,7 @@ export function getShareCardMetadata(coin: Coin): CoinShareCardMetadata {
 
   return {
     title: cleanText(coin.name) || t('shareCard.untitled'),
-    category: cleanText(categoryLabel(coin.category)),
+    theme: cleanText(themeLabel(coin.theme)),
     fields,
   }
 }
@@ -332,15 +333,15 @@ function drawMetadata(ctx: CanvasRenderingContext2D, metadata: CoinShareCardMeta
   ctx.font = '600 54px Cinzel, serif'
   const titleLines = drawCenteredWrappedText(ctx, metadata.title, TITLE_START_Y, 900, 58, 2)
 
-  let categoryY = TITLE_START_Y + 126
+  let themeY = TITLE_START_Y + 126
   if (titleLines.length === 1) {
-    categoryY = TITLE_START_Y + 80
+    themeY = TITLE_START_Y + 80
   }
 
-  if (metadata.category) {
+  if (metadata.theme) {
     ctx.font = '600 26px Inter, sans-serif'
     ctx.fillStyle = TOKEN_COLORS.accentGold
-    ctx.fillText(metadata.category.toUpperCase(), CARD_WIDTH / 2, categoryY)
+    ctx.fillText(metadata.theme.toUpperCase(), CARD_WIDTH / 2, themeY)
   }
 
   drawMetadataGrid(ctx, metadata.fields)
@@ -398,10 +399,10 @@ function drawMetadataWithContext(
     ctx.fillStyle = TOKEN_COLORS.accentGold
     ctx.font = '600 24px Inter, sans-serif'
     ctx.fillText(heading.toUpperCase(), CARD_WIDTH / 2, labelY)
-  } else if (metadata.category) {
+  } else if (metadata.theme) {
     ctx.fillStyle = TOKEN_COLORS.accentGold
     ctx.font = '600 24px Inter, sans-serif'
-    ctx.fillText(metadata.category.toUpperCase(), CARD_WIDTH / 2, labelY)
+    ctx.fillText(metadata.theme.toUpperCase(), CARD_WIDTH / 2, labelY)
   }
 
   if (summary) {

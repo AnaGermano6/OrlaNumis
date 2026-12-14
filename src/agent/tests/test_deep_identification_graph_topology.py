@@ -166,8 +166,8 @@ def test_no_attribution_for_no_match_failed_or_not_automated():
     rows = [
         ProviderEvidence(provider="numista", status="no_match", automatable=True, attribution=_NUMISTA_ATTRIBUTION),
         ProviderEvidence(provider="numista", status="failed", automatable=True, error_kind="upstream"),
-        ProviderEvidence(provider="rpc", status="not_automated", automatable=False,
-                         attribution="RPC — not yet automated"),
+        ProviderEvidence(provider="ngc", status="not_automated", automatable=False,
+                         attribution="NGC — not automated"),
     ]
     assert _build_attributions(rows) == []
 

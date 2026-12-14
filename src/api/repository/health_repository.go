@@ -19,14 +19,18 @@ func NewHealthRepository(db *gorm.DB) *HealthRepository {
 
 // EligibleCoinRow is a compact row shape for score input queries.
 type EligibleCoinRow struct {
-	CoinID                uint
-	Title                 string
-	Category              string
-	Kind                  string
-	Denomination          string
-	Country               string
-	MonetarySystem        string
-	Mint                  string
+	CoinID         uint
+	Title          string
+	Category       string
+	Kind           string
+	Denomination   string
+	Country        string
+	MonetarySystem string
+	Mint           string
+	// MintLocationID is the mint's place on the map; nil when not placed.
+	MintLocationID *uint
+	// Theme is what the coin shows (Sport…); "" when it has none.
+	Theme                 string
 	Material              string
 	Grade                 string
 	ReferenceURL          string
@@ -49,7 +53,7 @@ func (r *HealthRepository) ListEligibleCoins(userID uint) ([]EligibleCoinRow, er
 	err := r.db.Model(&models.Coin{}).
 		Scopes(ActiveCollection(userID)).
 		Select(
-			"id AS coin_id, name AS title, kind, category, denomination, country, monetary_system, mint, material, grade, reference_url, purchase_date, current_value, current_value_updated_at, ai_analysis, obverse_analysis, reverse_analysis, updated_at, " +
+			"id AS coin_id, name AS title, kind, category, denomination, country, monetary_system, mint, mint_location_id, theme, material, grade, reference_url, purchase_date, current_value, current_value_updated_at, ai_analysis, obverse_analysis, reverse_analysis, updated_at, " +
 				"(SELECT COUNT(*) FROM coin_images WHERE coin_id = coins.id AND is_primary = true) AS primary_image_count, " +
 				"(SELECT COUNT(*) FROM coin_images WHERE coin_id = coins.id) AS image_count, " +
 				"(SELECT file_path FROM coin_images WHERE coin_id = coins.id ORDER BY is_primary DESC, CASE WHEN image_type = 'obverse' THEN 0 ELSE 1 END, id LIMIT 1) AS image_path",
@@ -81,7 +85,7 @@ func (r *HealthRepository) ListEligibleCoinsPaged(userID uint, page, limit int, 
 	rows := []EligibleCoinRow{}
 	offset := (page - 1) * limit
 
-	selectClause := "id AS coin_id, name AS title, kind, category, denomination, country, monetary_system, mint, material, grade, reference_url, purchase_date, current_value, current_value_updated_at, ai_analysis, obverse_analysis, reverse_analysis, updated_at, " +
+	selectClause := "id AS coin_id, name AS title, kind, category, denomination, country, monetary_system, mint, mint_location_id, theme, material, grade, reference_url, purchase_date, current_value, current_value_updated_at, ai_analysis, obverse_analysis, reverse_analysis, updated_at, " +
 		"(SELECT COUNT(*) FROM coin_images WHERE coin_id = coins.id AND is_primary = true) AS primary_image_count, " +
 		"(SELECT COUNT(*) FROM coin_images WHERE coin_id = coins.id) AS image_count, " +
 		"(SELECT file_path FROM coin_images WHERE coin_id = coins.id ORDER BY is_primary DESC, CASE WHEN image_type = 'obverse' THEN 0 ELSE 1 END, id LIMIT 1) AS image_path"
@@ -109,7 +113,7 @@ func (r *HealthRepository) ListAllEligibleCoins() ([]EligibleCoinRow, error) {
 	err := r.db.Model(&models.Coin{}).
 		Where("is_wishlist = ?", false).
 		Select(
-			"id AS coin_id, name AS title, kind, category, denomination, country, monetary_system, mint, material, grade, reference_url, purchase_date, current_value, current_value_updated_at, ai_analysis, obverse_analysis, reverse_analysis, updated_at, " +
+			"id AS coin_id, name AS title, kind, category, denomination, country, monetary_system, mint, mint_location_id, theme, material, grade, reference_url, purchase_date, current_value, current_value_updated_at, ai_analysis, obverse_analysis, reverse_analysis, updated_at, " +
 				"(SELECT COUNT(*) FROM coin_images WHERE coin_id = coins.id AND is_primary = true) AS primary_image_count, " +
 				"(SELECT COUNT(*) FROM coin_images WHERE coin_id = coins.id) AS image_count",
 		).
@@ -128,7 +132,7 @@ func (r *HealthRepository) GetSingleEligibleCoin(coinID, userID uint) (*Eligible
 		Scopes(ActiveCollection(userID)).
 		Where("id = ?", coinID).
 		Select(
-			"id AS coin_id, name AS title, kind, category, denomination, country, monetary_system, mint, material, grade, reference_url, purchase_date, current_value, current_value_updated_at, ai_analysis, obverse_analysis, reverse_analysis, updated_at, " +
+			"id AS coin_id, name AS title, kind, category, denomination, country, monetary_system, mint, mint_location_id, theme, material, grade, reference_url, purchase_date, current_value, current_value_updated_at, ai_analysis, obverse_analysis, reverse_analysis, updated_at, " +
 				"(SELECT COUNT(*) FROM coin_images WHERE coin_id = coins.id AND is_primary = true) AS primary_image_count, " +
 				"(SELECT COUNT(*) FROM coin_images WHERE coin_id = coins.id) AS image_count",
 		).

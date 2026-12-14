@@ -5,14 +5,27 @@
         <p class="section-label">{{ t('admin.numistaFill.eyebrow') }}</p>
         <h2 id="numista-fill-title" class="m-0 text-xl font-medium text-heading">{{ t('admin.numistaFill.title') }}</h2>
       </div>
-      <button
-        type="button"
-        class="btn btn-secondary btn-sm focus-visible:outline-2 focus-visible:outline-gold focus-visible:outline-offset-2"
-        :disabled="loading || applying"
-        @click="load"
-      >
-        {{ t('admin.numistaFill.refresh') }}
-      </button>
+      <!-- Checking again and completing, side by side: the second once there is something to fill. -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          class="btn btn-secondary btn-sm focus-visible:outline-2 focus-visible:outline-gold focus-visible:outline-offset-2"
+          :disabled="loading || applying"
+          @click="load"
+        >
+          {{ t('admin.numistaFill.refresh') }}
+        </button>
+        <button
+          v-if="toSave && !loading"
+          type="button"
+          class="btn btn-primary btn-sm focus-visible:outline-2 focus-visible:outline-gold focus-visible:outline-offset-2"
+          :disabled="applying"
+          data-testid="numista-fill-apply"
+          @click="apply"
+        >
+          {{ applying ? t('admin.numistaFill.applying') : t('admin.numistaFill.apply', { count: toSave }) }}
+        </button>
+      </div>
     </div>
 
     <p class="mb-5 text-base text-text-secondary">{{ t('admin.numistaFill.intro') }}</p>
@@ -85,18 +98,6 @@
           <input v-model="withCorrections" type="checkbox" class="h-4 w-4 accent-[var(--accent-gold)]" :disabled="applying" data-testid="numista-fill-corrections-toggle" />
           {{ t('admin.numistaFill.correctionsToggle', { count: preview.corrections.length }) }}
         </label>
-      </div>
-
-      <div v-if="toSave" class="mt-5 flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          class="btn btn-primary focus-visible:outline-2 focus-visible:outline-gold focus-visible:outline-offset-2"
-          :disabled="applying"
-          data-testid="numista-fill-apply"
-          @click="apply"
-        >
-          {{ applying ? t('admin.numistaFill.applying') : t('admin.numistaFill.apply', { count: toSave }) }}
-        </button>
       </div>
     </template>
 

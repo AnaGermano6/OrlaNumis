@@ -6,7 +6,7 @@ import {
 } from '@/api/client'
 import type { AnthropicModel } from '@/api/client'
 import type { AppSettings } from '@/types'
-import { CATEGORIES, COIN_ERAS } from '@/types'
+import { CATEGORIES, COIN_ERAS, COIN_THEMES } from '@/types'
 import { formatOptionList } from '@/utils/options'
 import { t } from '@/i18n'
 import { loadCoinVocabulary } from '@/i18n/coinVocabulary'
@@ -57,6 +57,7 @@ export function useAdminConfig() {
     CoinCopilotResumeWindowHours: '168',
     PublicAppURL: '',
     CoinCategories: '',
+    CoinThemes: '',
     CoinEras: '',
   })
   const settingDefaults = ref<AppSettings>({
@@ -89,6 +90,7 @@ export function useAdminConfig() {
     CoinCopilotResumeWindowHours: '168',
     PublicAppURL: '',
     CoinCategories: '',
+    CoinThemes: '',
     CoinEras: '',
   })
   const settingsMsg = ref('')
@@ -148,6 +150,9 @@ export function useAdminConfig() {
       }
       if (!settings.value.CoinEras) {
         settings.value.CoinEras = formatOptionList(COIN_ERAS)
+      }
+      if (!settings.value.CoinThemes) {
+        settings.value.CoinThemes = formatOptionList(COIN_THEMES)
       }
 
       // Apply defaults for collection health snapshot settings if not set

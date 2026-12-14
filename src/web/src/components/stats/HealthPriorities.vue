@@ -50,6 +50,16 @@
       </div>
     </div>
 
+    <!-- Those without a theme or a monetary system: «Completar dados», at the end of the page, suggests one for many at once. -->
+    <p v-if="missing === 'metadata.theme'" class="mb-4 flex flex-wrap items-center gap-2 text-body text-text-secondary" data-testid="health-theme-suggestions">
+      {{ t('stats.health.themeHint') }}
+      <button type="button" class="btn btn-secondary btn-sm" @click="emit('complete-data', 'themes')">{{ t('stats.completeData.suggestThemes') }}</button>
+    </p>
+    <p v-else-if="missing === 'metadata.monetarySystem'" class="mb-4 flex flex-wrap items-center gap-2 text-body text-text-secondary" data-testid="health-monetary-suggestions">
+      {{ t('stats.health.monetarySystemHint') }}
+      <button type="button" class="btn btn-secondary btn-sm" @click="emit('complete-data', 'monetarySystems')">{{ t('stats.completeData.suggestMonetarySystems') }}</button>
+    </p>
+
     <p v-if="failed" class="m-0 text-body text-text-secondary" role="alert">{{ t('stats.health.prioritiesFailed') }}</p>
     <p v-else-if="loaded && !coins.length" class="m-0 text-body text-text-secondary" data-testid="health-priorities-empty">
       {{ dimension ? t('stats.health.allDoneDimension') : t('stats.health.allDone') }}
@@ -120,7 +130,7 @@ import { intlLocale, t, type MessageKey } from '@/i18n'
 import { withCountryFlag } from '@/utils/countryFlags'
 
 const props = defineProps<{ dimension: HealthChecklistDimension | null }>()
-const emit = defineEmits<{ 'clear-dimension': [] }>()
+const emit = defineEmits<{ 'clear-dimension': []; 'complete-data': [tab: 'themes' | 'monetarySystems'] }>()
 
 /** Coins loaded at a time. */
 const PAGE = 10
@@ -136,7 +146,8 @@ const MISSING: Record<string, MessageKey> = {
   'metadata.country': 'stats.health.missing.country',
   'metadata.monetarySystem': 'stats.health.missing.monetarySystem',
   'metadata.mint': 'stats.health.missing.mint',
-  'metadata.category': 'stats.health.missing.category',
+  'metadata.mintLocation': 'stats.health.missing.mintLocation',
+  'metadata.theme': 'stats.health.missing.theme',
   'metadata.material': 'stats.health.missing.material',
   'metadata.grade': 'stats.health.missing.grade',
   'images.any': 'stats.health.missing.noImage',
@@ -205,6 +216,8 @@ function missingLabel(item: MissingChecklistItem): string {
 // The way to fix it: the photo and the grade among the coin's fields.
 function actionLabel(item: MissingChecklistItem): string {
   if (item.key === 'metadata.grade') return t('stats.health.fix.grade')
+  if (item.key === 'metadata.mintLocation') return t('stats.health.fix.mintLocation')
+  if (item.key === 'metadata.theme') return t('stats.health.fix.theme')
   if (item.key === 'valuation.freshness') return t('stats.health.fix.update')
   switch (item.actionHint) {
     case 'upload_images': return t('stats.health.fix.photo')
@@ -273,5 +286,6 @@ watch(() => props.dimension, () => {
 })
 
 void load(1)
-defineExpose({ load: () => load(1) })
+// loaded: the first page has come (the page waits for it before going down to «Completar dados»).
+defineExpose({ load: () => load(1), loaded })
 </script>

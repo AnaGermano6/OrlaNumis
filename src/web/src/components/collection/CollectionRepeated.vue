@@ -17,8 +17,12 @@
     <!-- The coins or the banknotes, as tabs (as the wishlist's); under them, one searched for, or a country's. -->
     <AppTabs :model-value="kind" class="mb-4" :tabs="kindTabs" id-prefix="trade" :label="title" @update:model-value="choose" />
     <div :id="`trade-panel-${kind}`" role="tabpanel" :aria-labelledby="`trade-tab-${kind}`">
-      <div class="mb-4 flex flex-wrap items-center justify-end gap-3">
-        <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <!-- The gallery with only these, to change many at once (take them off the list…). -->
+        <button v-if="lists[kind].length" type="button" class="btn btn-secondary btn-sm" data-testid="trade-in-gallery" @click="openInGallery">
+          <LayoutGrid :size="14" aria-hidden="true" /> {{ t('collectionOverview.repeated.inGallery') }}
+        </button>
+        <div class="ms-auto flex w-full flex-wrap items-center gap-2 sm:w-auto">
           <SearchBar v-model="search" box class="!max-w-none w-full sm:w-64" :placeholder="t(kind === 'coin' ? 'collectionOverview.repeated.searchCoins' : 'collectionOverview.repeated.searchBanknotes')" data-testid="trade-search" />
           <select v-model="country" class="form-select !w-auto min-w-40" :aria-label="t('wishlist.filters.country')" data-testid="trade-country">
             <option value="">{{ t('wishlist.filters.allCountries') }}</option>
@@ -53,6 +57,21 @@
               <span v-if="coin.country && hasCountryFlag(coin.country)" class="mr-1.5" aria-hidden="true"><CountryFlag :country="coin.country" /></span>{{ [coin.country, yearText(coin)].filter(Boolean).join(' · ') }}
             </span>
             <span class="mt-auto flex flex-col items-end gap-1.5">
+              <!-- Offered to trade from the gallery: all its copies; the mark taken away here. -->
+              <span v-if="coin.forTrade" class="inline-flex items-center gap-1 rounded-full border border-border-accent py-0.5 pr-0.5 pl-2.5 text-chip text-gold" data-testid="repeated-offered">
+                {{ t('collectionOverview.repeated.offered') }}
+                <button
+                  type="button"
+                  class="inline-flex h-6 w-6 items-center justify-center rounded-full text-text-secondary transition-colors hover:bg-gold-glow hover:text-text-primary disabled:opacity-30"
+                  :disabled="saving === coin.id"
+                  :aria-label="t('collectionOverview.repeated.stopOffering', { name: coin.name })"
+                  :title="t('collectionOverview.repeated.stopOffering', { name: coin.name })"
+                  data-testid="repeated-stop-offering"
+                  @click="stopOffering(coin)"
+                >
+                  <X :size="12" aria-hidden="true" />
+                </button>
+              </span>
               <span class="text-chip text-text-muted" data-testid="repeated-total">{{ t('collectionOverview.repeated.total', { count: coin.quantity }) }}</span>
               <!-- One fewer, or one more, to trade (how many of it the collection has). -->
               <span class="inline-flex items-center gap-1 rounded-full border border-border-accent px-1 py-0.5" data-testid="repeated-stepper">
@@ -66,7 +85,7 @@
                 >
                   <Minus :size="14" aria-hidden="true" />
                 </button>
-                <span class="px-1 text-body font-semibold text-text-primary tabular-nums" data-testid="repeated-spare">{{ t('collectionOverview.repeated.spare', { count: coin.quantity - 1 }) }}</span>
+                <span class="px-1 text-body font-semibold text-text-primary tabular-nums" data-testid="repeated-spare">{{ t('collectionOverview.repeated.spare', { count: available(coin) }) }}</span>
                 <button
                   type="button"
                   class="inline-flex h-7 w-7 items-center justify-center rounded-full text-text-primary transition-colors hover:bg-gold-glow disabled:opacity-30"
@@ -87,20 +106,24 @@
 </template>
 
 <script setup lang="ts">
-// The trade list: the coins and the banknotes held more than once, most
-// copies first, each with how many there are and how many are left to
-// trade, which − and + change (the quantity the collection has; one left
-// with none to trade stays here until the page is opened again). A coin
-// searched for or a country's; the list copied as text, or shared as a file.
+// The trade list: the coins and the banknotes held more than once, and
+// those offered to trade from the galleries (all their copies), most copies
+// first, each with how many there are and how many are left to trade, which
+// − and + change (the quantity the collection has; one left with none to
+// trade, or no longer offered, stays here until the page is opened again).
+// A coin searched for or a country's; the list copied as text, or shared as
+// a file.
 import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { RouterLink } from 'vue-router'
-import { Banknote, Coins, Copy, Minus, Plus, Share2 } from 'lucide-vue-next'
+import { Banknote, Coins, Copy, LayoutGrid, Minus, Plus, Share2, X } from 'lucide-vue-next'
 import AppTabs from '@/components/AppTabs.vue'
-import { getCoins, updateCoinQuantity } from '@/api/client'
+import { bulkAction, getCoins, updateCoinQuantity } from '@/api/client'
 import AuthenticatedImage from '@/components/AuthenticatedImage.vue'
 import CountryFlag from '@/components/CountryFlag.vue'
 import SearchBar from '@/components/SearchBar.vue'
 import ClearFiltersButton from '@/components/ui/ClearFiltersButton.vue'
+import { useOpenGallery } from '@/composables/useOpenGallery'
 import { useToast } from '@/composables/useToast'
 import { intlLocale, t } from '@/i18n'
 import type { Coin } from '@/types'
@@ -133,6 +156,15 @@ const country = ref('')
 /** The coin whose quantity is being saved. */
 const saving = ref<number | null>(null)
 
+const openGallery = useOpenGallery()
+const router = useRouter()
+
+// The coin gallery, or the banknotes', showing only those on the list.
+function openInGallery() {
+  if (kind.value === 'coin') openGallery({ trade: true })
+  else void router.push({ name: 'banknotes', query: { trade: 'true' } })
+}
+
 function choose(option: Kind) {
   kind.value = option
   country.value = ''
@@ -161,6 +193,26 @@ function yearText(coin: Coin): string {
   return coin.year != null ? formatNumistaYear(coin.year) : coin.dateRange ?? ''
 }
 
+// How many of a coin there are to trade: all of them when it is offered,
+// otherwise its copies beyond the first.
+function available(coin: Coin): number {
+  return coin.forTrade ? Math.max(coin.quantity, 1) : Math.max(coin.quantity - 1, 0)
+}
+
+// No longer offered to trade (its copies beyond the first still are).
+async function stopOffering(coin: Coin) {
+  if (saving.value === coin.id) return
+  saving.value = coin.id
+  try {
+    await bulkAction([coin.id], 'trade', { value: 'false' })
+    coin.forTrade = false
+  } catch {
+    showToast(t('collectionOverview.repeated.stopFailed'), 'error')
+  } finally {
+    saving.value = null
+  }
+}
+
 // One more, or one fewer, of the coin: its quantity saved, nothing else.
 async function change(coin: Coin, by: number) {
   const quantity = coin.quantity + by
@@ -178,7 +230,7 @@ async function change(coin: Coin, by: number) {
 
 // The list shown, as lines of text to paste in a message.
 async function copy() {
-  const lines = shown.value.map((coin) => `• ${coin.name}${[coin.country, yearText(coin)].filter(Boolean).length ? ` (${[coin.country, yearText(coin)].filter(Boolean).join(', ')})` : ''}: ${t('collectionOverview.repeated.spare', { count: coin.quantity - 1 })}`)
+  const lines = shown.value.map((coin) => `• ${coin.name}${[coin.country, yearText(coin)].filter(Boolean).length ? ` (${[coin.country, yearText(coin)].filter(Boolean).join(', ')})` : ''}: ${t('collectionOverview.repeated.spare', { count: available(coin) })}`)
   const text = [t(kind.value === 'coin' ? 'collectionOverview.repeated.copyCoins' : 'collectionOverview.repeated.copyBanknotes'), ...lines].join('\n')
   try {
     await navigator.clipboard.writeText(text)
@@ -192,10 +244,25 @@ async function copy() {
 const canCopy = computed(() => shown.value.length > 0)
 defineExpose({ copy, canCopy })
 
+// Every coin (or banknote) on the list, page after page of 100: the search,
+// the countries and the text copied cover all of them.
+const PAGE_SIZE = 100
+const MAX_PAGES = 50
+async function loadAll(option: Kind): Promise<Coin[]> {
+  const all: Coin[] = []
+  for (let page = 1; page <= MAX_PAGES; page += 1) {
+    const { data } = await getCoins({ kind: option, trade: 'true', wishlist: 'false', sort: 'quantity', order: 'desc', page, limit: PAGE_SIZE })
+    const coins = data.coins ?? []
+    all.push(...coins)
+    if (coins.length < PAGE_SIZE || all.length >= data.total) break
+  }
+  return all
+}
+
 onMounted(async () => {
   try {
-    const [coins, banknotes] = await Promise.all(KINDS.map((option) => getCoins({ kind: option, repeated: 'true', wishlist: 'false', sort: 'quantity', order: 'desc', limit: 100 })))
-    lists.value = { coin: coins!.data.coins, banknote: banknotes!.data.coins }
+    const [coins, banknotes] = await Promise.all(KINDS.map(loadAll))
+    lists.value = { coin: coins!, banknote: banknotes! }
     // Banknotes only: their tab first.
     if (!lists.value.coin.length && lists.value.banknote.length) kind.value = 'banknote'
   } catch {

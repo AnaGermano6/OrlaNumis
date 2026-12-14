@@ -5,8 +5,10 @@
   </div>
 
   <template v-else-if="coins.length">
-    <div v-if="selectMode" class="mb-3 flex items-center gap-2">
-      <button class="btn btn-sm btn-secondary" @click="$emit('select-all')">{{ t('collection.selectAll') }}</button>
+    <!-- The coins shown, or (more than a page) every coin the search finds. -->
+    <div v-if="selectMode" class="mb-3 flex flex-wrap items-center gap-2">
+      <button class="btn btn-sm btn-secondary" @click="$emit('select-all')">{{ total > coins.length ? t('collection.selectPage') : t('collection.selectAll') }}</button>
+      <button v-if="total > coins.length" class="btn btn-sm btn-secondary" :disabled="selectingSearch" data-testid="gallery-select-search" @click="$emit('select-search')">{{ t('collection.selectSearch', { count: total }) }}</button>
       <button class="btn btn-sm btn-secondary" @click="$emit('deselect-all')">{{ t('collection.deselectAll') }}</button>
       <span class="ml-2 text-body text-text-secondary">{{ t('collection.selectedCount', { count: selectedCount }) }}</span>
     </div>
@@ -82,7 +84,9 @@ const props = withDefaults(defineProps<{
   layout?: 'grid' | 'list'
   /** The grouped view hit the load limit and shows part of the collection. */
   truncated?: boolean
-}>(), { groupBy: 'none', layout: 'grid', truncated: false })
+  /** Every coin of the search is being selected. */
+  selectingSearch?: boolean
+}>(), { groupBy: 'none', layout: 'grid', truncated: false, selectingSearch: false })
 
 const groups = computed(() => groupCoins(props.coins, props.groupBy))
 
@@ -98,6 +102,7 @@ watch(groups, (value) => {
 
 defineEmits<{
   'select-all': []
+  'select-search': []
   'deselect-all': []
   'toggle-coin-select': [coinId: number]
   'page-change': [page: number]

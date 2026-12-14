@@ -336,7 +336,7 @@ const DEEP_HANDOFF_OUTCOMES = new Set([
     'copilot_disabled', 'attribution_disabled', 'model_unsupported', 'job_at_capacity',
     'queue_full', 'result_missing', 'result_expired', 'stale', 'cancelled',
   ])
-  const DEEP_HANDOFF_PROVIDERS = new Set(['numista', 'ngc', 'rpc'])
+  const DEEP_HANDOFF_PROVIDERS = new Set(['numista', 'ngc'])
   const DEEP_HANDOFF_COVERAGE = new Set([
     'pending', 'running', 'contributed', 'no_match', 'failed', 'timed_out',
     'skipped', 'not_automated', 'unavailable',

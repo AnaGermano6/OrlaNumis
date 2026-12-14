@@ -25,7 +25,6 @@ No analysis result writes to a coin or intake draft automatically.
 | Image model | Observes coin faces and normalizes visible evidence | Uses the configured Anthropic or Ollama model |
 | Numista | Catalog candidates through configured API access | Subject to Numista API terms and quotas |
 | NGC | Certification extraction and official verification link | No automated NGC data API or scraping |
-| RPC | Not automated | Paused: no supported API or downloadable corpus is available; no RPC images or data are ingested |
 
 Numista is the only automated reference provider.
 
@@ -57,8 +56,6 @@ off.
 
 Admins can also configure worker count, per-user concurrency, queue depth,
 timeout, retention, provider count, and provider call budgets.
-
-`DeepIdentificationRPCEnabled` remains false and does not make RPC automatable.
 
 Admins can inspect redacted operational metrics beside these settings: terminal
 job counts, partial-success rate, p50/p95 job and provider latency, exact

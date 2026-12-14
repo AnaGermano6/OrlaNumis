@@ -133,61 +133,18 @@
         </form>
       </div>
     </section>
-
-    <section class="mt-8 border-t border-border-subtle pt-8" aria-labelledby="migration-heading">
-      <div class="mb-2 flex items-center gap-2">
-        <Database :size="20" />
-        <h3 id="migration-heading" class="m-0 text-base font-medium text-text-secondary">{{ t('settings.data.migrationTitle') }}</h3>
-      </div>
-      <p class="text-sm text-text-muted">
-        {{ t('settings.data.migrationIntro') }}
-      </p>
-      
-      <button
-        class="btn btn-primary mt-4 inline-flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-gold focus-visible:outline-offset-2"
-        :disabled="migrationRunning"
-        @click="handleMigrate"
-      >
-        <RefreshCw :size="16" :class="migrationRunning ? 'animate-spin' : ''" />
-        {{ migrationRunning ? t('settings.data.migrating') : t('settings.data.runMigration') }}
-      </button>
-
-      <div v-if="migrationResult" class="mt-6 rounded-sm border border-border-subtle bg-input p-4">
-        <div class="grid grid-cols-1 gap-3 md:grid-cols-3 md:gap-4">
-          <div class="flex flex-col gap-[0.35rem] text-center">
-            <span class="text-label font-semibold uppercase tracking-[0.08em] text-text-muted">{{ t('settings.data.succeeded') }}</span>
-            <span class="text-xl font-semibold text-gold">{{ migrationResult.succeeded }}</span>
-          </div>
-          <div class="flex flex-col gap-[0.35rem] text-center">
-            <span class="text-label font-semibold uppercase tracking-[0.08em] text-text-muted">{{ t('settings.data.skipped') }}</span>
-            <span class="text-xl font-semibold text-text-secondary">{{ migrationResult.skipped }}</span>
-          </div>
-          <div class="flex flex-col gap-[0.35rem] text-center">
-            <span class="text-label font-semibold uppercase tracking-[0.08em] text-text-muted">{{ t('settings.data.failed') }}</span>
-            <span class="text-xl font-semibold text-warning">{{ migrationResult.failed }}</span>
-          </div>
-        </div>
-        <p v-if="migrationResult.message" class="mt-3 border-t border-border-subtle pt-3 text-center text-body text-text-secondary">
-          {{ migrationResult.message }}
-        </p>
-      </div>
-
-      <p v-if="migrationError" class="mt-1 text-body text-byzantine">{{ migrationError }}</p>
-    </section>
   </section>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted, reactive } from 'vue'
-import { Database, RefreshCw } from 'lucide-vue-next'
 import {
   getMintLocations, createMintLocation, updateMintLocation, deleteMintLocation,
-  migrateLegacyReferences,
   type MintLocationInput,
   type MintLocationsResponse,
 } from '@/api/client'
 import { useDialog } from '@/composables/useDialog'
-import type { MintLocation, LegacyMigrationResult } from '@/types'
+import type { MintLocation } from '@/types'
 import { t } from '@/i18n'
 
 const { showConfirm } = useDialog()
@@ -330,26 +287,6 @@ async function handleDeleteMintLocation(location: MintLocation) {
     mintLocationError.value = apiErrorText(error, t('settings.data.deleteMintFailed'))
   } finally {
     deletingMintLocationId.value = null
-  }
-}
-
-// Migration
-const migrationRunning = ref(false)
-const migrationResult = ref<LegacyMigrationResult | null>(null)
-const migrationError = ref('')
-
-async function handleMigrate() {
-  migrationRunning.value = true
-  migrationError.value = ''
-  migrationResult.value = null
-  
-  try {
-    const res = await migrateLegacyReferences()
-    migrationResult.value = res.data
-  } catch (error: unknown) {
-    migrationError.value = apiErrorText(error, t('settings.data.migrationFailed'))
-  } finally {
-    migrationRunning.value = false
   }
 }
 

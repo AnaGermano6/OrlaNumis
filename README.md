@@ -27,7 +27,7 @@ Orla Numis is based on [Aurearia](https://github.com/briandenicola/Aurearia) by 
 - **Coin gallery** with search and filters by face value, country (the countries that no longer exist, all or one), period, coin type, presentation, rarity and set; grouping by country, period, year, rarity or presentation; grid or list; every filter cleared at once.
 - **Banknotes** with their own form and gallery, and a **collection overview** with the totals, the new releases (the euro's €2 coins, the mints' collector coins and the commemoratives outside the euro) and the duplicates to trade.
 - **Coin details**: numismatic fields, quantity, images, structured catalog references, Numista market value, sets and timeline.
-- **Official photos** from the ECB, INCM, Monnaie de Paris and Münze Österreich, for a coin added or from its page. The catalogue's coins from Numista show its thumbnails, where the browser can.
+- **Official photos** from the ECB, INCM, Monnaie de Paris and Münze Österreich, for a coin added or from its page. The catalogue's coins from Numista show its thumbnails, where the browser can. A coin's or banknote's page also takes a photo of your own for each side, from the computer or from a link to one found on the net (the link goes in its notes).
 
 ### ➕ Adding coins
 - From the **Numista catalog**, manually, or with **AI Assist Mode** from photos.
@@ -110,6 +110,7 @@ task up-all      # API + web + Python agent (:8081)
 task check:go      # Go build, vet, gofmt and tests
 task check:web     # lint, type-check, tests and build of the web app
 task check:agent   # Ruff and pytest of the agent
+task test:agent:docker  # the same in Docker, with no Python set up here
 task check         # all of the above plus the OpenAPI snapshot
 ```
 

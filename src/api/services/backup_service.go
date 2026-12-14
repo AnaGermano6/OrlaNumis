@@ -38,11 +38,14 @@ const (
 	backupFormat        = "aurearia-backup"
 	backupFormatVersion = 1
 	backupManifestName  = "manifest.json"
-	backupDatabaseName  = "database/ancientcoins.db"
-	backupUploadsPrefix = "uploads/"
-	backupTimeLayout    = "2006-01-02-150405"
-	defaultBackupKeep   = 7
-	maxBackupKeep       = 365
+	backupDatabaseName  = "database/orlanumis.db"
+	// legacyBackupDatabaseName is the database in a backup made by an older
+	// version; such a backup is restored as well.
+	legacyBackupDatabaseName = "database/ancientcoins.db"
+	backupUploadsPrefix      = "uploads/"
+	backupTimeLayout         = "2006-01-02-150405"
+	defaultBackupKeep        = 7
+	maxBackupKeep            = 365
 	// restorePendingDir, next to the database, holds a backup to restore at
 	// the next start: backup.zip, then request.json once it is complete.
 	restorePendingDir   = "restore-pending"
@@ -195,7 +198,7 @@ func (s *BackupService) create(kind string) (info BackupInfo, err error) {
 		return BackupInfo{}, err
 	}
 	defer os.RemoveAll(tmp)
-	snapshot := filepath.Join(tmp, "ancientcoins.db")
+	snapshot := filepath.Join(tmp, "orlanumis.db")
 	if err := s.repo.Snapshot(snapshot); err != nil {
 		return BackupInfo{}, fmt.Errorf("copying the database: %w", err)
 	}
@@ -503,7 +506,7 @@ func (s *BackupService) validate(zipPath string) (BackupManifest, error) {
 	for _, file := range zr.File {
 		switch {
 		case file.Name == backupManifestName:
-		case file.Name == backupDatabaseName:
+		case file.Name == backupDatabaseName || file.Name == legacyBackupDatabaseName:
 			database = file
 		case strings.HasSuffix(file.Name, "/"):
 			// A folder entry, as some zip tools add.
@@ -521,7 +524,7 @@ func (s *BackupService) validate(zipPath string) (BackupManifest, error) {
 		return manifest, err
 	}
 	defer os.RemoveAll(tmp)
-	extracted := filepath.Join(tmp, "ancientcoins.db")
+	extracted := filepath.Join(tmp, "orlanumis.db")
 	if err := extractZipFile(database, extracted); err != nil {
 		return manifest, fmt.Errorf("reading the database: %w", err)
 	}
@@ -724,7 +727,7 @@ func applyRestore(zipPath, dbPath, uploadDir string) error {
 	hasDatabase := false
 	for _, file := range zr.File {
 		switch {
-		case file.Name == backupDatabaseName:
+		case file.Name == backupDatabaseName || file.Name == legacyBackupDatabaseName:
 			if err := extractZipFile(file, restoredDB); err != nil {
 				return fmt.Errorf("unpacking the database: %w", err)
 			}

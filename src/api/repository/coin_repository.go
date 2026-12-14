@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -15,11 +16,14 @@ type CoinListFilters struct {
 	// Kind keeps the coins or the banknotes; every item when "".
 	Kind     string
 	Category string
-	Era      string
-	Country  string
+	// Theme keeps the coins of one theme.
+	Theme   string
+	Era     string
+	Country string
 	// Period keeps the coins of one period ("República Portuguesa 1986–2001").
 	Period string
-	// Denomination keeps the coins of one face value, as written ("2 euro").
+	// Denomination keeps the coins of one face value, however each writes
+	// it ("2 euro" keeps "2 Euros" too).
 	Denomination string
 	// Countries, when not nil, keeps only coins of these countries (none
 	// when empty), e.g. the collection's extinct countries.
@@ -29,6 +33,9 @@ type CoinListFilters struct {
 	IDs []uint
 	// Repeated keeps the coins held more than once (a quantity above one).
 	Repeated bool
+	// Trade keeps the coins on the trade list: held more than once, or
+	// offered to trade (ForTrade).
+	Trade bool
 	// Ungraded keeps the coins without a grade.
 	Ungraded bool
 	// Year, when not nil, keeps the coins of that year.
@@ -60,6 +67,15 @@ type OwnedCoinFilters struct {
 type CategoryCount struct {
 	Category string `json:"category"`
 	Count    int64  `json:"count"`
+}
+
+// ThemeCount holds a theme and its coin count.
+type ThemeCount struct {
+	Theme string `json:"theme" example:"Sport"`
+	Count int64  `json:"count" example:"12"`
+	// Coins and Banknotes split Count by kind (in the statistics only).
+	Coins     int64 `json:"coins,omitempty"`
+	Banknotes int64 `json:"banknotes,omitempty"`
 }
 
 // MaterialCount holds a material name and its coin count.
@@ -122,9 +138,14 @@ type CollectionStats struct {
 	TotalCoins    int64           `json:"totalCoins"`
 	TotalWishlist int64           `json:"totalWishlist"`
 	ByCategory    []CategoryCount `json:"byCategory"`
-	ByMaterial    []MaterialCount `json:"byMaterial"`
-	ByGrade       []GradeCount    `json:"byGrade"`
-	ByEra         []EraCount      `json:"byEra"`
+	// ByTheme counts the coins of each theme (those without one left out).
+	ByTheme    []ThemeCount    `json:"byTheme"`
+	ByMaterial []MaterialCount `json:"byMaterial"`
+	ByGrade    []GradeCount    `json:"byGrade"`
+	ByEra      []EraCount      `json:"byEra"`
+	// ByPeriod counts the coins of each period of each country, most first
+	// (banknotes have none).
+	ByPeriod []CountryPeriodCount `json:"byPeriod"`
 	// ByMonetarySystem counts the coins of each monetary system, most first.
 	ByMonetarySystem []MonetarySystemCount `json:"byMonetarySystem"`
 	ByRuler          []RulerCount          `json:"byRuler"`
@@ -144,11 +165,22 @@ type DecadeCount struct {
 	Count  int64 `json:"count" example:"75"`
 }
 
-// DistributionCell holds a single cell in the era × category heat map.
+// CountryPeriodCount is how many coins a period of a country has.
+type CountryPeriodCount struct {
+	Country string `json:"country" example:"Portugal"`
+	Period  string `json:"period" example:"República Portuguesa 1986–2001"`
+	Count   int64  `json:"count" example:"48"`
+}
+
+// DistributionCell holds a single cell in the era × theme heat map, or the
+// period × theme one: then Era is empty, and Period and its Country say the
+// row.
 type DistributionCell struct {
-	Era      string `json:"era"`
-	Category string `json:"category"`
-	Count    int    `json:"count"`
+	Era     string `json:"era"`
+	Period  string `json:"period,omitempty"`
+	Country string `json:"country,omitempty"`
+	Theme   string `json:"theme"`
+	Count   int    `json:"count"`
 }
 
 // CoinRepository encapsulates all coin-related database operations.
@@ -214,7 +246,9 @@ var ownedMissingFieldConditions = map[string]string{
 	"denomination":  "denomination = ''",
 	"ruler":         "ruler = ''",
 	"era":           "era = ''",
+	"theme":         "theme = ''",
 	"mint":          "mint = ''",
+	"mintLocation":  "mint_location_id IS NULL",
 	"material":      "material = '' OR material = 'Other'",
 	"weightGrams":   "weight_grams IS NULL OR weight_grams <= 0",
 	"diameterMm":    "diameter_mm IS NULL OR diameter_mm <= 0",
@@ -244,11 +278,16 @@ var searchFields = []string{
 }
 
 // List returns a paginated, filtered list of coins for a user.
-func (r *CoinRepository) List(userID uint, filters CoinListFilters) ([]models.Coin, int64, error) {
-	query := r.db.Scopes(OwnedBy(userID), OfKind(filters.Kind)).Preload("Images").Preload("Sets").Preload("References").Preload("MintLocation")
+// listQuery is the user's coins the filters keep (not paged or sorted),
+// shared by List and ListIDs.
+func (r *CoinRepository) listQuery(userID uint, filters CoinListFilters) (*gorm.DB, error) {
+	query := r.db.Model(&models.Coin{}).Scopes(OwnedBy(userID), OfKind(filters.Kind))
 
 	if filters.Category != "" {
 		query = query.Where("category = ?", filters.Category)
+	}
+	if filters.Theme != "" {
+		query = query.Where("theme = ?", filters.Theme)
 	}
 	if filters.IDs != nil {
 		if len(filters.IDs) == 0 {
@@ -271,13 +310,20 @@ func (r *CoinRepository) List(userID uint, filters CoinListFilters) ([]models.Co
 		query = query.Where("period = ?", filters.Period)
 	}
 	if denomination := strings.TrimSpace(filters.Denomination); denomination != "" {
-		query = query.Where("TRIM(denomination) = ?", denomination)
+		written, err := r.denominationsWrittenAs(userID, filters.Kind, denomination)
+		if err != nil {
+			return nil, err
+		}
+		query = query.Where("TRIM(denomination) IN ?", written)
 	}
 	if filters.Presentation != "" {
 		query = query.Where("presentation = ?", filters.Presentation)
 	}
 	if filters.Repeated {
 		query = query.Where("quantity > 1")
+	}
+	if filters.Trade {
+		query = query.Where(tradeListSQL)
 	}
 	if filters.Ungraded {
 		query = query.Where("TRIM(COALESCE(grade, '')) = ''")
@@ -305,6 +351,16 @@ func (r *CoinRepository) List(userID uint, filters CoinListFilters) ([]models.Co
 		}
 		query = query.Where(sub)
 	}
+
+	return query, nil
+}
+
+func (r *CoinRepository) List(userID uint, filters CoinListFilters) ([]models.Coin, int64, error) {
+	query, err := r.listQuery(userID, filters)
+	if err != nil {
+		return nil, 0, err
+	}
+	query = query.Preload("Images").Preload("Sets").Preload("References").Preload("MintLocation")
 
 	var total int64
 	if err := query.Model(&models.Coin{}).Count(&total).Error; err != nil {
@@ -360,6 +416,23 @@ func (r *CoinRepository) List(userID uint, filters CoinListFilters) ([]models.Co
 		return nil, 0, err
 	}
 	return coins, total, nil
+}
+
+// ListIDs is the ids of the user's coins the filters keep (the first limit
+// of them, by id), and how many there are in all: to select every coin a
+// search finds, not only one page.
+func (r *CoinRepository) ListIDs(userID uint, filters CoinListFilters, limit int) ([]uint, int64, error) {
+	query, err := r.listQuery(userID, filters)
+	if err != nil {
+		return nil, 0, err
+	}
+	var total int64
+	if err := query.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	ids := []uint{}
+	err = query.Order("coins.id").Limit(limit).Pluck("coins.id", &ids).Error
+	return ids, total, err
 }
 
 // FindByID returns a single coin owned by the user, with images preloaded.
@@ -440,8 +513,44 @@ func (r *CoinRepository) TopOwnedByCurrentValue(userID uint, limit int) ([]model
 	return coins, err
 }
 
-// Create inserts a new coin and returns it with images preloaded.
+// ListWithoutTheme lists userID's collection items (coins and banknotes, not
+// the wishlist) that have no theme, with what tells one: the name, face
+// value and sides' descriptions; oldest first.
+func (r *CoinRepository) ListWithoutTheme(userID uint) ([]models.Coin, error) {
+	var coins []models.Coin
+	err := r.db.Model(&models.Coin{}).
+		Scopes(ActiveCollection(userID)).
+		Select("id", "kind", "name", "denomination", "country", "year", "theme", "obverse_description", "reverse_description").
+		Where("TRIM(COALESCE(theme, '')) = ''").
+		Order("id").
+		Find(&coins).Error
+	return coins, err
+}
+
+// ListForMonetarySystems lists the user's collection (not the wishlist),
+// with what a monetary system is told by: its country, year, face value and
+// Numista link, to suggest one to the items that have none.
+func (r *CoinRepository) ListForMonetarySystems(userID uint) ([]models.Coin, error) {
+	var coins []models.Coin
+	err := r.db.Model(&models.Coin{}).
+		Scopes(ActiveCollection(userID)).
+		Select("id", "kind", "name", "denomination", "country", "year", "monetary_system").
+		Preload("References").
+		Order("id").
+		Find(&coins).Error
+	return coins, err
+}
+
+// Create inserts a new coin, its face value and mint written the way the
+// user's other items write them and linked to the mint location its mint
+// names, and returns it with images preloaded.
 func (r *CoinRepository) Create(coin *models.Coin) error {
+	if err := writeSpellingsLikeOthers(r.db, coin); err != nil {
+		return err
+	}
+	if err := linkMintLocation(r.db, coin); err != nil {
+		return err
+	}
 	if err := r.db.Omit("References").Create(coin).Error; err != nil {
 		return err
 	}
@@ -452,7 +561,55 @@ func (r *CoinRepository) Create(coin *models.Coin) error {
 // Update applies a scalar patch to an existing coin and reloads read associations.
 // When selectFields are supplied, only those fields are persisted, including
 // explicit zero values; relationship changes stay on their dedicated paths.
+// A face value or mint it sets is written the way the user's other items
+// write it, and a mint written with no mint location is linked to the one
+// it names.
 func (r *CoinRepository) Update(existing *models.Coin, updates *models.Coin, selectFields ...string) error {
+	writes := func(field string) bool {
+		if len(selectFields) == 0 {
+			return true
+		}
+		for _, selected := range selectFields {
+			if strings.EqualFold(selected, field) {
+				return true
+			}
+		}
+		return false
+	}
+	// Without selectFields only the fields that are set are saved.
+	for _, rule := range spellingRules {
+		value := rule.of(updates)
+		if !writes(rule.field) || (len(selectFields) == 0 && *value == "") {
+			continue
+		}
+		written, err := writtenLikeOthers(r.db, rule, existing.UserID, *value, existing.ID)
+		if err != nil {
+			return err
+		}
+		*value = written
+	}
+	if writes("Mint") && updates.Mint != "" {
+		location := existing.MintLocationID
+		if writes("MintLocationID") && (len(selectFields) > 0 || updates.MintLocationID != nil) {
+			location = updates.MintLocationID
+		}
+		country := existing.Country
+		if writes("Country") && updates.Country != "" {
+			country = updates.Country
+		}
+		if location == nil {
+			linked := models.Coin{UserID: existing.UserID, Mint: updates.Mint, Country: country}
+			if err := linkMintLocation(r.db, &linked); err != nil {
+				return err
+			}
+			if linked.MintLocationID != nil {
+				updates.MintLocationID = linked.MintLocationID
+				if len(selectFields) > 0 && !writes("MintLocationID") {
+					selectFields = append(selectFields, "MintLocationID")
+				}
+			}
+		}
+	}
 	// Relationship changes are managed through dedicated tag/set methods.
 	// Coin sets require explicit membership writes because AddedAt is NOT NULL.
 	query := omitCoinRelationships(r.db.Model(existing))
@@ -467,6 +624,11 @@ func (r *CoinRepository) Update(existing *models.Coin, updates *models.Coin, sel
 
 // UpdateField updates one explicit column without syncing loaded associations.
 func (r *CoinRepository) UpdateField(coin *models.Coin, field string, value interface{}) error {
+	columns := map[string]any{field: value}
+	if err := writeColumnsSpellings(r.db, coin, columns); err != nil {
+		return err
+	}
+	value = columns[field]
 	if err := omitCoinRelationships(r.db.Model(coin)).Update(field, value).Error; err != nil {
 		return err
 	}
@@ -475,6 +637,9 @@ func (r *CoinRepository) UpdateField(coin *models.Coin, field string, value inte
 
 // UpdateFields updates multiple explicit columns, including zero/nil values, without syncing loaded associations.
 func (r *CoinRepository) UpdateFields(coin *models.Coin, updates map[string]interface{}) error {
+	if err := writeColumnsSpellings(r.db, coin, updates); err != nil {
+		return err
+	}
 	if err := omitCoinRelationships(r.db.Model(coin)).Updates(updates).Error; err != nil {
 		return err
 	}
@@ -569,6 +734,14 @@ func (r *CoinRepository) GetStats(userID uint) (*CollectionStats, error) {
 		Scan(&stats.ByCategory)
 
 	r.db.Model(&models.Coin{}).
+		Select("theme, count(*) as count, "+
+			"SUM(CASE WHEN kind = ? THEN 1 ELSE 0 END) AS banknotes, "+
+			"SUM(CASE WHEN kind = ? THEN 0 ELSE 1 END) AS coins", models.CoinKindBanknote, models.CoinKindBanknote).
+		Where("user_id = ? AND is_wishlist = ? AND theme <> ''", userID, false).
+		Group("theme").Order("count DESC, theme").
+		Scan(&stats.ByTheme)
+
+	r.db.Model(&models.Coin{}).
 		Select("material, count(*) as count").
 		Scopes(active).Group("material").
 		Scan(&stats.ByMaterial)
@@ -586,6 +759,12 @@ func (r *CoinRepository) GetStats(userID uint) (*CollectionStats, error) {
 		Where("user_id = ? AND is_wishlist = ? AND era != ''", userID, false).
 		Group("era").Order("count DESC").
 		Scan(&stats.ByEra)
+
+	r.db.Model(&models.Coin{}).
+		Select("country, period, count(*) as count").
+		Where("user_id = ? AND is_wishlist = ? AND period != ''", userID, false).
+		Group("country, period").Order("count DESC, country, period").
+		Scan(&stats.ByPeriod)
 
 	r.db.Model(&models.Coin{}).
 		Select("monetary_system, count(*) as count").
@@ -656,14 +835,87 @@ func (r *CoinRepository) CollectionMetalRows(userID uint) ([]CoinMetalRow, error
 	return rows, err
 }
 
-// GetDistribution returns era × category cross-tabulation counts for the heat map.
+// GetPeriodDistribution returns period × theme counts for the heat map:
+// each period of each country with the themes of its coins.
+func (r *CoinRepository) GetPeriodDistribution(userID uint) ([]DistributionCell, error) {
+	var cells []DistributionCell
+	err := r.db.Model(&models.Coin{}).
+		Select("country, period, theme, COUNT(*) as count").
+		Where("user_id = ? AND is_wishlist = ? AND period != '' AND theme != ''", userID, false).
+		Group("country, period, theme").
+		Order("country, period, theme").
+		Scan(&cells).Error
+	return cells, err
+}
+
+// bulkColumns are the columns BulkSetColumn may set.
+var bulkColumns = map[string]bool{"grade": true, "theme": true, "rarity": true, "presentation": true, "monetary_system": true}
+
+// BulkSetColumn sets one column (the grade, theme, rarity, presentation or monetary system) of the user's coins
+// among coinIDs to value, and returns how many changed: a coin that has it
+// already, or is another user's, is left alone.
+func (r *CoinRepository) BulkSetColumn(coinIDs []uint, userID uint, column, value string) (int64, error) {
+	if !bulkColumns[column] {
+		return 0, fmt.Errorf("column %q cannot be set in bulk", column)
+	}
+	result := r.db.Model(&models.Coin{}).
+		Where("id IN ? AND user_id = ? AND COALESCE("+column+", '') <> ?", coinIDs, userID, value).
+		Update(column, value)
+	return result.RowsAffected, result.Error
+}
+
+// BulkColumnValues reads one column bulk actions set (see bulkColumns, or
+// "for_trade", as "true" or "false") of the user's coins among coinIDs, by
+// coin id; another user's coins are left out.
+func (r *CoinRepository) BulkColumnValues(coinIDs []uint, userID uint, column string) (map[uint]string, error) {
+	values := make(map[uint]string, len(coinIDs))
+	if len(coinIDs) == 0 {
+		return values, nil
+	}
+	query := r.db.Model(&models.Coin{}).Where("id IN ? AND user_id = ?", coinIDs, userID)
+	if column == "for_trade" {
+		var rows []struct {
+			ID       uint
+			ForTrade bool
+		}
+		err := query.Select("id, for_trade").Scan(&rows).Error
+		for _, row := range rows {
+			values[row.ID] = fmt.Sprint(row.ForTrade)
+		}
+		return values, err
+	}
+	if !bulkColumns[column] {
+		return nil, fmt.Errorf("column %q cannot be set in bulk", column)
+	}
+	var rows []struct {
+		ID    uint
+		Value string
+	}
+	err := query.Select("id, COALESCE(" + column + ", '') AS value").Scan(&rows).Error
+	for _, row := range rows {
+		values[row.ID] = row.Value
+	}
+	return values, err
+}
+
+// BulkSetForTrade offers the user's collection coins among coinIDs to trade
+// (or stops offering them), and returns how many changed: a coin already so,
+// another user's, or on the wishlist is left alone.
+func (r *CoinRepository) BulkSetForTrade(coinIDs []uint, userID uint, forTrade bool) (int64, error) {
+	result := r.db.Model(&models.Coin{}).
+		Where("id IN ? AND user_id = ? AND is_wishlist = ? AND for_trade <> ?", coinIDs, userID, false, forTrade).
+		Update("for_trade", forTrade)
+	return result.RowsAffected, result.Error
+}
+
+// GetDistribution returns era × theme cross-tabulation counts for the heat map.
 func (r *CoinRepository) GetDistribution(userID uint) ([]DistributionCell, error) {
 	var cells []DistributionCell
 	err := r.db.Model(&models.Coin{}).
-		Select("era, category, COUNT(*) as count").
-		Where("user_id = ? AND is_wishlist = ? AND era != '' AND category != ''", userID, false).
-		Group("era, category").
-		Order("era, category").
+		Select("era, theme, COUNT(*) as count").
+		Where("user_id = ? AND is_wishlist = ? AND era != '' AND theme != ''", userID, false).
+		Group("era, theme").
+		Order("era, theme").
 		Scan(&cells).Error
 	return cells, err
 }
@@ -787,13 +1039,18 @@ func (r *CoinRepository) FindMissingCountryWithNumista(userID, coinID uint, limi
 	return coins, total, err
 }
 
+// tradeListSQL keeps the coins on the trade list: held more than once, or
+// offered to trade.
+const tradeListSQL = "(quantity > 1 OR for_trade = 1)"
+
 // ShareListCoins lists, with their photos and references, a user's coins
-// and banknotes held more than once (to trade), or those on the wishlist.
+// and banknotes on the trade list (held more than once, or offered to
+// trade), or those on the wishlist.
 func (r *CoinRepository) ShareListCoins(userID uint, wishlist bool) ([]models.Coin, error) {
 	coins := []models.Coin{}
 	query := r.db.Scopes(OwnedBy(userID)).Where("is_wishlist = ?", wishlist)
 	if !wishlist {
-		query = query.Where("quantity > 1")
+		query = query.Where(tradeListSQL)
 	}
 	err := query.Preload("Images").Preload("References").Order("id").Find(&coins).Error
 	return coins, err
@@ -825,6 +1082,21 @@ func (r *CoinRepository) UpdateCoinFields(userID uint, fields map[uint]map[strin
 		for coinID, columns := range fields {
 			if len(columns) == 0 {
 				continue
+			}
+			_, denomination := columns["denomination"]
+			_, mint := columns["mint"]
+			if denomination || mint {
+				coin := models.Coin{}
+				err := tx.Select("id", "user_id").Scopes(OwnedByID(coinID, userID)).First(&coin).Error
+				if errors.Is(err, gorm.ErrRecordNotFound) {
+					continue
+				}
+				if err != nil {
+					return err
+				}
+				if err := writeColumnsSpellings(tx, &coin, columns); err != nil {
+					return err
+				}
 			}
 			if err := tx.Model(&models.Coin{}).Scopes(OwnedByID(coinID, userID)).Updates(columns).Error; err != nil {
 				return err
@@ -925,13 +1197,18 @@ type DenominationCount struct {
 
 // DenominationCounts lists the face values of the user's collection coins
 // (not the wishlist's) of a kind ("" for every item), the most common first.
+// A face value written in more than one way ("2 euro", "2 Euros") is listed
+// once, as most of its coins write it.
 func (r *CoinRepository) DenominationCounts(userID uint, kind string) ([]DenominationCount, error) {
 	var counts []DenominationCount
 	err := r.db.Model(&models.Coin{}).Scopes(OwnedBy(userID), OfKind(kind)).
 		Select("TRIM(denomination) AS denomination, COUNT(*) AS count").
 		Where("TRIM(COALESCE(denomination, '')) <> '' AND is_wishlist = ?", false).
 		Group("TRIM(denomination)").Order("count DESC, denomination").Scan(&counts).Error
-	return counts, err
+	if err != nil {
+		return nil, err
+	}
+	return mergeDenominations(counts), nil
 }
 
 // EraCounts lists the eras of the user's collection coins (not the
@@ -943,6 +1220,17 @@ func (r *CoinRepository) EraCounts(userID uint, kind string) ([]EraCount, error)
 		Select("era, COUNT(*) AS count").
 		Where("COALESCE(era, '') <> '' AND is_wishlist = ?", false).
 		Group("era").Order("count DESC, era").Scan(&counts).Error
+	return counts, err
+}
+
+// ThemeCounts lists the themes of the user's collection coins (not the
+// wishlist's) of one kind ("" for every item), the most common first.
+func (r *CoinRepository) ThemeCounts(userID uint, kind string) ([]ThemeCount, error) {
+	var counts []ThemeCount
+	err := r.db.Model(&models.Coin{}).Scopes(OwnedBy(userID), OfKind(kind)).
+		Select("theme, COUNT(*) AS count").
+		Where("COALESCE(theme, '') <> '' AND is_wishlist = ?", false).
+		Group("theme").Order("count DESC, theme").Scan(&counts).Error
 	return counts, err
 }
 
@@ -1277,4 +1565,40 @@ func (r *CoinRepository) NumistaTypeCounts(userID uint, kind string) ([]NumistaT
 		Where("numista_type_id IS NOT NULL AND numista_type_id <> ''").
 		Group("numista_type_id, is_wishlist").Scan(&rows).Error
 	return rows, err
+}
+
+// PropertyCount is how many coins hold one value of a property.
+type PropertyCount struct {
+	Value string `json:"value"`
+	Count int64  `json:"count"`
+}
+
+// coinPropertyColumns are the properties whose options are set in Admin ›
+// Propriedades.
+var coinPropertyColumns = map[string]bool{"category": true, "theme": true, "era": true}
+
+// PropertyCounts counts the coins of every user, the wishlist's too, by
+// their category or era, the most used first.
+func (r *CoinRepository) PropertyCounts(column string) ([]PropertyCount, error) {
+	if !coinPropertyColumns[column] {
+		return nil, fmt.Errorf("unknown coin property %q", column)
+	}
+	var counts []PropertyCount
+	err := r.db.Model(&models.Coin{}).
+		Select(column + " AS value, COUNT(*) AS count").
+		Group(column).
+		Order("count DESC, value").
+		Scan(&counts).Error
+	return counts, err
+}
+
+// MoveProperty gives every coin of every user that has from as its category
+// or era the value to, and returns how many it changed. The coins' own
+// update time is left alone: the option was renamed, not the coin edited.
+func (r *CoinRepository) MoveProperty(column, from, to string) (int64, error) {
+	if !coinPropertyColumns[column] {
+		return 0, fmt.Errorf("unknown coin property %q", column)
+	}
+	result := r.db.Model(&models.Coin{}).Where(column+" = ?", from).UpdateColumn(column, to)
+	return result.RowsAffected, result.Error
 }

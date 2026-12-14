@@ -720,8 +720,8 @@ func TestHealthScore_FitsModernCoinsAndBanknotes(t *testing.T) {
 		Kind: models.CoinKindCoin, Denomination: "2 euro", Country: "Portugal", MonetarySystem: "Euro",
 		Category: "Modern", Material: "Bimetallic", Grade: "UNC",
 	}
-	if got := svc.scoreCoinMetadata(coin); got != 85 {
-		t.Errorf("a coin without its mint = %d, want 6 of 7 fields (85)", got)
+	if got := svc.scoreCoinMetadata(coin); got != 83 {
+		t.Errorf("a coin without its mint = %d, want 5 of 6 fields (83)", got)
 	}
 	banknote := *coin
 	banknote.Kind = models.CoinKindBanknote
@@ -751,6 +751,51 @@ func TestHealthScore_FitsModernCoinsAndBanknotes(t *testing.T) {
 	valued.CurrentValueUpdatedAt = ptrTime(time.Now())
 	if got := keys(&valued); strings.Contains(got, "valuation.") {
 		t.Errorf("a recent value without a purchase date = %s", got)
+	}
+}
+
+// The theme and the mint's place on the map are asked for, last (low), but
+// do not change the score.
+func TestHealthChecklist_AsksForTheThemeAndTheMintOnTheMap(t *testing.T) {
+	svc := &HealthService{}
+	place := uint(7)
+	coin := &repository.EligibleCoinRow{
+		Kind: models.CoinKindCoin, Denomination: "2 euro", Country: "Portugal", MonetarySystem: "Euro",
+		Mint: "Imprensa Nacional-Casa da Moeda", Material: "Bimetallic", Grade: "UNC",
+	}
+	items := func(row *repository.EligibleCoinRow) map[string]MissingChecklistItem {
+		out := map[string]MissingChecklistItem{}
+		for _, item := range svc.generateCoinChecklist(row) {
+			out[item.Key] = item
+		}
+		return out
+	}
+	got := items(coin)
+	for _, key := range []string{"metadata.theme", "metadata.mintLocation"} {
+		if got[key].Severity != ChecklistSeverityLow || got[key].Dimension != ChecklistDimensionMetadata {
+			t.Errorf("%s = %+v, want a low metadata item", key, got[key])
+		}
+	}
+	if score := svc.scoreCoinMetadata(coin); score != 100 {
+		t.Errorf("metadata score = %d, want 100: neither is scored", score)
+	}
+
+	placed := *coin
+	placed.MintLocationID, placed.Theme = &place, "Sport"
+	if got := items(&placed); len(got) > 0 && (got["metadata.theme"].Key != "" || got["metadata.mintLocation"].Key != "") {
+		t.Errorf("a coin with a theme and its mint on the map = %+v", got)
+	}
+	// No mint written: the mint is asked for, not its place.
+	unminted := *coin
+	unminted.Mint = ""
+	if got := items(&unminted); got["metadata.mintLocation"].Key != "" || got["metadata.mint"].Key == "" {
+		t.Errorf("a coin without a mint = %+v", got)
+	}
+	// A banknote has a printer, not a mint; it is still asked for its theme.
+	banknote := *coin
+	banknote.Kind = models.CoinKindBanknote
+	if got := items(&banknote); got["metadata.mintLocation"].Key != "" || got["metadata.theme"].Key == "" {
+		t.Errorf("a banknote = %+v", got)
 	}
 }
 

@@ -1,5 +1,6 @@
 ﻿import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ref } from 'vue'
 import AdminSchedulesSection from '../AdminSchedulesSection.vue'
 
 const mocks = vi.hoisted(() => ({
@@ -16,6 +17,11 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/api/client', () => mocks)
 
+const aiAvailable = ref(true)
+vi.mock('@/composables/useAiAvailability', () => ({
+  useAiAvailability: () => ({ aiAvailable }),
+}))
+
 vi.mock('@/composables/useSafeExternalLink', () => ({
   sanitizeExternalUrl: (url: string | null | undefined) => url ?? null,
 }))
@@ -23,6 +29,7 @@ vi.mock('@/composables/useSafeExternalLink', () => ({
 describe('AdminSchedulesSection', () => {
   beforeEach(() => {
     Object.values(mocks).forEach(mock => mock.mockReset())
+    aiAvailable.value = true
     mocks.getAvailabilityRuns.mockResolvedValue({ data: { runs: [], total: 0 } })
     mocks.getAvailabilityCycles.mockResolvedValue({ data: { cycles: [], total: 0, page: 1, limit: 5 } })
     mocks.getAvailabilityCycleDetail.mockResolvedValue({ data: { children: [] } })
@@ -55,6 +62,40 @@ describe('AdminSchedulesSection', () => {
       expect(wrapper.text()).not.toContain(removed)
     }
     expect(mocks.getValuationRuns).toHaveBeenCalled()
+  })
+
+  it('describes the valuation with its own repeat interval', async () => {
+    const wrapper = mount(AdminSchedulesSection, {
+      props: { ...buildProps(), settings: { ...buildProps().settings, ValuationCheckIntervalDays: '3' } },
+      global: {
+        stubs: {
+          SafeExternalLink: { template: '<a><slot /></a>' },
+          RouterLink: RouterLinkStub,
+        },
+      },
+    })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Runs every 3 days at 03:00')
+  })
+
+  it('leaves the valuation out when there is no AI', async () => {
+    aiAvailable.value = false
+    const wrapper = mount(AdminSchedulesSection, {
+      props: buildProps(),
+      global: {
+        stubs: {
+          SafeExternalLink: { template: '<a><slot /></a>' },
+          RouterLink: RouterLinkStub,
+        },
+      },
+    })
+    await flushPromises()
+
+    expect(wrapper.text()).not.toContain('Collection Valuation')
+    expect(wrapper.text()).toContain('Wishlist Availability Check')
+    expect(wrapper.text()).toContain('Automatic Full Backup')
+    expect(mocks.getValuationRuns).not.toHaveBeenCalled()
   })
 
   it('keeps the availability run history next to its own schedule settings', async () => {

@@ -40,30 +40,25 @@
           </template>
         </StatsBarChart>
 
-        <!-- Categories and eras only tell something when the collection has more than one. -->
-        <StatsBarChart
-          v-if="categoryItems.length > 1"
-          :title="t('stats.charts.byCoinType')"
-          :items="categoryItems"
-          :fill-class="(label: string) => label"
-        >
-          <template #label="{ item }">
-            <span
-              class="badge"
-              :style="{
-                backgroundColor: colorForLabelBackground(item.label),
-                color: colorForLabel(item.label),
-                border: `1px solid ${colorForLabelBackground(item.label, 30)}`,
-              }"
-            >{{ categoryLabel(item.label) }}</span>
-          </template>
-        </StatsBarChart>
+        <!-- The themes, once a coin has one; eras only tell something when the collection has more than one. -->
+        <StatsThemes v-if="stats.byTheme?.length" :themes="stats.byTheme" />
+        <!-- Until then, the themes the app can propose from the coins' names. -->
+        <section v-else-if="stats.totalCoins" class="card flex flex-wrap items-center justify-between gap-3" data-testid="stats-no-themes">
+          <div class="min-w-0">
+            <h2 class="m-0 text-lg">{{ t('stats.themeSuggestions.noThemesTitle') }}</h2>
+            <p class="m-0 mt-1 text-body text-text-secondary">{{ t('stats.themeSuggestions.noThemesBody') }}</p>
+          </div>
+          <RouterLink :to="{ path: '/stats/health', query: { complete: 'themes' } }" class="btn btn-primary" data-testid="stats-suggest-themes">{{ t('stats.completeData.suggestThemes') }}</RouterLink>
+        </section>
 
-        <StatsEras v-if="eraItems.length > 1" :eras="stats.byEra" />
+        <!-- The eras, or each country's periods in their place (Admin › Propriedades). -->
+        <StatsEras v-if="showsEra() && eraItems.length > 1" :eras="stats.byEra" />
+        <StatsPeriods v-else-if="periodsShown" :periods="stats.byPeriod ?? []" />
 
-        <StatsRulers :rulers="rulers" :total="stats.totalCoins" />
+        <!-- The rulers, unless the periods are shown: their regimes would repeat them. -->
+        <StatsRulers v-if="!periodsShown" :rulers="rulers" :total="stats.totalCoins" />
 
-        <StatsHeatMap v-if="categoryItems.length > 1 || eraItems.length > 1" ref="heatMapRef" />
+        <StatsHeatMap v-if="heatMapBy && stats.byTheme?.length" :key="heatMapBy" ref="heatMapRef" :by="heatMapBy" />
       </template>
     </div>
   </PullToRefresh>
@@ -82,12 +77,13 @@ import StatsRulers from '@/components/stats/StatsRulers.vue'
 import { getCoinCatalogueCountries, type CatalogueCountry, type CatalogueYear } from '@/api/client'
 import StatsBarChart from '@/components/stats/StatsBarChart.vue'
 import StatsEras from '@/components/stats/StatsEras.vue'
+import StatsPeriods from '@/components/stats/StatsPeriods.vue'
+import { periodsInEraPlace, showsEra } from '@/i18n/coinVocabulary'
 import type { BarItem } from '@/components/stats/StatsBarChart.vue'
 import StatsHeatMap from '@/components/stats/StatsHeatMap.vue'
-import { colorForLabel, colorForLabelBackground } from '@/utils/categoryColor'
 import DesktopPageContext from '@/components/DesktopPageContext.vue'
 import { t } from '@/i18n'
-import { categoryLabel } from '@/i18n/coinVocabulary'
+import StatsThemes from '@/components/stats/StatsThemes.vue'
 import { monetarySystemBarLabel, monetarySystemBars } from '@/utils/monetarySystems'
 
 const store = useCoinsStore()
@@ -105,14 +101,18 @@ async function loadCatalogue() {
   }
 }
 
-const categoryItems = computed<BarItem[]>(() =>
-  stats.value?.byCategory.map((c) => ({ label: c.category, count: c.count })) ?? [],
-)
 const monetarySystems = computed(() => monetarySystemBars(stats.value?.byMonetarySystem))
 const eraItems = computed<BarItem[]>(() =>
   stats.value?.byEra?.map((e) => ({ label: e.era, count: e.count })) ?? [],
 )
+// The heat map's rows: the eras when there is more than one, or each
+// country's periods in their place; none when the era is hidden.
+const heatMapBy = computed<'era' | 'period' | null>(() => {
+  if (showsEra()) return eraItems.value.length > 1 ? 'era' : null
+  return periodsInEraPlace() && (stats.value?.byPeriod?.length ?? 0) > 1 ? 'period' : null
+})
 // Every ruler with its country; from an older server, its first ten without.
+const periodsShown = computed(() => !showsEra() && periodsInEraPlace() && (stats.value?.byPeriod?.length ?? 0) > 1)
 const rulers = computed(() => stats.value?.rulers ?? stats.value?.byRuler?.map((entry) => ({ ...entry, country: '' })) ?? [])
 
 async function handleRefresh() {

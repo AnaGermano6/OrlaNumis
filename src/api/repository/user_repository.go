@@ -57,7 +57,15 @@ func (r *UserRepository) GetCoinsWithImages(userID uint) ([]models.Coin, error) 
 	return coins, err
 }
 
-// CreateCoin inserts a new coin record.
+// CreateCoin inserts a new coin record, its face value and mint written the
+// way the user's other items write them and linked to the mint location its
+// mint names.
 func (r *UserRepository) CreateCoin(coin *models.Coin) error {
+	if err := writeSpellingsLikeOthers(r.db, coin); err != nil {
+		return err
+	}
+	if err := linkMintLocation(r.db, coin); err != nil {
+		return err
+	}
 	return r.db.Create(coin).Error
 }

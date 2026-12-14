@@ -60,7 +60,7 @@
         {{ coin.name }}
       </h3>
       <p v-if="details.length || badge" class="m-0 truncate text-chip text-text-secondary max-md:text-micro" data-testid="coin-card-details">
-        <template v-for="detail in details" :key="detail">{{ detail }} · </template>
+        <template v-for="(detail, index) in details" :key="detail">{{ detail }}<template v-if="badge || index < details.length - 1"> · </template></template>
         <span v-if="badge" :title="coin.monetarySystem?.trim() || undefined" data-testid="coin-card-badge">{{ badge }}</span>
       </p>
       <SafeExternalLink
@@ -77,7 +77,13 @@
 
     <!-- How many, and what it is worth. -->
     <div class="flex items-center justify-between gap-2 border-t border-border-subtle px-1 pt-2.5 max-md:pt-1.5">
-      <span class="text-body text-text-secondary max-md:text-chip" data-testid="coin-card-quantity">{{ wishlist ? '' : t('coinCard.quantity', { count: coin.quantity || 1 }) }}</span>
+      <span class="inline-flex items-center gap-1.5 text-body text-text-secondary max-md:text-chip" data-testid="coin-card-quantity">
+        {{ wishlist ? '' : t('coinCard.quantity', { count: coin.quantity || 1 }) }}
+        <!-- Offered to trade from the selection: on the trade list with all its copies. -->
+        <span v-if="coin.forTrade && !wishlist" class="inline-flex text-gold" :title="t('coinCard.forTrade')" data-testid="coin-card-for-trade">
+          <ArrowLeftRight :size="14" aria-hidden="true" /><span class="sr-only">{{ t('coinCard.forTrade') }}</span>
+        </span>
+      </span>
       <span v-if="value != null" class="text-base font-semibold text-gold max-md:text-body" data-testid="coin-card-value">{{ formatCurrency(value) }}</span>
       <span v-else class="text-body text-text-muted" aria-hidden="true">—</span>
     </div>
@@ -95,12 +101,12 @@
 import type { Coin, ImageType } from '@/types'
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { Banknote, Check, Coins, ShoppingCart } from 'lucide-vue-next'
+import { ArrowLeftRight, Banknote, Check, Coins, ShoppingCart } from 'lucide-vue-next'
 import { formatCurrency, materialLabel } from '@/utils/format'
 import SafeExternalLink from '@/components/SafeExternalLink.vue'
 import AuthenticatedImage from '@/components/AuthenticatedImage.vue'
 import { t } from '@/i18n'
-import { categoryLabel } from '@/i18n/coinVocabulary'
+import { themeLabel } from '@/i18n/coinVocabulary'
 import { coinGradeLabel, monetarySystemShortName } from '@/utils/coinAttributes'
 import { numistaGradeForCoinGrade } from '@/utils/numistaGrades'
 import { formatNumistaYear } from '@/utils/numistaCatalog'
@@ -134,11 +140,11 @@ function handleClick() {
   }
 }
 
-// The coin's monetary system, without its dates ("Escudo"), or else its category.
+// The coin's monetary system, without its dates ("Escudo"), or else its theme.
 const badge = computed(() => {
   const system = props.coin.monetarySystem?.trim()
   if (system) return monetarySystemShortName(system)
-  return props.coin.category ? categoryLabel(props.coin.category) : ''
+  return props.coin.theme ? themeLabel(props.coin.theme) : ''
 })
 
 const primaryImage = computed(() => {

@@ -32,7 +32,7 @@
         step="1"
       />
       <span class="form-hint">{{ t('admin.schedules.valuation.repeatHint') }}</span>
-      <AdminScheduleSummary :start-time="settings.ValuationCheckStartTime" default-start-time="03:00" :interval-days="settings.ValuationCheckInterval" :zone="settings.ScheduleTimezone" />
+      <AdminScheduleSummary :start-time="settings.ValuationCheckStartTime" default-start-time="03:00" :interval-days="settings.ValuationCheckIntervalDays" :zone="settings.ScheduleTimezone" />
     </div>
     <div class="form-group">
       <label class="form-label">{{ t('admin.schedules.valuation.maxCoins') }}</label>

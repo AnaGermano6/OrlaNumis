@@ -500,20 +500,23 @@ func TestBuildDeepProposalDocumentJSONMapsIntakeFindingsToDraftFields(t *testing
 	}
 }
 
-func TestDeepPipelineProviderCatalogNeverAutomatesRPCorNGC(t *testing.T) {
+func TestDeepPipelineProviderCatalogNeverAutomatesNGC(t *testing.T) {
 	settings := DeepIdentificationSettings{MaxProviders: 4, NumistaCallBudget: 4}
 	catalog := deepPipelineProviderCatalog(settings)
 	found := map[string]DeepProviderCatalogEntryProxy{}
 	for _, entry := range catalog {
 		found[entry.Provider] = entry
 	}
-	for _, provider := range []string{"rpc", "ngc"} {
+	if _, ok := found["rpc"]; ok {
+		t.Fatal("Roman Provincial Coinage is no longer a provider")
+	}
+	for _, provider := range []string{"ngc"} {
 		entry, ok := found[provider]
 		if !ok {
 			t.Fatalf("expected a catalog entry for %q", provider)
 		}
 		if entry.Automatable {
-			t.Fatalf("provider %q must never be automatable (deferred T156 or terms-prohibited): %#v", provider, entry)
+			t.Fatalf("provider %q must never be automatable (terms-prohibited): %#v", provider, entry)
 		}
 	}
 	for _, provider := range []string{"numista"} {
@@ -529,7 +532,7 @@ func TestDeepRouterSelectedPublicPayloadUsesContractShape(t *testing.T) {
 		Provider string `json:"provider"`
 		Reason   string `json:"reason"`
 	}{
-		{Provider: "rpc", Reason: "not selected"},
+		{Provider: "ngc", Reason: "not selected"},
 	}
 	raw := deepRouterSelectedPublicPayloadJSON(
 		[]string{"numista"},

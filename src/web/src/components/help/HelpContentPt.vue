@@ -27,7 +27,7 @@
           </thead>
           <tbody>
             <tr><td><code>name</code></td><td>texto</td><td>Obrigatória</td></tr>
-            <tr><td><code>category</code></td><td>texto</td><td>Uma das categorias configuradas pelo administrador (predefinidas: Modern, Other)</td></tr>
+            <tr><td><code>theme</code></td><td>texto</td><td>Um dos temas configurados pelo administrador em Admin › Propriedades das moedas (predefinidos: Sport, Fauna, Flora, People, Architecture, History, Art, Science, Navigation, Transport, Europe). Também aceite como <code>tema</code>.</td></tr>
             <tr><td><code>material</code></td><td>texto</td><td>Gold, Silver, Billon, Electrum, Copper, Bronze, Aluminium bronze, Brass, Nickel brass, Nordic gold, Copper-nickel, Nickel, Bimetallic, Aluminium, Zinc, Stainless steel, Plated steel, Other</td></tr>
             <tr><td><code>denomination</code>, <code>ruler</code>, <code>mint</code>, <code>grade</code></td><td>texto</td><td>Campos de texto livre</td></tr>
             <tr><td><code>era</code></td><td>texto</td><td>Uma das épocas configuradas pelo administrador (predefinidas: <code>ancient</code>, <code>medieval</code>, <code>modern</code>). Indique as datas reais da moeda em <code>ruler</code> ou <code>notes</code> — uma época fora da lista configurada não corresponde aos filtros de época.</td></tr>
@@ -64,9 +64,9 @@
         <p>As linhas sem <code>name</code> são ignoradas e a importação indica quantas foram ignoradas.</p>
 
         <h4>Exemplo de CSV</h4>
-        <pre>name,category,material,denomination,ruler,era,mint,weightGrams,diameterMm,grade,purchasePrice,currentValue,purchaseDate,purchaseLocation,isWishlist
-2 Euro 2007 EU Presidency,Modern,Other,2 Euro,Portugal,modern,Lisbon,8.5,25.75,UNC,3,4,2024-03-15,Coin shop,false
-1 Escudo 1986,Modern,Other,1 Escudo,Portugal,modern,Lisbon,1.7,16,VF,0.5,1,2025-01-20,Local show,false</pre>
+        <pre>name,theme,material,denomination,ruler,era,mint,weightGrams,diameterMm,grade,purchasePrice,currentValue,purchaseDate,purchaseLocation,isWishlist
+2 Euro 2007 EU Presidency,Europe,Bimetallic,2 Euro,Portugal,modern,Lisbon,8.5,25.75,UNC,3,4,2024-03-15,Coin shop,false
+1 Escudo 1986,,Nickel brass,1 Escudo,Portugal,modern,Lisbon,1.7,16,VF,0.5,1,2025-01-20,Local show,false</pre>
 
         <h4>Onde estão as coisas nas Definições</h4>
         <table>
@@ -76,7 +76,7 @@
           <tbody>
             <tr><td><strong>Conta</strong></td><td>Perfil e palavra-passe</td></tr>
             <tr><td><strong>Aparência</strong></td><td>Tema, idioma e preferências de apresentação</td></tr>
-            <tr><td><strong>Dados</strong></td><td>Localizações personalizadas de casas da moeda, migração de referências de catálogo</td></tr>
+            <tr><td><strong>Dados</strong></td><td>Localizações personalizadas de casas da moeda</td></tr>
             <tr><td><strong>Ferramentas</strong></td><td>Definições do processador de imagens</td></tr>
             <tr><td><strong>Conversas</strong></td><td>Conversas guardadas com o agente</td></tr>
             <tr><td><strong>Cópias de segurança</strong></td><td>Importação da coleção, exportação ZIP, exportação do catálogo em PDF, modelo CSV</td></tr>
@@ -94,7 +94,7 @@
         <h4>Registo rápido</h4>
         <ul>
           <li><strong>Por onde começar</strong> — Os dois fluxos de registo estão em <strong>Identificar moeda</strong> no menu; a lista de rascunhos é a ação <strong>Todos os rascunhos</strong> nessa página.</li>
-          <li><strong>Identificação de moedas</strong> — Fotografe uma moeda ou uma cápsula NGC Ancients, reveja os dados extraídos e guarde o resultado na coleção ou na lista de desejos. <strong>Identificar moeda → Histórico de análises</strong> guarda as identificações aprofundadas anteriores, incluindo os resultados e as consultas a cada fornecedor.</li>
+          <li><strong>Identificação de moedas</strong> — Fotografe uma moeda ou uma cápsula de certificação (NGC), reveja os dados extraídos e guarde o resultado na coleção ou na lista de desejos. <strong>Identificar moeda → Histórico de análises</strong> guarda as identificações aprofundadas anteriores, incluindo os resultados e as consultas a cada fornecedor.</li>
           <li><strong>Notas por voz</strong> — Nos navegadores compatíveis, use <strong>Ditar notas</strong> na identificação rápida ou na Análise aprofundada de uma moeda guardada, reveja a transcrição (no idioma da interface) e submeta com a ação habitual. O fornecedor do navegador ou do dispositivo pode processar o áudio; a Orla Numis não o guarda. Pode sempre escrever.</li>
           <li><strong>Captura rápida</strong> — Guarde fotografias e notas tiradas numa feira como rascunhos, retome-os mais tarde e promova um rascunho completo para a coleção ou para a lista de desejos. Os rascunhos ficam fora dos totais da coleção, da lista de desejos, das estatísticas e da saúde até serem promovidos.</li>
         </ul>
@@ -102,7 +102,7 @@
         <h4>Partilha e descoberta</h4>
         <ul>
           <li><strong>Alertas de pesquisa da lista de desejos</strong> — Guarde critérios de pesquisa, execute alertas de forma agendada ou manual, reveja os candidatos, rejeite as más correspondências e converta os candidatos aceites em itens da lista de desejos.</li>
-          <li><strong>Saúde da coleção</strong> — Use as vistas de saúde nas Estatísticas para acompanhar a pontuação, imagens em falta, lacunas de metadados, lacunas de análise por IA e melhorias sugeridas.</li>
+          <li><strong>Saúde da coleção</strong> — Use as vistas de saúde nas Estatísticas para acompanhar a pontuação, imagens em falta, lacunas de metadados, lacunas de análise por IA e melhorias sugeridas. Também pede o tema e a casa da moeda no mapa, por último e sem mexer na pontuação; no fim da página, <strong>Completar dados</strong> propõe o que falta a muitas peças de uma vez, com um separador para os temas (pelo nome) e outro para os sistemas monetários (pelo tipo do Numista a que a peça está ligada, sem gastar pedidos, ou pelo país e pelo ano). Escolher «Sem tema» ou «Sistema monetário em falta» leva-o lá. Os sistemas do Numista ficam sempre com o nome em português.</li>
           <li><strong>Mapa das casas da moeda</strong> — Use Estatísticas → Mapa para ver as localizações das casas da moeda e a distribuição geográfica das moedas com casa da moeda associada.</li>
         </ul>
 
@@ -117,8 +117,8 @@
 
         <h4>Agente de moedas</h4>
         <ul>
-          <li><strong>Agente de moedas</strong> — Quando o Coin Copilot está desligado, abra a conversa em <strong>Agente</strong> no menu (ou no botão arrastável no modo PWA) para pesquisar anúncios, encontrar feiras, fazer perguntas sobre o portefólio ou pedir ajuda a arrumar a coleção, por exemplo que moedas não têm época.</li>
-          <li><strong>Sugestões iniciais</strong> — O painel inclui exemplos de aquisição e uma sugestão de arrumação para moedas sem época.</li>
+          <li><strong>Agente de moedas</strong> — Quando o Coin Copilot está desligado, abra a conversa em <strong>Agente</strong> no menu (ou no botão arrastável no modo PWA) para pesquisar anúncios, encontrar feiras, fazer perguntas sobre o portefólio ou pedir ajuda a arrumar a coleção, por exemplo que moedas não têm tema ou não têm a casa da moeda no mapa.</li>
+          <li><strong>Sugestões iniciais</strong> — O painel inclui exemplos de aquisição e uma sugestão de arrumação para moedas sem tema.</li>
         </ul>
 
         <h4>Conjuntos</h4>
@@ -147,15 +147,15 @@
 
         <h4>Organizar</h4>
         <ul>
-          <li><strong>Operações em lote</strong> — Entre no modo de seleção na barra da coleção para juntar várias moedas a um conjunto, ou eliminá-las, de uma vez, sem abrir cada uma.</li>
-          <li><strong>Diário e cronologia</strong> — Cada moeda tem um diário datado e uma cronologia do que lhe aconteceu.</li>
+          <li><strong>Operações em lote</strong> — Entre no modo de seleção na barra da coleção para juntar várias moedas (ou notas) a um conjunto, dar-lhes o mesmo grau, tema, raridade ou apresentação (só as moedas), pô-las na lista de trocas ou eliminá-las, de uma vez, sem abrir cada uma. Quando a pesquisa tem mais do que uma página, <strong>Selecionar as N moedas</strong> escolhe todas as que encontra, não só as da página. Mudar a pesquisa ou um filtro desmarca as selecionadas (mudar de página não), e alterar 20 ou mais de uma vez pede confirmação. Depois de cada alteração, o aviso mostra <strong>Anular</strong> durante 10 segundos, para repor o que cada uma tinha (eliminar não se anula).</li>
+          <li><strong>Lista de Trocas</strong> — As moedas e notas com quantidade acima de 1 aparecem na <strong>Lista de Trocas</strong> do menu, prontas a partilhar com outros colecionadores. Para trocar uma que tem uma só vez, selecione-a na galeria e escolha <strong>Lista de trocas</strong>: fica lá com todos os exemplares, até lhe tirar a marca. Na galeria, essas peças têm o ícone das trocas, e o filtro <strong>Só na lista de trocas</strong> mostra todas as da lista; <strong>Ver na galeria</strong>, na própria lista, abre-a assim.</li>
         </ul>
 
         <h4>Cópias de segurança e exportação</h4>
         <ul>
           <li><strong>Exportar ZIP</strong> — <strong>Definições → Cópias de segurança</strong> exporta a coleção completa, incluindo imagens, num arquivo que pode ser restaurado.</li>
           <li><strong>Exportar PDF</strong> — Gere, no mesmo separador, um catálogo para seguro e proveniência com fotografias e dados estruturados.</li>
-          <li><strong>Importar</strong> — O mesmo separador importa uma cópia de segurança JSON ou um CSV e disponibiliza o modelo CSV descrito acima em Primeiros passos.</li>
+          <li><strong>Importar</strong> — O mesmo separador importa uma cópia de segurança JSON, um CSV ou uma coleção exportada do uCoin, e disponibiliza o modelo CSV descrito acima em Primeiros passos.</li>
           <li><strong>Conversas guardadas</strong> — <strong>Definições → Conversas</strong> guarda as conversas anteriores com o agente para as reabrir ou eliminar.</li>
         </ul>
 
@@ -174,205 +174,172 @@
     </details>
 
     <details class="group mb-2 overflow-hidden rounded-sm border border-border-subtle open:border-gold-dim">
-      <summary class="flex cursor-pointer list-none items-center gap-2 bg-surface px-4 py-3 text-base font-semibold text-text-primary transition-colors before:text-chip before:text-text-muted before:content-['▸'] before:transition-transform hover:bg-card-hover group-open:before:rotate-90 [&::-webkit-details-marker]:hidden">Tipos históricos de moedas</summary>
+      <summary class="flex cursor-pointer list-none items-center gap-2 bg-surface px-4 py-3 text-base font-semibold text-text-primary transition-colors before:text-chip before:text-text-muted before:content-['▸'] before:transition-transform hover:bg-card-hover group-open:before:rotate-90 [&::-webkit-details-marker]:hidden">O que colecionar</summary>
       <div class="data-table overflow-x-auto px-4 py-4 text-base leading-[1.65] text-text-secondary [&_a:hover]:underline [&_code]:text-text-primary [&_h4:first-child]:mt-0 [&_h4]:mt-5 [&_h4]:mb-2 [&_h4]:text-base [&_h4]:text-text-primary [&_li]:mb-[0.35rem] [&_ol]:mb-3 [&_ol]:ml-5 [&_ol]:list-decimal [&_p]:mb-3 [&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:whitespace-pre [&_pre]:rounded-sm [&_pre]:border [&_pre]:border-border-subtle [&_pre]:bg-input [&_pre]:p-3 [&_pre]:text-chip [&_pre]:text-text-primary [&_table]:my-3 [&_table]:table-fixed [&_table]:text-body [&_td]:px-[0.65rem] [&_td]:py-2 [&_td]:break-words [&_th]:px-[0.65rem] [&_th]:py-2 [&_ul]:mb-3 [&_ul]:ml-5 [&_ul]:list-disc">
-        <p>As moedas antigas abrangem milhares de anos e muitas civilizações. Estas são as principais categorias:</p>
-
-        <h4>Gregas (c. 600 a.C. – 31 a.C.)</h4>
-        <p>Estão entre as primeiras moedas alguma vez cunhadas. As moedas gregas são conhecidas pela beleza artística e pela variedade. Os principais tipos incluem:</p>
+        <p>A Orla Numis foi feita para moedas modernas e notas: o euro, o escudo e os réis, as moedas do mundo e as notas de banco. Eis as principais áreas e o que as distingue.</p>
+        <h4>Euro de circulação</h4>
         <ul>
-          <li><strong>Estáter</strong> — Denominação padrão de ouro ou prata usada nas cidades-estado gregas</li>
-          <li><strong>Dracma / Tetradracma</strong> — Moedas de prata; os tetradracmas (4 dracmas) são especialmente apreciados pelos colecionadores pelo tamanho e pelo pormenor artístico</li>
-          <li><strong>Óbolo</strong> — Pequena moeda de prata, originalmente 1/6 de dracma</li>
-          <li><strong>Hemidracma</strong> — Meio dracma, frequente nas denominações menores</li>
+          <li><strong>Oito valores</strong> — 1, 2 e 5 cêntimos (aço revestido de cobre), 10, 20 e 50 cêntimos (ouro nórdico), 1 e 2 euros (bimetálicas).</li>
+          <li><strong>Duas faces</strong> — a face comum, igual em todos os países, e a face nacional, desenhada por cada país. Uma moeda circula em toda a área do euro, seja qual for a sua face nacional.</li>
+          <li><strong>Quem emite</strong> — os países da área do euro e, por acordo, Andorra, Mónaco, São Marino e Vaticano, que cunham poucas moedas e por isso são as mais procuradas.</li>
         </ul>
-        <p class="my-3 rounded-r-sm border-l-[3px] border-l-gold bg-gold-glow px-[0.85rem] py-[0.6rem] text-body"><strong>Bons pontos de partida:</strong> os tetradracmas atenienses da coruja, os dracmas de Alexandre Magno e os bronzes ptolemaicos são fáceis de encontrar e de reconhecer.</p>
-
-        <h4>República Romana (c. 280 – 27 a.C.)</h4>
-        <p>As moedas da República Romana têm desenhos anónimos no início e passam depois a representar figuras políticas e acontecimentos.</p>
+        <h4>Moedas comemorativas de 2 euros</h4>
+        <p>Desde 2004, os países podem dar à face nacional da moeda de 2 euros um desenho comemorativo. Têm curso legal em toda a área do euro, por isso aparecem no troco.</p>
         <ul>
-          <li><strong>Denário</strong> — A principal moeda de prata de Roma, mais ou menos do tamanho de uma moeda de 10 cêntimos</li>
-          <li><strong>Asse / Semis</strong> — Denominações de bronze para o dia a dia</li>
-          <li><strong>Vitoriato</strong> — Moeda de prata antiga com o motivo da Vitória</li>
+          <li><strong>Quantas</strong> — cada país pode emitir duas por ano, além das emissões conjuntas de todos os países, como as dos 50 anos do Tratado de Roma (2007), dos dez anos do euro (2012) e dos 35 anos do Erasmus (2022).</li>
+          <li><strong>Versões</strong> — a mesma comemorativa sai em rolos para circulação e, para colecionadores, em coincard, BNC ou Proof.</li>
+          <li><strong>Tema</strong> — na Orla Numis, o campo <strong>Tema</strong> (Desporto, Fauna, Personalidades…) junta as comemorativas pelo que mostram, e as galerias filtram por ele. Ao adicionar uma peça sem tema, a app escolhe-o pelo nome (por exemplo, «Jogos Olímpicos» dá Desporto); pode mudá-lo depois.</li>
         </ul>
-
-        <h4>Império Romano (27 a.C. – 476 d.C.)</h4>
-        <p>A categoria preferida dos colecionadores. As moedas imperiais têm sempre o retrato do imperador no anverso.</p>
+        <h4>Moedas de coleção</h4>
+        <p>Moedas de valores faciais próprios (em Portugal, por exemplo, 5, 7,50 ou 10 euros), muitas de prata ou de ouro. Só têm curso legal no país que as emite e vendem-se acima do valor facial, na casa da moeda ou em lojas numismáticas.</p>
+        <h4>Escudos e réis</h4>
         <ul>
-          <li><strong>Áureo</strong> — Moeda de ouro (~7,7 g), a denominação mais valiosa</li>
-          <li><strong>Denário</strong> — Moeda de prata, a unidade de conta padrão</li>
-          <li><strong>Sestércio</strong> — Moeda grande de bronze, apreciada pelos desenhos pormenorizados do reverso</li>
-          <li><strong>Antoniniano</strong> — Moeda de prata/bolhão introduzida por Caracala (215 d.C.), progressivamente desvalorizada</li>
-          <li><strong>Follis</strong> — Bronze do Baixo Império, comum no século IV</li>
-          <li><strong>Sólido</strong> — Moeda de ouro introduzida por Constantino I, que substituiu o áureo</li>
+          <li><strong>Réis</strong> — a moeda de Portugal até à República; os conjuntos incluem um desafio com os tipos em réis de 1835 a 1910.</li>
+          <li><strong>Escudo</strong> — de 1911 até ao euro, a 1000 réis por escudo; na troca para o euro, 200,482 escudos valiam um euro. Muitos colecionadores juntam as moedas de cada período da República.</li>
+          <li><strong>Períodos</strong> — com Portugal escolhido, o filtro <strong>Período</strong> da galeria divide as moedas como o uCoin: União Europeia (Euro), República Portuguesa 1986–2001, 1969–1986 e 1910–1969, e os períodos do Reino.</li>
         </ul>
-        <p class="my-3 rounded-r-sm border-l-[3px] border-l-gold bg-gold-glow px-[0.85rem] py-[0.6rem] text-body"><strong>Ideal para principiantes:</strong> os bronzes do Baixo Império (século IV) são acessíveis, abundantes e têm retratos de imperadores reconhecíveis. Comece por Constantino I, Constâncio II ou Valentiniano I.</p>
-
-        <h4>Bizantinas (330 – 1453 d.C.)</h4>
-        <p>Continuação do Império Romano do Oriente. Destacam-se pelas moedas côncavas (escifatas) e pela iconografia religiosa.</p>
+        <h4>Notas</h4>
         <ul>
-          <li><strong>Sólido / Histamenon</strong> — Moeda de ouro padrão</li>
-          <li><strong>Follis</strong> — Moeda de bronze, muitas vezes com Cristo ou o imperador com uma cruz</li>
-          <li><strong>Hiperpirão</strong> — Denominação de ouro posterior, muitas vezes côncava</li>
+          <li><strong>Galeria própria</strong> — as notas têm a sua galeria, com a série, o número de série, as assinaturas, o impressor e o tamanho.</li>
+          <li><strong>Notas de substituição</strong> — impressas para substituir as que saíram com defeito; são mais escassas e o número de série distingue-as.</li>
+          <li><strong>Espécimes</strong> — notas com «SPECIMEN» ou «ESPÉCIME» impresso, feitas para bancos e arquivos; não têm valor facial.</li>
+          <li><strong>Notas de recordação</strong> — como as notas de 0 euros: parecem notas, mas não são dinheiro. A Orla Numis guarda-as como recordação.</li>
         </ul>
-
-        <h4>Celtas, partas e outras</h4>
-        <p>Não ignore as áreas menos colecionadas — as moedas celtas da Gália e da Britânia, os dracmas partos, a prata sassânida, os bronzes da Judeia e as moedas nabateias oferecem oportunidades fascinantes, muitas vezes a preços mais baixos.</p>
+        <p class="my-3 rounded-r-sm border-l-[3px] border-l-gold bg-gold-glow px-[0.85rem] py-[0.6rem] text-body"><strong>Por onde começar:</strong> as 2 euros comemorativas do troco. Custam o valor facial, cada uma tem uma história e o catálogo da Orla Numis mostra as que lhe faltam.</p>
       </div>
     </details>
 
     <details class="group mb-2 overflow-hidden rounded-sm border border-border-subtle open:border-gold-dim">
-      <summary class="flex cursor-pointer list-none items-center gap-2 bg-surface px-4 py-3 text-base font-semibold text-text-primary transition-colors before:text-chip before:text-text-muted before:content-['▸'] before:transition-transform hover:bg-card-hover group-open:before:rotate-90 [&::-webkit-details-marker]:hidden">Compreender a classificação de moedas</summary>
+      <summary class="flex cursor-pointer list-none items-center gap-2 bg-surface px-4 py-3 text-base font-semibold text-text-primary transition-colors before:text-chip before:text-text-muted before:content-['▸'] before:transition-transform hover:bg-card-hover group-open:before:rotate-90 [&::-webkit-details-marker]:hidden">Estado de conservação</summary>
       <div class="data-table overflow-x-auto px-4 py-4 text-base leading-[1.65] text-text-secondary [&_a:hover]:underline [&_code]:text-text-primary [&_h4:first-child]:mt-0 [&_h4]:mt-5 [&_h4]:mb-2 [&_h4]:text-base [&_h4]:text-text-primary [&_li]:mb-[0.35rem] [&_ol]:mb-3 [&_ol]:ml-5 [&_ol]:list-decimal [&_p]:mb-3 [&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:whitespace-pre [&_pre]:rounded-sm [&_pre]:border [&_pre]:border-border-subtle [&_pre]:bg-input [&_pre]:p-3 [&_pre]:text-chip [&_pre]:text-text-primary [&_table]:my-3 [&_table]:table-fixed [&_table]:text-body [&_td]:px-[0.65rem] [&_td]:py-2 [&_td]:break-words [&_th]:px-[0.65rem] [&_th]:py-2 [&_ul]:mb-3 [&_ul]:ml-5 [&_ul]:list-disc">
-        <p>A classificação descreve o estado físico da moeda e é o fator que mais pesa no valor. Os graus são padronizados no colecionismo (as abreviaturas internacionais, em inglês, são as que vai encontrar nos anúncios):</p>
-
+        <p>O grau descreve o desgaste da moeda e pesa muito no seu valor. Os anúncios e o Numista usam as abreviaturas internacionais, em inglês:</p>
         <table>
           <thead>
             <tr><th>Grau</th><th>Abreviatura</th><th>Descrição</th></tr>
           </thead>
           <tbody>
-            <tr><td>Poor (mau)</td><td>P / PO</td><td>Mal identificável, desgaste intenso. O tipo e o governante podem ser irreconhecíveis.</td></tr>
-            <tr><td>Fair (sofrível)</td><td>FR</td><td>Muito gasta, mas o tipo é identificável. A legenda quase desapareceu.</td></tr>
-            <tr><td>About Good (quase regular)</td><td>AG</td><td>Desgaste muito intenso; contorno visível, parte da legenda legível.</td></tr>
-            <tr><td>Good (regular)</td><td>G</td><td>Elementos principais do desenho visíveis, mas planos. Legendas parcialmente legíveis.</td></tr>
-            <tr><td>Very Good (bom)</td><td>VG</td><td>Elementos principais nítidos com desgaste moderado. Cerca de metade da legenda legível.</td></tr>
-            <tr><td>Fine (muito bom)</td><td>F</td><td>Desgaste moderado nos pontos altos. A maior parte da legenda e do desenho visível.</td></tr>
-            <tr><td>Very Fine (soberbo)</td><td>VF</td><td>Desgaste ligeiro só nos pontos altos. Legenda completa legível. A maior parte dos pormenores nítidos.</td></tr>
-            <tr><td>Extremely Fine (excelente)</td><td>EF / XF</td><td>Desgaste mínimo nos pontos mais altos. Pormenor quase completo. Moeda atraente.</td></tr>
-            <tr><td>Almost Uncirculated (quase não circulada)</td><td>AU</td><td>Apenas vestígios de desgaste. Brilho completo nas zonas protegidas.</td></tr>
-            <tr><td>Mint State (não circulada)</td><td>MS</td><td>Sem qualquer desgaste. Vai de MS-60 (marcas de saco) a MS-70 (perfeita).</td></tr>
-            <tr><td>Superb (flor de cunho)</td><td>FDC</td><td>"Fleur de Coin" — estado de cunhagem perfeito ou quase perfeito. Extremamente raro nas moedas antigas.</td></tr>
+            <tr><td>Good</td><td>G</td><td>Muito gasta; o desenho vê-se em contorno, a legenda em parte.</td></tr>
+            <tr><td>Very Good</td><td>VG</td><td>Desgaste forte, mas os elementos principais distinguem-se.</td></tr>
+            <tr><td>Fine</td><td>F</td><td>Desgaste moderado; a maior parte do desenho e da legenda legível.</td></tr>
+            <tr><td>Very Fine</td><td>VF</td><td>Desgaste ligeiro nos pontos altos; os pormenores nítidos.</td></tr>
+            <tr><td>Extremely Fine</td><td>XF / EF</td><td>Desgaste mínimo, só nos pontos mais altos.</td></tr>
+            <tr><td>About Uncirculated</td><td>AU</td><td>Apenas vestígios de circulação; quase todo o brilho de origem.</td></tr>
+            <tr><td>Uncirculated</td><td>UNC</td><td>Nunca circulou: sem desgaste, ainda que possa ter marcas de saco.</td></tr>
           </tbody>
         </table>
-
-        <p class="my-3 rounded-r-sm border-l-[3px] border-l-gold bg-gold-glow px-[0.85rem] py-[0.6rem] text-body"><strong>Nas moedas antigas</strong>, VF é considerado um grau muito respeitável. Muitas moedas antigas em EF ou superior têm prémios significativos. Não espere a perfeição das moedas modernas — moedas com 2000 anos têm carácter!</p>
-
-        <h4>Serviços de classificação</h4>
-        <p>Os serviços profissionais de classificação (NGC Ancients, PCGS) autenticam e classificam as moedas, selando-as em cápsulas invioláveis ("slabs"). Isto aumenta o custo, mas dá confiança na autenticidade e no grau. O NGC Ancients é o serviço mais usado para moedas antigas.</p>
-        <p>Nem todas as moedas precisam de ser encapsuladas. Muitos colecionadores experientes preferem moedas "soltas" (sem cápsula) pelo prazer de lhes tocar e pelo custo total mais baixo.</p>
+        <h4>Termos usados em Portugal</h4>
+        <p>Os comerciantes e leiloeiras portugueses usam também termos próprios, que correspondem aproximadamente a: <strong>REG</strong> (regular) ≈ G, <strong>BC</strong> (bem conservada) ≈ F, <strong>MBC</strong> (muito bem conservada) ≈ VF, <strong>Bela</strong> ≈ XF, <strong>Soberba</strong> ≈ UNC e <strong>FDC</strong> (flor de cunho) para uma moeda perfeita.</p>
+        <h4>Acabamentos</h4>
+        <table>
+          <thead>
+            <tr><th>Acabamento</th><th>O que é</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Circulação</td><td>Cunhada para o dia a dia; num rolo do banco pode estar UNC.</td></tr>
+            <tr><td>BNC / BU</td><td>«Brillant non circulé»: cunhagem mais cuidada, vendida em carteira ou coincard.</td></tr>
+            <tr><td>Proof</td><td>Cunhos polidos: campos espelhados e relevo fosco; vendida em estojo.</td></tr>
+          </tbody>
+        </table>
+        <p class="my-3 rounded-r-sm border-l-[3px] border-l-gold bg-gold-glow px-[0.85rem] py-[0.6rem] text-body"><strong>Na Orla Numis</strong>, o grau decide que preço do Numista dá o valor da moeda (G, VG, F, VF, XF, AU ou UNC). Pode escrevê-lo em português (MBC, Bela…); as moedas sem grau, ou em Proof, ficam sem esse preço.</p>
+        <h4>Certificação</h4>
+        <p>A NGC e a PCGS (moedas) e a PMG (notas) autenticam e classificam numa escala de 1 a 70, e selam a peça numa cápsula com número de certificado. Compensa nas peças caras; para as comemorativas comuns, o custo é maior do que o ganho.</p>
       </div>
     </details>
 
     <details class="group mb-2 overflow-hidden rounded-sm border border-border-subtle open:border-gold-dim">
-      <summary class="flex cursor-pointer list-none items-center gap-2 bg-surface px-4 py-3 text-base font-semibold text-text-primary transition-colors before:text-chip before:text-text-muted before:content-['▸'] before:transition-transform hover:bg-card-hover group-open:before:rotate-90 [&::-webkit-details-marker]:hidden">Catálogos de referência (RIC, RPC, Sear e outros)</summary>
+      <summary class="flex cursor-pointer list-none items-center gap-2 bg-surface px-4 py-3 text-base font-semibold text-text-primary transition-colors before:text-chip before:text-text-muted before:content-['▸'] before:transition-transform hover:bg-card-hover group-open:before:rotate-90 [&::-webkit-details-marker]:hidden">Catálogos de referência</summary>
       <div class="data-table overflow-x-auto px-4 py-4 text-base leading-[1.65] text-text-secondary [&_a:hover]:underline [&_code]:text-text-primary [&_h4:first-child]:mt-0 [&_h4]:mt-5 [&_h4]:mb-2 [&_h4]:text-base [&_h4]:text-text-primary [&_li]:mb-[0.35rem] [&_ol]:mb-3 [&_ol]:ml-5 [&_ol]:list-decimal [&_p]:mb-3 [&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:whitespace-pre [&_pre]:rounded-sm [&_pre]:border [&_pre]:border-border-subtle [&_pre]:bg-input [&_pre]:p-3 [&_pre]:text-chip [&_pre]:text-text-primary [&_table]:my-3 [&_table]:table-fixed [&_table]:text-body [&_td]:px-[0.65rem] [&_td]:py-2 [&_td]:break-words [&_th]:px-[0.65rem] [&_th]:py-2 [&_ul]:mb-3 [&_ul]:ml-5 [&_ul]:list-disc">
-        <p>Os catálogos de referência atribuem números padronizados aos tipos de moeda, tornando a identificação e a comunicação precisas. Quando vê um número como "RIC 207", refere-se a um tipo específico num volume específico.</p>
-
+        <p>Um catálogo dá a cada tipo de moeda ou nota um número, para que todos falem da mesma peça. Os mais usados para moedas modernas e notas:</p>
         <table>
           <thead>
-            <tr><th>Catálogo</th><th>Nome completo</th><th>Âmbito</th></tr>
+            <tr><th>Catálogo</th><th>Nome</th><th>Âmbito</th></tr>
           </thead>
           <tbody>
-            <tr><td><strong>RIC</strong></td><td>Roman Imperial Coinage</td><td>A referência definitiva para as moedas do Império Romano (27 a.C. – 491 d.C.). 10 volumes que abrangem todos os imperadores. O catálogo mais citado para moedas romanas.</td></tr>
-            <tr><td><strong>RRC</strong></td><td>Roman Republican Coinage</td><td>Catálogo de Crawford das moedas da República Romana. Citado como "Cr." ou "Crawford".</td></tr>
-            <tr><td><strong>RPC</strong></td><td>Roman Provincial Coinage</td><td>Abrange as moedas cunhadas nas províncias romanas (não em Roma). Muitos volumes, também disponíveis online em rpc.ashmus.ox.ac.uk.</td></tr>
-            <tr><td><strong>Sear</strong></td><td>Roman Coins and Their Values</td><td>O guia acessível de David Sear, bom para identificação e estimativa de preços. 5 volumes para o Império, com livros separados para as moedas gregas e bizantinas.</td></tr>
-            <tr><td><strong>BMC</strong></td><td>British Museum Catalogue</td><td>Referência académica publicada pelo British Museum. Abrange séries gregas, romanas e outras.</td></tr>
-            <tr><td><strong>SNG</strong></td><td>Sylloge Nummorum Graecorum</td><td>Catálogo em vários volumes de moedas gregas de coleções de museus de todo o mundo.</td></tr>
-            <tr><td><strong>DOC</strong></td><td>Dumbarton Oaks Collection</td><td>A principal referência para moedas bizantinas.</td></tr>
-            <tr><td><strong>RSC</strong></td><td>Roman Silver Coins</td><td>Referência da Seaby centrada nas denominações de prata.</td></tr>
+            <tr><td><strong>Numista</strong></td><td>Numista (N#)</td><td>Catálogo colaborativo e gratuito de moedas e notas do mundo, com fotografias, tiragens e preços. Integrado na Orla Numis.</td></tr>
+            <tr><td><strong>KM</strong></td><td>Standard Catalog of World Coins</td><td>O catálogo Krause-Mishler das moedas do mundo; o número mais citado nos anúncios.</td></tr>
+            <tr><td><strong>Y</strong></td><td>Yeoman</td><td>Números de R. S. Yeoman, ainda usados para alguns países e períodos.</td></tr>
+            <tr><td><strong>Pick</strong></td><td>Standard Catalog of World Paper Money</td><td>A referência das notas do mundo, iniciada por Albert Pick.</td></tr>
+            <tr><td><strong>Gomes</strong></td><td>Moedas Portuguesas</td><td>O catálogo de Alberto Gomes das moedas portuguesas, o mais usado em Portugal.</td></tr>
           </tbody>
         </table>
-
-        <p class="my-3 rounded-r-sm border-l-[3px] border-l-gold bg-gold-glow px-[0.85rem] py-[0.6rem] text-body"><strong>Para começar:</strong> não precisa de comprar já estes livros caros. Sites como o <a href="https://www.wildwinds.com" target="_blank" rel="noopener">WildWinds</a>, o <a href="https://www.acsearch.info" target="_blank" rel="noopener">ACSearch</a> e o <a href="https://en.numista.com" target="_blank" rel="noopener">Numista</a> disponibilizam bases de dados gratuitas e pesquisáveis com imagens e referências de catálogo.</p>
-
-        <h4>Como ler uma referência de catálogo</h4>
-        <p><strong>Exemplo: "RIC VII 162"</strong></p>
+        <p class="my-3 rounded-r-sm border-l-[3px] border-l-gold bg-gold-glow px-[0.85rem] py-[0.6rem] text-body"><strong>Para começar</strong> não precisa de livros: o <a href="https://en.numista.com" target="_blank" rel="noopener">Numista</a> e o <a href="https://en.ucoin.net" target="_blank" rel="noopener">uCoin</a> são gratuitos e indicam também os números KM e Pick.</p>
+        <h4>Como ler uma referência</h4>
         <ul>
-          <li><strong>RIC</strong> — O catálogo (Roman Imperial Coinage)</li>
-          <li><strong>VII</strong> — Número do volume (época de Constantino I)</li>
-          <li><strong>162</strong> — O número do tipo nesse volume</li>
+          <li><strong>KM# 631</strong> — o tipo 631 desse país no catálogo Krause-Mishler.</li>
+          <li><strong>N# 1234</strong> — o tipo 1234 do Numista; a página do tipo tem o número no endereço.</li>
+          <li><strong>Pick 180</strong> — a nota 180 do Pick do país em causa (a numeração recomeça em cada país).</li>
         </ul>
-        <p>Indique sempre o número do volume ao citar o RIC, porque a numeração dos tipos recomeça em cada volume.</p>
-        <p>Nos dados da moeda, use a secção estruturada <strong>Referências de catálogo</strong> para referências normalizadas (catálogo, volume, número, URI de autoridade). Os campos antigos <code>referenceUrl</code>/<code>referenceText</code> continuam a ser suportados para ligações a anúncios e por compatibilidade.</p>
+        <p>Na ficha da moeda, a secção <strong>Referências de catálogo</strong> guarda o catálogo e o número. Os campos antigos <code>referenceUrl</code>/<code>referenceText</code> continuam a servir para a ligação a um anúncio.</p>
       </div>
     </details>
 
     <details class="group mb-2 overflow-hidden rounded-sm border border-border-subtle open:border-gold-dim">
-      <summary class="flex cursor-pointer list-none items-center gap-2 bg-surface px-4 py-3 text-base font-semibold text-text-primary transition-colors before:text-chip before:text-text-muted before:content-['▸'] before:transition-transform hover:bg-card-hover group-open:before:rotate-90 [&::-webkit-details-marker]:hidden">Ler as legendas (inscrições)</summary>
+      <summary class="flex cursor-pointer list-none items-center gap-2 bg-surface px-4 py-3 text-base font-semibold text-text-primary transition-colors before:text-chip before:text-text-muted before:content-['▸'] before:transition-transform hover:bg-card-hover group-open:before:rotate-90 [&::-webkit-details-marker]:hidden">Ler uma moeda e uma nota</summary>
       <div class="data-table overflow-x-auto px-4 py-4 text-base leading-[1.65] text-text-secondary [&_a:hover]:underline [&_code]:text-text-primary [&_h4:first-child]:mt-0 [&_h4]:mt-5 [&_h4]:mb-2 [&_h4]:text-base [&_h4]:text-text-primary [&_li]:mb-[0.35rem] [&_ol]:mb-3 [&_ol]:ml-5 [&_ol]:list-decimal [&_p]:mb-3 [&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:whitespace-pre [&_pre]:rounded-sm [&_pre]:border [&_pre]:border-border-subtle [&_pre]:bg-input [&_pre]:p-3 [&_pre]:text-chip [&_pre]:text-text-primary [&_table]:my-3 [&_table]:table-fixed [&_table]:text-body [&_td]:px-[0.65rem] [&_td]:py-2 [&_td]:break-words [&_th]:px-[0.65rem] [&_th]:py-2 [&_ul]:mb-3 [&_ul]:ml-5 [&_ul]:list-disc">
-        <p>As legendas das moedas romanas seguem convenções que, uma vez compreendidas, facilitam muito a identificação. Estão normalmente em latim e leem-se no sentido dos ponteiros do relógio, a partir do canto inferior esquerdo.</p>
-
-        <h4>Elementos comuns no anverso</h4>
+        <p>Saber onde olhar ajuda a identificar uma peça e a encontrar as variantes que valem mais.</p>
+        <h4>Moedas de euro</h4>
         <table>
           <thead>
-            <tr><th>Abreviatura</th><th>Significado</th><th>Exemplo</th></tr>
+            <tr><th>Elemento</th><th>O que diz</th></tr>
           </thead>
           <tbody>
-            <tr><td>IMP</td><td>Imperator (comandante/imperador)</td><td>IMP CAESAR = Imperador César</td></tr>
-            <tr><td>CAES / CAESAR</td><td>César (título)</td><td>—</td></tr>
-            <tr><td>AVG</td><td>Augusto (título honorífico)</td><td>IMP CAES TRAIANVS AVG</td></tr>
-            <tr><td>P M / PONT MAX</td><td>Pontifex Maximus (sumo sacerdote)</td><td>—</td></tr>
-            <tr><td>TR P / TRIB POT</td><td>Tribunicia Potestas (poder tribunício) — renovado anualmente, útil para datar</td><td>TR P XV = 15.º ano de poder tribunício</td></tr>
-            <tr><td>COS</td><td>Cônsul (com número = qual consulado)</td><td>COS III = terceiro consulado</td></tr>
-            <tr><td>P P</td><td>Pater Patriae (Pai da Pátria)</td><td>—</td></tr>
-            <tr><td>D N</td><td>Dominus Noster (Nosso Senhor) — Baixo Império</td><td>D N CONSTANTIVS P F AVG</td></tr>
-            <tr><td>P F</td><td>Pius Felix (Piedoso e Feliz)</td><td>—</td></tr>
+            <tr><td>Face nacional</td><td>O país que a emitiu; a face comum só diz o valor.</td></tr>
+            <tr><td>Ano</td><td>O ano de cunhagem, que pode ser diferente do da comemoração.</td></tr>
+            <tr><td>Marca da casa da moeda</td><td>Alguns países cunham em várias casas: as alemãs têm A, D, F, G ou J; as gregas de 2002 com S, F ou E foram cunhadas na Finlândia, em França e em Espanha.</td></tr>
+            <tr><td>Bordo</td><td>Na de 2 euros, a inscrição do bordo muda de país para país.</td></tr>
           </tbody>
         </table>
-
-        <h4>Legendas comuns no reverso</h4>
+        <h4>Notas de euro</h4>
         <table>
           <thead>
-            <tr><th>Legenda</th><th>Significado</th></tr>
+            <tr><th>Elemento</th><th>O que diz</th></tr>
           </thead>
           <tbody>
-            <tr><td>S C (nos bronzes)</td><td>Senatus Consulto — "por decreto do Senado"</td></tr>
-            <tr><td>VICTORIA AVG</td><td>Vitória do Imperador</td></tr>
-            <tr><td>PAX AVGVSTI</td><td>Paz do Imperador</td></tr>
-            <tr><td>CONCORDIA</td><td>Harmonia/Concórdia</td></tr>
-            <tr><td>PROVIDENTIA AVG</td><td>Providência do Imperador</td></tr>
-            <tr><td>GLORIA EXERCITVS</td><td>Glória do Exército — comum nos bronzes do século IV</td></tr>
-            <tr><td>VOT V / X / XX</td><td>Votos por 5/10/20 anos de reinado</td></tr>
-            <tr><td>FEL TEMP REPARATIO</td><td>Restauração dos Tempos Felizes — tipo comum da época de Constantino</td></tr>
+            <tr><td>Série</td><td>A primeira série (2002) ou a série «Europa» (desde 2013), com o retrato de Europa na marca de água.</td></tr>
+            <tr><td>Assinatura</td><td>O presidente do BCE: Duisenberg, Trichet, Draghi ou Lagarde.</td></tr>
+            <tr><td>Número de série</td><td>Na primeira série, a letra inicial diz o país (M é Portugal); na série «Europa», diz a gráfica que a imprimiu.</td></tr>
           </tbody>
         </table>
-
-        <h4>Dicas para ler latim</h4>
+        <h4>Notas do Banco de Portugal</h4>
         <ul>
-          <li><strong>V = U</strong> — O latim não tinha a letra U; AVGVSTVS = Augustus</li>
-          <li><strong>I = J</strong> — Não havia a letra J; IVLIA = Júlia</li>
-          <li><strong>Ligaduras</strong> — Por vezes as letras partilham traços (AE fundidos em Æ)</li>
-          <li><strong>Retrógradas</strong> — As moedas muito antigas têm por vezes letras invertidas</li>
-          <li><strong>Legendas gastas</strong> — Use padrões de texto conhecidos e fotografias de referência para completar as falhas</li>
+          <li><strong>Chapa</strong> — cada desenho de nota tem um número de chapa («Chapa 13»), que a Orla Numis guarda em <strong>Série ou emissão</strong>.</li>
+          <li><strong>Data de emissão</strong> — a mesma chapa saiu em várias datas, e algumas são bem mais escassas.</li>
+          <li><strong>Assinaturas</strong> — as do governador e dos administradores mudam com as datas e distinguem as variantes.</li>
         </ul>
-
-        <p class="my-3 rounded-r-sm border-l-[3px] border-l-gold bg-gold-glow px-[0.85rem] py-[0.6rem] text-body"><strong>Dica de especialista:</strong> a legenda do anverso costuma dizer QUEM (o imperador) e QUANDO (através de títulos como TR P e dos números COS). O reverso transmite a MENSAGEM (propaganda, virtudes, vitórias militares).</p>
+        <p class="my-3 rounded-r-sm border-l-[3px] border-l-gold bg-gold-glow px-[0.85rem] py-[0.6rem] text-body"><strong>Dica:</strong> numa nota ligada ao Numista, escolha a emissão pela data e pelas assinaturas; as assinaturas, o número Pick e a data impressa ficam preenchidos.</p>
       </div>
     </details>
 
     <details class="group mb-2 overflow-hidden rounded-sm border border-border-subtle open:border-gold-dim">
-      <summary class="flex cursor-pointer list-none items-center gap-2 bg-surface px-4 py-3 text-base font-semibold text-text-primary transition-colors before:text-chip before:text-text-muted before:content-['▸'] before:transition-transform hover:bg-card-hover group-open:before:rotate-90 [&::-webkit-details-marker]:hidden">Comprar as primeiras moedas</summary>
+      <summary class="flex cursor-pointer list-none items-center gap-2 bg-surface px-4 py-3 text-base font-semibold text-text-primary transition-colors before:text-chip before:text-text-muted before:content-['▸'] before:transition-transform hover:bg-card-hover group-open:before:rotate-90 [&::-webkit-details-marker]:hidden">Comprar e trocar</summary>
       <div class="data-table overflow-x-auto px-4 py-4 text-base leading-[1.65] text-text-secondary [&_a:hover]:underline [&_code]:text-text-primary [&_h4:first-child]:mt-0 [&_h4]:mt-5 [&_h4]:mb-2 [&_h4]:text-base [&_h4]:text-text-primary [&_li]:mb-[0.35rem] [&_ol]:mb-3 [&_ol]:ml-5 [&_ol]:list-decimal [&_p]:mb-3 [&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:whitespace-pre [&_pre]:rounded-sm [&_pre]:border [&_pre]:border-border-subtle [&_pre]:bg-input [&_pre]:p-3 [&_pre]:text-chip [&_pre]:text-text-primary [&_table]:my-3 [&_table]:table-fixed [&_table]:text-body [&_td]:px-[0.65rem] [&_td]:py-2 [&_td]:break-words [&_th]:px-[0.65rem] [&_th]:py-2 [&_ul]:mb-3 [&_ul]:ml-5 [&_ul]:list-disc">
-        <h4>Onde comprar</h4>
+        <h4>Onde encontrar</h4>
         <ul>
-          <li><strong>Leiloeiras estabelecidas</strong> — CNG (Classical Numismatic Group), Heritage Auctions, Roma Numismatics, Nomos, Leu Numismatik. Estas garantem a autenticidade.</li>
-          <li><strong>Comerciantes de confiança</strong> — Procure comerciantes que sejam membros de organizações profissionais (ANA, IAPN, PNG).</li>
-          <li><strong>VCoins / MA-Shops</strong> — Mercados online com lojas de comerciantes verificados. As políticas de devolução dão segurança.</li>
-          <li><strong>Feiras de moedas</strong> — Ótimas para ver as moedas em mão e conhecer comerciantes. Muitas feiras têm secções de moedas antigas.</li>
+          <li><strong>No troco e em rolos</strong> — as comemorativas de 2 euros e as moedas correntes, ao valor facial.</li>
+          <li><strong>Casas da moeda</strong> — a INCM (Imprensa Nacional-Casa da Moeda), a Monnaie de Paris, a Münze Österreich e outras vendem as suas moedas de coleção, coincards e conjuntos.</li>
+          <li><strong>Lojas numismáticas e feiras</strong> — para ver as peças na mão e conversar com quem sabe.</li>
+          <li><strong>Leilões e mercados online</strong> — com mais escolha e mais riscos; prefira vendedores com boa avaliação e devolução.</li>
+          <li><strong>Trocas</strong> — o Numista e o uCoin têm listas de trocas entre colecionadores; na Orla Numis, as moedas e notas com quantidade acima de 1 formam a sua lista de repetidas para trocar.</li>
         </ul>
-
-        <h4>O que procurar numa moeda</h4>
+        <h4>O que ver antes de comprar</h4>
         <ul>
-          <li><strong>Centragem</strong> — Uma cunhagem bem centrada mostra o desenho completo. As moedas descentradas são menos procuradas (exceto se forem muito raras).</li>
-          <li><strong>Qualidade do retrato</strong> — Retratos nítidos e pormenorizados são mais atraentes e valiosos.</li>
-          <li><strong>Legendas completas</strong> — Legendas legíveis são importantes para a identificação e para o valor.</li>
-          <li><strong>Pátina</strong> — A pátina natural (coloração da superfície com o tempo) é desejável. Não limpe moedas antigas.</li>
-          <li><strong>Aspeto</strong> — Subjetivo, mas importante. Uma moeda deve ser atraente para o seu grau.</li>
-          <li><strong>Proveniência</strong> — O historial documentado de proprietários ("ex-coleção") acrescenta valor e confirma a legitimidade.</li>
+          <li><strong>A fotografia da própria peça</strong> — não uma imagem de catálogo.</li>
+          <li><strong>O grau</strong> — compare com as fotografias do Numista para o mesmo grau.</li>
+          <li><strong>A apresentação</strong> — uma moeda tirada do coincard ou do estojo vale menos do que inteira.</li>
+          <li><strong>O preço de referência</strong> — os preços do Numista e os vendidos recentemente, não os pedidos.</li>
+          <li><strong>A tiragem</strong> — uma tiragem pequena explica um preço alto; uma comum, não.</li>
         </ul>
-
-        <h4>Orientações de orçamento</h4>
+        <h4>Quanto pode valer</h4>
         <table>
           <thead>
-            <tr><th>Orçamento</th><th>O que pode esperar</th></tr>
+            <tr><th>Peça</th><th>O que esperar</th></tr>
           </thead>
           <tbody>
-            <tr><td>10–50 $</td><td>Bronzes do Baixo Império (VG–F), bronzes gregos, lotes por limpar</td></tr>
-            <tr><td>50–200 $</td><td>Bronzes romanos melhores (VF), denários comuns (F–VF), bronzes gregos interessantes</td></tr>
-            <tr><td>200–500 $</td><td>Bons denários (VF–EF), prata provincial, sestércios (F–VF)</td></tr>
-            <tr><td>500–2000 $</td><td>Denários escolhidos (EF+), dracmas gregos de prata, bons sestércios, frações de ouro</td></tr>
-            <tr><td>2000+ $</td><td>Áureos/sólidos de ouro, tetradracmas gregos, tipos raros, moedas de grau superior</td></tr>
+            <tr><td>Comemorativa comum, do troco</td><td>O valor facial; um pouco mais em UNC.</td></tr>
+            <tr><td>Coincard ou BNC</td><td>Algumas vezes o valor facial, conforme a tiragem.</td></tr>
+            <tr><td>Proof em estojo</td><td>Mais, sobretudo as de prata e de tiragem pequena.</td></tr>
+            <tr><td>Microestados</td><td>Mónaco, Vaticano, São Marino e Andorra valem quase sempre acima do facial; a de 2 euros de Mónaco de 2007 (Grace Kelly) é das mais caras.</td></tr>
+            <tr><td>Erros de cunhagem</td><td>Só os verdadeiros, e depois de confirmados; a maioria das «moedas com erro» à venda tem apenas desgaste ou estragos.</td></tr>
           </tbody>
         </table>
       </div>
@@ -381,50 +348,36 @@
     <details class="group mb-2 overflow-hidden rounded-sm border border-border-subtle open:border-gold-dim">
       <summary class="flex cursor-pointer list-none items-center gap-2 bg-surface px-4 py-3 text-base font-semibold text-text-primary transition-colors before:text-chip before:text-text-muted before:content-['▸'] before:transition-transform hover:bg-card-hover group-open:before:rotate-90 [&::-webkit-details-marker]:hidden">Cuidados a ter</summary>
       <div class="data-table overflow-x-auto px-4 py-4 text-base leading-[1.65] text-text-secondary [&_a:hover]:underline [&_code]:text-text-primary [&_h4:first-child]:mt-0 [&_h4]:mt-5 [&_h4]:mb-2 [&_h4]:text-base [&_h4]:text-text-primary [&_li]:mb-[0.35rem] [&_ol]:mb-3 [&_ol]:ml-5 [&_ol]:list-decimal [&_p]:mb-3 [&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:whitespace-pre [&_pre]:rounded-sm [&_pre]:border [&_pre]:border-border-subtle [&_pre]:bg-input [&_pre]:p-3 [&_pre]:text-chip [&_pre]:text-text-primary [&_table]:my-3 [&_table]:table-fixed [&_table]:text-body [&_td]:px-[0.65rem] [&_td]:py-2 [&_td]:break-words [&_th]:px-[0.65rem] [&_th]:py-2 [&_ul]:mb-3 [&_ul]:ml-5 [&_ul]:list-disc">
-        <h4>Falsificações</h4>
-        <p>A falsificação é um problema na numismática há séculos. As falsificações modernas, sobretudo de certas oficinas no estrangeiro, podem ser muito convincentes. Eis como se proteger:</p>
+        <h4>Falsificações e burlas</h4>
         <ul>
-          <li><strong>Compre a fontes de confiança</strong> — É a regra n.º 1. As leiloeiras e os comerciantes estabelecidos garantem a autenticidade. Se a moeda for falsa, recebe o dinheiro de volta.</li>
-          <li><strong>Desconfie do "bom demais para ser verdade"</strong> — Uma moeda rara a preço de saldo é quase de certeza falsa. Se um anúncio no eBay oferece um denário de Júlio César em EF por 50 $, afaste-se.</li>
-          <li><strong>Verifique o peso e o diâmetro</strong> — As falsificações têm muitas vezes peso ou dimensões incorretos. Invista numa balança de precisão (0,01 g) e num paquímetro.</li>
-          <li><strong>Estude as características dos cunhos</strong> — As moedas autênticas eram cunhadas com cunhos gravados à mão, o que cria variações subtis. As falsificações fundidas parecem muitas vezes "moles" ou têm bolhas de fundição no bordo.</li>
-          <li><strong>Procure linhas de molde</strong> — As moedas antigas autênticas eram cunhadas (batidas entre dois cunhos). As falsificações fundidas podem mostrar uma linha à volta do bordo, onde as metades do molde se juntavam.</li>
-          <li><strong>Use recursos</strong> — Os <a href="https://www.forumancientcoins.com/fakes/" target="_blank" rel="noopener">Forum Ancient Coins Fake Reports</a> e o grupo Fake Ancient Coins no Facebook são excelentes recursos.</li>
-          <li><strong>Encapsule a moeda</strong> — Em compras caras, considere a autenticação NGC ou PCGS.</li>
+          <li><strong>«Esta moeda de 2 euros vale milhares»</strong> — anúncios e notícias assim falam quase sempre de moedas comuns, que valem o facial. Confirme no Numista.</li>
+          <li><strong>Moedas «douradas» ou coloridas</strong> — são moedas comuns pintadas ou banhadas depois de cunhadas, vendidas como raras. Não têm valor numismático.</li>
+          <li><strong>2 euros falsos</strong> — circulam. Confirme o peso (8,5 g) e o diâmetro (25,75 mm), a nitidez do desenho e a junção entre o anel e o centro.</li>
+          <li><strong>Notas falsas</strong> — siga o conselho do BCE: tocar, observar, inclinar. Sinta o relevo, veja a marca de água e o fio de segurança contra a luz e incline para ver o holograma e o número que muda de cor.</li>
+          <li><strong>Graus exagerados</strong> — «UNC» numa moeda com desgaste é comum. Aprenda a classificar com as fotografias de referência.</li>
+          <li><strong>Cápsulas falsas</strong> — também há cápsulas NGC, PCGS e PMG falsificadas: confirme o número do certificado no site do serviço.</li>
         </ul>
-
-        <h4>Limpeza</h4>
-        <p class="my-3 rounded-r-sm border-l-[3px] border-l-warning bg-status-error-tint px-[0.85rem] py-[0.6rem] text-body text-text-primary">🚫 <strong>Nunca limpe uma moeda antiga.</strong> A limpeza reduz quase sempre o valor da moeda, muitas vezes de forma dramática. A pátina natural que se forma ao longo dos séculos é considerada parte do carácter e da beleza da moeda.</p>
+        <h4>Conservar a coleção</h4>
+        <p class="my-3 rounded-r-sm border-l-[3px] border-l-warning bg-status-error-tint px-[0.85rem] py-[0.6rem] text-body text-text-primary">🚫 <strong>Nunca limpe uma moeda.</strong> Escovar, polir ou usar produtos de limpeza deixa riscos e tira o brilho de origem, e uma moeda limpa vale muito menos.</p>
         <ul>
-          <li><strong>Nada de escovar, polir ou banhos químicos</strong> — Removem a pátina de forma permanente</li>
-          <li><strong>Evite produtos de "limpeza de moedas"</strong> — Foram feitos para moedas modernas e danificam as antigas</li>
-          <li><strong>Moedas "retocadas"</strong> — Algumas falsificações ou moedas limpas foram regravadas com uma ferramenta para recuperar pormenor. Procure riscos com padrões pouco naturais nos campos.</li>
-          <li><strong>Exceção</strong> — Conservadores profissionais podem estabilizar a "doença do bronze" ou remover depósitos nocivos, mas isso é trabalho especializado, não limpeza.</li>
+          <li><strong>Pegue pelo bordo</strong> — de preferência com luvas de algodão ou de nitrilo; os dedos deixam marcas que se tornam manchas.</li>
+          <li><strong>Sem PVC</strong> — carteiras e folhas de PVC mole libertam químicos que mancham as moedas. Use cápsulas, carteiras 2x2 de cartão ou álbuns sem PVC.</li>
+          <li><strong>Notas</strong> — guarde-as planas, em bolsas de poliéster, sem as dobrar, sem clipes e sem fita-cola.</li>
+          <li><strong>Local</strong> — fresco, seco e escuro; a humidade e as variações de temperatura estragam metal e papel.</li>
+          <li><strong>Coincards e estojos</strong> — não os abra: a moeda vale mais na apresentação de origem.</li>
         </ul>
-
-        <h4>Burlas e armadilhas comuns</h4>
-        <ul>
-          <li><strong>Lotes de moedas por limpar</strong> — Os lotes de "moedas romanas por limpar" são uma aposta divertida para aprender, mas raramente contêm algo valioso. A maioria serão bronzes do Baixo Império de grau baixo. Não pague demasiado.</li>
-          <li><strong>eBay de certas regiões</strong> — Tenha muito cuidado ao comprar a vendedores de regiões conhecidas por produzir falsificações. Prefira vendedores com excelente avaliação e política de devolução.</li>
-          <li><strong>"Autenticidade garantida"</strong> — Qualquer pessoa pode escrever isto. Uma garantia vale o que valem a reputação e a política de devolução do vendedor.</li>
-          <li><strong>Sobreclassificação</strong> — Os vendedores descrevem por vezes as moedas de forma mais generosa do que merecem. Aprenda a classificar estudando fotografias de referência.</li>
-          <li><strong>Atribuições erradas</strong> — Uma moeda identificada como de um imperador pode ser de outro. Confirme sempre a identificação com as referências.</li>
-          <li><strong>Questões legais</strong> — Tenha em conta as leis de proteção do património cultural. Compre moedas com proveniência documentada ou a comerciantes que cumpram as regras de importação/exportação. Alguns países restringem a exportação de antiguidades.</li>
-        </ul>
-
         <h4>Resumo dos sinais de alerta</h4>
         <table>
           <thead>
             <tr><th>🚩 Sinal de alerta</th><th>O que significa</th></tr>
           </thead>
           <tbody>
-            <tr><td>Preço muito abaixo do valor de mercado</td><td>Provavelmente falsa ou mal descrita</td></tr>
-            <tr><td>Sem política de devolução</td><td>O vendedor não confia na autenticidade</td></tr>
-            <tr><td>Bolhas de fundição no bordo</td><td>A moeda foi fundida, não cunhada</td></tr>
-            <tr><td>Peso ou dimensões errados</td><td>Sinal comum de reprodução moderna</td></tr>
-            <tr><td>Superfície brilhante pouco natural</td><td>A moeda foi limpa ou é uma falsificação moderna</td></tr>
-            <tr><td>Linha à volta do bordo</td><td>Falsificação fundida num molde de duas partes</td></tr>
-            <tr><td>"Qualidade de museu" no eBay</td><td>Linguagem de marketing de vendedores pouco fiáveis</td></tr>
+            <tr><td>Preço muito acima do Numista para uma moeda comum</td><td>Burla ou engano: as comuns valem o facial</td></tr>
+            <tr><td>Preço muito abaixo para uma rara</td><td>Provavelmente falsa</td></tr>
+            <tr><td>Peso ou diâmetro errados</td><td>Falsificação</td></tr>
+            <tr><td>Cor ou brilho pouco naturais</td><td>Moeda pintada, banhada ou limpa</td></tr>
+            <tr><td>Fotografia de catálogo em vez da peça</td><td>Não sabe o que vai receber</td></tr>
+            <tr><td>Sem devolução</td><td>O vendedor não confia no que vende</td></tr>
           </tbody>
         </table>
       </div>
@@ -433,29 +386,25 @@
     <details class="group mb-2 overflow-hidden rounded-sm border border-border-subtle open:border-gold-dim">
       <summary class="flex cursor-pointer list-none items-center gap-2 bg-surface px-4 py-3 text-base font-semibold text-text-primary transition-colors before:text-chip before:text-text-muted before:content-['▸'] before:transition-transform hover:bg-card-hover group-open:before:rotate-90 [&::-webkit-details-marker]:hidden">Recursos úteis</summary>
       <div class="data-table overflow-x-auto px-4 py-4 text-base leading-[1.65] text-text-secondary [&_a:hover]:underline [&_code]:text-text-primary [&_h4:first-child]:mt-0 [&_h4]:mt-5 [&_h4]:mb-2 [&_h4]:text-base [&_h4]:text-text-primary [&_li]:mb-[0.35rem] [&_ol]:mb-3 [&_ol]:ml-5 [&_ol]:list-decimal [&_p]:mb-3 [&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:whitespace-pre [&_pre]:rounded-sm [&_pre]:border [&_pre]:border-border-subtle [&_pre]:bg-input [&_pre]:p-3 [&_pre]:text-chip [&_pre]:text-text-primary [&_table]:my-3 [&_table]:table-fixed [&_table]:text-body [&_td]:px-[0.65rem] [&_td]:py-2 [&_td]:break-words [&_th]:px-[0.65rem] [&_th]:py-2 [&_ul]:mb-3 [&_ul]:ml-5 [&_ul]:list-disc">
-        <h4>Bases de dados e referências online</h4>
+        <h4>Catálogos e sites oficiais</h4>
         <ul>
-          <li><a href="https://www.wildwinds.com" target="_blank" rel="noopener"><strong>WildWinds</strong></a> — Base de dados gratuita de imagens de moedas antigas, organizada por governante e referência de catálogo</li>
-          <li><a href="https://en.numista.com" target="_blank" rel="noopener"><strong>Numista</strong></a> — Catálogo colaborativo de moedas com informação pormenorizada por tipo (integrado nesta aplicação)</li>
-          <li><a href="https://www.acsearch.info" target="_blank" rel="noopener"><strong>ACSearch</strong></a> — Arquivo de leilões com preços realizados — essencial para avaliações</li>
-          <li><a href="https://www.coinarchives.com" target="_blank" rel="noopener"><strong>CoinArchives</strong></a> — Arquivo pesquisável de lotes de leilões anteriores com imagens e preços realizados — ótimo para avaliação e atribuição</li>
-          <li><a href="https://rpc.ashmus.ox.ac.uk" target="_blank" rel="noopener"><strong>RPC Online</strong></a> — Base de dados gratuita e pesquisável de moedas provinciais romanas</li>
-          <li><a href="https://www.forumancientcoins.com" target="_blank" rel="noopener"><strong>Forum Ancient Coins</strong></a> — Comerciante, artigos educativos e fórum de discussão da comunidade</li>
+          <li><a href="https://en.numista.com" target="_blank" rel="noopener"><strong>Numista</strong></a> — catálogo de moedas e notas do mundo, com preços e trocas (integrado nesta aplicação)</li>
+          <li><a href="https://en.ucoin.net" target="_blank" rel="noopener"><strong>uCoin</strong></a> — catálogo e gestor de coleções; a Orla Numis importa coleções do uCoin</li>
+          <li><a href="https://www.ecb.europa.eu" target="_blank" rel="noopener"><strong>Banco Central Europeu</strong></a> — as moedas comemorativas de cada ano e os elementos de segurança das notas</li>
+          <li><a href="https://www.bportugal.pt" target="_blank" rel="noopener"><strong>Banco de Portugal</strong></a> — as notas e moedas portuguesas, do escudo ao euro</li>
+          <li><a href="https://www.incm.pt" target="_blank" rel="noopener"><strong>INCM</strong></a> — as moedas de coleção portuguesas e o seu calendário de emissões</li>
         </ul>
-
         <h4>Comunidades</h4>
         <ul>
-          <li><a href="https://www.reddit.com/r/AncientCoins/" target="_blank" rel="noopener"><strong>r/AncientCoins</strong></a> — Comunidade ativa no Reddit para ajuda na identificação, compras e discussão</li>
-          <li><a href="https://www.cointalk.com/forums/ancient-coins.pair7/" target="_blank" rel="noopener"><strong>CoinTalk Ancient Coins</strong></a> — Fórum numismático de longa data</li>
-          <li><strong>Grupos no Facebook</strong> — "Ancient Coins", "Fake Ancient Coins" (educativo) e grupos regionais</li>
+          <li><a href="https://en.numista.com/forum/" target="_blank" rel="noopener"><strong>Fórum do Numista</strong></a> — identificação, trocas e notícias, com secções por país</li>
+          <li><a href="https://www.reddit.com/r/coins/" target="_blank" rel="noopener"><strong>r/coins</strong></a> — comunidade no Reddit para identificação e conversa</li>
+          <li><a href="https://www.reddit.com/r/banknotes/" target="_blank" rel="noopener"><strong>r/banknotes</strong></a> — o mesmo, para notas</li>
         </ul>
-
-        <h4>Livros para principiantes</h4>
+        <h4>Livros</h4>
         <ul>
-          <li><em>Ancient Coin Collecting</em>, de Wayne Sayles — A introdução clássica ao colecionismo</li>
-          <li><em>Roman Coins and Their Values</em>, de David Sear — Guia de identificação e preços (5 volumes)</li>
-          <li><em>A Dictionary of Ancient Roman Coins</em>, de John Melville Jones — Explica toda a terminologia</li>
-          <li><em>Handbook of Greek Coinage</em>, de Oliver Hoover — Se as moedas gregas lhe interessarem</li>
+          <li><em>Standard Catalog of World Coins</em> (Krause) — os números KM, em volumes por século</li>
+          <li><em>Standard Catalog of World Paper Money</em> (Pick) — as notas do mundo</li>
+          <li><em>Moedas Portuguesas e do Território Português antes da Fundação da Nacionalidade</em>, de Alberto Gomes — as moedas portuguesas e os seus valores</li>
         </ul>
       </div>
     </details>

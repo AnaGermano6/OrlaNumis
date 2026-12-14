@@ -36,42 +36,31 @@
     </div>
 
     <template v-else>
-      <!-- The sets one by one, or their places country by country; at the right, all of them, those to complete or the complete ones. -->
-      <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div v-if="hasCountries" class="flex h-11 w-full max-w-[320px] rounded-sm border border-border-subtle bg-input p-[3px]" role="group" :aria-label="t('sets.byCountry.viewLabel')" data-testid="sets-view">
-          <button
-            v-for="option in VIEWS"
-            :key="option"
-            type="button"
-            class="min-w-0 flex-1 rounded-[6px] px-2 text-body transition-all"
-            :class="view === option ? 'bg-gold text-surface font-semibold' : 'bg-transparent font-medium text-text-secondary hover:bg-card-hover hover:text-text-primary'"
-            :aria-pressed="view === option"
-            :data-testid="`sets-view-${option}`"
-            @click="view = option"
-          >
-            {{ t(`sets.byCountry.views.${option}`) }}
-          </button>
-        </div>
-        <!-- By country: a country searched for, and their order. -->
-        <div v-if="byCountry" class="ml-auto flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
-          <SearchBar v-model="countrySearch" box class="!max-w-none w-full sm:w-64" :placeholder="t('sets.byCountry.search')" data-testid="sets-country-search" />
-          <select v-model="countrySort" class="form-select !w-auto min-w-44" :aria-label="t('sets.byCountry.sort.label')" data-testid="sets-country-sort">
-            <option v-for="option in COUNTRY_SORTS" :key="option" :value="option">{{ t(`sets.byCountry.sort.${option}`) }}</option>
+      <!-- The sets one by one, or their places country by country, as tabs; under them, all the sets, those to complete or the complete ones. -->
+      <AppTabs v-if="hasCountries" v-model="view" class="mb-4" :tabs="viewTabs" id-prefix="sets" :label="t('sets.byCountry.viewLabel')" data-testid="sets-view" />
+      <div :id="hasCountries ? `sets-panel-${view}` : undefined" :role="hasCountries ? 'tabpanel' : undefined" :aria-labelledby="hasCountries ? `sets-tab-${view}` : undefined">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <!-- By country: a country searched for, and their order. -->
+          <div v-if="byCountry" class="ml-auto flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
+            <SearchBar v-model="countrySearch" box class="!max-w-none w-full sm:w-64" :placeholder="t('sets.byCountry.search')" data-testid="sets-country-search" />
+            <select v-model="countrySort" class="form-select !w-auto min-w-44" :aria-label="t('sets.byCountry.sort.label')" data-testid="sets-country-sort">
+              <option v-for="option in COUNTRY_SORTS" :key="option" :value="option">{{ t(`sets.byCountry.sort.${option}`) }}</option>
+            </select>
+          </div>
+          <select v-else v-model="status" class="form-select ml-auto !w-auto min-w-44" :aria-label="t('sets.list.status.label')" data-testid="sets-status">
+            <option v-for="option in STATUSES" :key="option" :value="option">{{ t(`sets.list.status.${option}`) }}</option>
           </select>
         </div>
-        <select v-else v-model="status" class="form-select ml-auto !w-auto min-w-44" :aria-label="t('sets.list.status.label')" data-testid="sets-status">
-          <option v-for="option in STATUSES" :key="option" :value="option">{{ t(`sets.list.status.${option}`) }}</option>
-        </select>
-      </div>
-      <SetsByCountry v-if="byCountry" :sets="sets" :search="countrySearch" :sort="countrySort" />
-      <p v-else-if="!shownSets.length" class="empty-state" data-testid="sets-status-none">{{ t('sets.list.status.none') }}</p>
-      <div v-else class="grid gap-4 lg:grid-cols-2" data-testid="sets-cards">
-        <SetDashboardCard
-          v-for="set in shownSets"
-          :key="set.id"
-          :set="set"
-          @click="goToSet(set.id)"
-        />
+        <SetsByCountry v-if="byCountry" :sets="sets" :search="countrySearch" :sort="countrySort" />
+        <p v-else-if="!shownSets.length" class="empty-state" data-testid="sets-status-none">{{ t('sets.list.status.none') }}</p>
+        <div v-else class="grid gap-4 lg:grid-cols-2" data-testid="sets-cards">
+          <SetDashboardCard
+            v-for="set in shownSets"
+            :key="set.id"
+            :set="set"
+            @click="goToSet(set.id)"
+          />
+        </div>
       </div>
     </template>
 
@@ -98,6 +87,7 @@ import { useRouter } from 'vue-router'
 import { CirclePlus, Layers3, Plus, X } from 'lucide-vue-next'
 import DesktopPageContext from '@/components/DesktopPageContext.vue'
 import AppIconButton from '@/components/ui/AppIconButton.vue'
+import AppTabs from '@/components/AppTabs.vue'
 import { getApiErrorMessage, getSets, createSet as createSetApi, createSetFromCsv } from '@/api/client'
 import type { CoinSetSummary, CreateCoinSetRequest } from '@/types'
 import SetDashboardCard from '@/components/sets/SetDashboardCard.vue'
@@ -106,6 +96,7 @@ import SearchBar from '@/components/SearchBar.vue'
 import SetCreationWizard from '@/components/sets/SetCreationWizard.vue'
 import { useLayout } from '@/composables/useLayout'
 import { randomSetColor } from '@/utils/setColors'
+import { setsByCountry } from '@/utils/setCountries'
 import { useDialog } from '@/composables/useDialog'
 import { t } from '@/i18n'
 import BaseModal from '@/components/ui/BaseModal.vue'
@@ -121,6 +112,11 @@ const VIEW_KEY = 'sets:view'
 const view = ref<(typeof VIEWS)[number]>(readView())
 // Only checklist sets have places by country.
 const hasCountries = computed(() => sets.value.some((set) => set.countries?.length))
+// As the wishlist's tabs: each with how many it shows.
+const viewTabs = computed(() => VIEWS.map((id) => ({
+  id,
+  label: t(`sets.byCountry.views.${id}`, { count: id === 'sets' ? sets.value.length : setsByCountry(sets.value).length }),
+})))
 
 function readView(): (typeof VIEWS)[number] {
   try {

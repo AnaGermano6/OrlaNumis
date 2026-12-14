@@ -109,7 +109,7 @@ func newNumistaIntegrationHarness(t *testing.T) *numistaIntegrationHarness {
 
 	refRepo := repository.NewCoinReferenceRepository(db)
 	refSvc := services.NewCoinReferenceService(refRepo, repository.NewCatalogRegistryRepository(db))
-	refHandler := handlers.NewCoinReferenceHandler(refRepo, refSvc, nil)
+	refHandler := handlers.NewCoinReferenceHandler(refRepo, refSvc)
 
 	quickSvc := services.NewQuickCaptureService(repository.NewQuickCaptureRepository(db), t.TempDir()).
 		WithReferenceValidation(refSvc)

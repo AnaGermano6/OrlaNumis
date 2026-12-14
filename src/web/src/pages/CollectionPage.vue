@@ -65,11 +65,14 @@
           v-model:period="selectedPeriod"
           v-model:classification="selectedClassification"
           v-model:era="selectedEra"
+          v-model:theme="selectedTheme"
           v-model:presentation="selectedPresentation"
           v-model:rarity="selectedRarity"
+          v-model:trade="selectedTrade"
           :country-options="countryOptions"
           :period-options="periodOptions"
           :era-options="eraOptions"
+          :theme-options="themeOptions"
           :extinct-countries="summary?.extinctCountries ?? 0"
           :classifications="summary?.classifications ?? []"
           :show-layout="false"
@@ -119,11 +122,14 @@
             v-model:period="selectedPeriod"
             v-model:classification="selectedClassification"
             v-model:era="selectedEra"
+            v-model:theme="selectedTheme"
             v-model:presentation="selectedPresentation"
             v-model:rarity="selectedRarity"
+            v-model:trade="selectedTrade"
             :country-options="countryOptions"
             :period-options="periodOptions"
             :era-options="eraOptions"
+            :theme-options="themeOptions"
             :classifications="summary?.classifications ?? []"
             :show-layout="false"
             only="more"
@@ -145,8 +151,8 @@
           />
         </div>
 
-        <!-- Filters the Collection page's cards turn on; the gallery has no other control for them. -->
-        <div v-if="selectedCirculation || selectedCommemorative || selectedRepeated || selectedUngraded" class="mb-3 flex flex-wrap items-center gap-2" data-testid="gallery-active-filters">
+        <!-- Filters the Collection page's cards (or the trade list) turn on, shown above the coins. -->
+        <div v-if="selectedCirculation || selectedCommemorative || selectedRepeated || selectedTrade || selectedUngraded" class="mb-3 flex flex-wrap items-center gap-2" data-testid="gallery-active-filters">
           <button
             v-if="selectedUngraded"
             type="button"
@@ -166,6 +172,16 @@
             @click="selectedRepeated = false"
           >
             {{ t('collection.activeFilters.repeated') }} <X :size="12" aria-hidden="true" />
+          </button>
+          <button
+            v-if="selectedTrade"
+            type="button"
+            class="chip active inline-flex items-center gap-1"
+            :aria-label="t('collection.activeFilters.remove', { filter: t('collection.view.tradeOnly') })"
+            data-testid="gallery-filter-trade"
+            @click="selectedTrade = false"
+          >
+            {{ t('collection.view.tradeOnly') }} <X :size="12" aria-hidden="true" />
           </button>
           <button
             v-if="selectedCirculation"
@@ -206,7 +222,9 @@
           :group-by="groupBy"
           :layout="layout"
           :truncated="store.truncated"
+          :selecting-search="selectingSearch"
           @select-all="selectAll"
+          @select-search="selectSearch"
           @deselect-all="deselectAll"
           @toggle-coin-select="toggleCoinSelect"
           @page-change="handlePageChange"
@@ -231,7 +249,22 @@
       :visible="selectMode && selectedCoinIds.size > 0"
       :selected-count="selectedCoinIds.size"
       @set="showSetPicker = true"
+      @grade="bulkPicking = 'grade'"
+      @theme="bulkPicking = 'theme'"
+      @rarity="bulkPicking = 'rarity'"
+      @presentation="bulkPicking = 'presentation'"
+      @trade="bulkPicking = 'trade'"
       @delete="bulkDelete"
+    />
+
+    <BulkValuePickerModal
+      :open="bulkPicking !== null"
+      :title="bulkPickerTitle"
+      :hint="bulkPickerHint"
+      :options="bulkPickerOptions"
+      :unset-label="bulkPickerUnset"
+      @select="bulkSetValue"
+      @close="bulkPicking = null"
     />
 
     <BulkSetPickerModal
@@ -250,7 +283,7 @@ import { ref, watch, onMounted, onUnmounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useCoinsStore } from '@/stores/coins'
 import type { ImageType, HealthQuickAction } from '@/types'
-import { bulkAction, getCollectionSummary, type CollectionSummary } from '@/api/client'
+import { bulkAction, getCoinIds, getCollectionSummary, newBulkUndoKey, type CollectionSummary } from '@/api/client'
 import { usePullToRefresh } from '@/composables/usePullToRefresh'
 import { useBulkSelect } from '@/composables/useBulkSelect'
 import { useLayout } from '@/composables/useLayout'
@@ -263,6 +296,11 @@ import DesktopPageContext from '@/components/DesktopPageContext.vue'
 import CollectionPagination from '@/components/CollectionPagination.vue'
 import BulkActionBar from '@/components/BulkActionBar.vue'
 import BulkSetPickerModal from '@/components/BulkSetPickerModal.vue'
+import BulkValuePickerModal from '@/components/BulkValuePickerModal.vue'
+import { bulkChangeQuestion, bulkTradeToast, useBulkValuePicker } from '@/composables/useBulkValuePicker'
+import { useDialog } from '@/composables/useDialog'
+import { useToast } from '@/composables/useToast'
+import { useBulkUndo } from '@/composables/useBulkUndo'
 import NeedsAttentionQueue from '@/components/collection/NeedsAttentionQueue.vue'
 import ExportDialog from '@/components/collection/ExportDialog.vue'
 import AppIconButton from '@/components/ui/AppIconButton.vue'
@@ -275,17 +313,17 @@ const router = useRouter()
 const {
   search, page, sortKey, selectedSet, userSets,
   selectedDenomination, denominationOptions,
-  selectedCountry, selectedPeriod, selectedPresentation, selectedRarity, selectedCirculation, selectedCommemorative, selectedClassification, selectedRepeated, selectedUngraded, selectedEra, groupBy, countryOptions, periodOptions, eraOptions, fillingCountries,
-  fetchUserSets, loadCoins, loadCountryOptions, loadEraOptions, fillCountriesOnce, listParams, clearFilters,
+  selectedCountry, selectedPeriod, selectedPresentation, selectedRarity, selectedCirculation, selectedCommemorative, selectedClassification, selectedRepeated, selectedTrade, selectedUngraded, selectedEra, selectedTheme, groupBy, countryOptions, periodOptions, eraOptions, themeOptions, fillingCountries,
+  fetchUserSets, loadCoins, loadCountryOptions, loadEraOptions, loadThemeOptions, fillCountriesOnce, listParams, clearFilters,
 } = useCollectionFilters()
 
 // How many filters are on (not the search), shown on the phone's filter button;
 // a button beside them turns them all off.
 const activeFilterCount = computed(() => [
   selectedDenomination.value, selectedSet.value, selectedCountry.value, selectedPeriod.value, selectedPresentation.value,
-  selectedRarity.value, selectedCirculation.value, selectedCommemorative.value, selectedClassification.value, selectedRepeated.value, selectedUngraded.value, selectedEra.value,
+  selectedRarity.value, selectedCirculation.value, selectedCommemorative.value, selectedClassification.value, selectedRepeated.value, selectedTrade.value, selectedUngraded.value, selectedEra.value, selectedTheme.value,
 ].filter(Boolean).length)
-const hasFilters = computed(() => !!(search.value || selectedDenomination.value || selectedSet.value || selectedCountry.value || selectedPeriod.value || selectedPresentation.value || selectedRarity.value || selectedCirculation.value || selectedCommemorative.value || selectedClassification.value || selectedRepeated.value || selectedUngraded.value || selectedEra.value))
+const hasFilters = computed(() => !!(search.value || selectedDenomination.value || selectedSet.value || selectedCountry.value || selectedPeriod.value || selectedPresentation.value || selectedRarity.value || selectedCirculation.value || selectedCommemorative.value || selectedClassification.value || selectedRepeated.value || selectedTrade.value || selectedUngraded.value || selectedEra.value || selectedTheme.value))
 // The spreadsheet of the coins shown, or of the whole collection.
 const showExport = ref(false)
 
@@ -302,6 +340,7 @@ async function loadSummary() {
   // Countries and eras feed their filters; they change with the collection too.
   void loadCountryOptions()
   void loadEraOptions()
+  void loadThemeOptions()
 }
 
 const coinsAnchor = ref<HTMLElement | null>(null)
@@ -443,9 +482,32 @@ function selectAll() {
   selectedCoinIds.value = new Set(store.coins.map(c => c.id))
 }
 
+// Every coin the search and the filters find, not only this page (the server
+// gives at most 5000 ids; past that, the first ones, said in a toast).
+const selectingSearch = ref(false)
+async function selectSearch() {
+  selectingSearch.value = true
+  try {
+    const { data } = await getCoinIds(listParams())
+    selectedCoinIds.value = new Set(data.ids)
+    if (data.total > data.ids.length) showToast(t('collection.selectSearchCapped', { count: data.ids.length }), 'info')
+  } catch {
+    showToast(t('collection.selectSearchFailed'), 'error')
+  } finally {
+    selectingSearch.value = false
+  }
+}
+
 function deselectAll() {
   selectedCoinIds.value = new Set()
 }
+
+// Another search or filter shows other coins: those selected for the one
+// before go, so an action never reaches coins out of sight. Another page
+// keeps them, to select across pages.
+watch([search, selectedDenomination, selectedSet, selectedCountry, selectedPeriod, selectedPresentation, selectedRarity, selectedCirculation, selectedCommemorative, selectedClassification, selectedRepeated, selectedTrade, selectedUngraded, selectedEra, selectedTheme], () => {
+  if (selectedCoinIds.value.size) selectedCoinIds.value = new Set()
+})
 
 async function bulkDelete() {
   const count = selectedCoinIds.value.size
@@ -462,15 +524,64 @@ async function bulkDelete() {
 }
 
 async function bulkAddToSet(setId: number) {
+  const name = userSets.value.find((set) => set.id === setId)?.name ?? ''
+  const change = t('collection.bulk.changeSet', { name })
+  if (!await confirmMany(change)) return
   try {
-    await bulkAction([...selectedCoinIds.value], 'set', { setId })
+    const undoKey = newBulkUndoKey()
+    const { affected, undoable } = await bulkAction([...selectedCoinIds.value], 'set', { setId, undoKey })
     showSetPicker.value = false
     selectedCoinIds.value = new Set()
     selectMode.value = false
     bulkSelectActive.value = false
     loadCoins()
+    announceBulk(t('collection.bulk.changed', { count: affected, change }), undoable ? undoKey : undefined, loadCoins)
   } catch {
     alert(t('collection.bulk.applySetFailed'))
+  }
+}
+
+const { showToast } = useToast()
+const { showConfirm } = useDialog()
+// Each change said in a toast, with «Anular» for a while.
+const { announce: announceBulk } = useBulkUndo()
+
+// One grade, theme, rarity or presentation for every coin selected, or
+// whether they are offered to trade.
+const {
+  picking: bulkPicking,
+  options: bulkPickerOptions,
+  title: bulkPickerTitle,
+  hint: bulkPickerHint,
+  unsetLabel: bulkPickerUnset,
+  describe: describeBulkValue,
+} = useBulkValuePicker('coin', () => selectedCoinIds.value.size)
+
+// Many coins changed at once are asked about first (it can be undone only
+// from the toast that follows): true to go on.
+async function confirmMany(change: string): Promise<boolean> {
+  const question = bulkChangeQuestion('coin', selectedCoinIds.value.size, change)
+  return !question || showConfirm(question, { confirmLabel: t('collection.bulk.confirmApply') })
+}
+
+async function bulkSetValue(value: string) {
+  const action = bulkPicking.value
+  if (!action) return
+  const change = describeBulkValue(value)
+  bulkPicking.value = null
+  if (!await confirmMany(change)) return
+  try {
+    const count = selectedCoinIds.value.size
+    const undoKey = newBulkUndoKey()
+    const { affected, undoable } = await bulkAction([...selectedCoinIds.value], action, { value, undoKey })
+    selectedCoinIds.value = new Set()
+    selectMode.value = false
+    bulkSelectActive.value = false
+    loadCoins()
+    const message = action === 'trade' ? bulkTradeToast('coin', value === 'true', count) : t('collection.bulk.changed', { count: affected, change })
+    announceBulk(message, undoable ? undoKey : undefined, loadCoins)
+  } catch {
+    alert(t('collection.bulk.updateFailed'))
   }
 }
 

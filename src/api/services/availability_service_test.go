@@ -669,3 +669,49 @@ func TestRunAdminCycle_FansOutOneChildPerOwner_AllSucceed(t *testing.T) {
 		t.Fatalf("expected parent cycle completed, got %q", reloaded.Status)
 	}
 }
+
+// A page's own product data, and its words in Portuguese, Spanish, French or
+// German, tell a listing sold or for sale without the AI.
+func TestCheckURL_ProductDataAndOtherLanguages(t *testing.T) {
+	tests := []struct {
+		name           string
+		htmlBody       string
+		expectedStatus string
+	}{
+		{"JSON-LD out of stock", `<script type="application/ld+json">{"@type":"Product","offers":{"availability":"https://schema.org/OutOfStock"}}</script><button>Comprar</button>`, "unavailable"},
+		{"JSON-LD sold out", `<script type="application/ld+json">{"offers":{"availability":"http://schema.org/SoldOut"}}</script>`, "unavailable"},
+		{"JSON-LD in stock, whatever the words", `<script type="application/ld+json">{"offers":{"availability":"https://schema.org/InStock"}}</script><a href="/esgotados">Ver esgotados</a>`, "available"},
+		{"Microdata in stock", `<link itemprop="availability" href="https://schema.org/InStock" />`, "available"},
+		{"Open Graph out of stock", `<meta property="product:availability" content="out of stock">`, "unavailable"},
+		{"Product data saying both is not trusted", `<div>schema.org/InStock</div><div>schema.org/OutOfStock</div><p>Contacte-nos</p>`, "unknown"},
+		{"Portuguese sold badge", `<span class="badge">Esgotado</span>`, "unavailable"},
+		{"Portuguese sold phrase", `<p>Este produto já foi vendido.</p>`, "unavailable"},
+		{"Portuguese out of stock", `<div>Sem stock</div>`, "unavailable"},
+		{"Portuguese add to cart", `<button>Adicionar ao carrinho</button>`, "available"},
+		{"A menu of sold items is not the listing sold", `<nav><a href="/vendidos">Moedas vendidas</a><a>Esgotados</a></nav><div>Contacte-nos</div>`, "unknown"},
+		{"Spanish with an entity", `<button>A&ntilde;adir al carrito</button>`, "available"},
+		{"Spanish sold out", `<span>Agotado</span>`, "unavailable"},
+		{"French sold out with entities", `<p>Produit &eacute;puis&eacute;</p>`, "unavailable"},
+		{"French out of stock", `<p>En rupture de stock</p>`, "unavailable"},
+		{"French add to cart", `<button>Ajouter au panier</button>`, "available"},
+		{"German sold", `<div>Ausverkauft</div>`, "unavailable"},
+		{"German add to cart", `<button>In den Warenkorb</button>`, "available"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.WriteHeader(http.StatusOK)
+				w.Write([]byte(tt.htmlBody))
+			}))
+			defer server.Close()
+
+			result, err := (&AvailabilityService{logger: NewLogger(100)}).CheckURL(server.URL)
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if result.Status != tt.expectedStatus {
+				t.Errorf("expected %s, got %s (reason: %s)", tt.expectedStatus, result.Status, result.Reason)
+			}
+		})
+	}
+}

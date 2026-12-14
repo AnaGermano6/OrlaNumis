@@ -108,9 +108,28 @@ definitions:
         type: array
       setId:
         type: integer
+      undoKey:
+        description: |-
+          UndoKey, on the set and value actions, keeps what the change replaces
+          so POST /coins/bulk/undo can put it back; the requests of one change
+          (more than 200 coins, or several values at once) carry the same key.
+        type: string
+      value:
+        description: |-
+          Value is the grade, theme, rarity, presentation or monetary system of
+          those actions ("" takes it away), and "true" or "false" for the trade
+          action.
+        type: string
     required:
     - action
     - coinIds
+    type: object
+  handlers.BulkUndoRequest:
+    properties:
+      undoKey:
+        type: string
+    required:
+    - undoKey
     type: object
   handlers.CandidateReferenceDTORef:
     properties:
@@ -477,6 +496,10 @@ definitions:
       signatures:
         maxLength: 300
         type: string
+      theme:
+        description: Theme is one of Admin › Propriedades' themes, or empty.
+        maxLength: 64
+        type: string
       vendorInvoice:
         maxLength: 200
         type: string
@@ -502,6 +525,17 @@ definitions:
       message:
         example: Coin deleted
         type: string
+    type: object
+  handlers.CoinIDsResponse:
+    properties:
+      ids:
+        items:
+          type: integer
+        type: array
+      total:
+        description: Total is how many coins it finds; more than len(ids) past MaxListIDs.
+        example: 312
+        type: integer
     type: object
   handlers.CoinListResponse:
     properties:
@@ -557,6 +591,10 @@ definitions:
         additionalProperties:
           type: string
         type: object
+      themes:
+        additionalProperties:
+          type: string
+        type: object
     type: object
   handlers.CoinOptionsResponse:
     properties:
@@ -569,6 +607,16 @@ definitions:
           kept in.
         example: EUR
         type: string
+      eraDisplay:
+        description: |-
+          EraDisplay is how the app shows the era: as a property of its own,
+          hidden, or with the coin's period in its place (the default).
+        enum:
+        - era
+        - hidden
+        - period
+        example: period
+        type: string
       eras:
         items:
           type: string
@@ -577,6 +625,52 @@ definitions:
         additionalProperties:
           $ref: '#/definitions/handlers.CoinOptionLabels'
         type: object
+      themes:
+        description: Themes are the themes a coin may have (Admin › Propriedades),
+          in order.
+        items:
+          type: string
+        type: array
+    type: object
+  handlers.CoinPropertyMoveRequest:
+    properties:
+      from:
+        example: Sport
+        type: string
+      property:
+        enum:
+        - category
+        - theme
+        - era
+        example: theme
+        type: string
+      to:
+        description: To is empty to leave the theme or era unset.
+        example: Sports
+        type: string
+    required:
+    - property
+    type: object
+  handlers.CoinPropertyMoveResponse:
+    properties:
+      moved:
+        example: 3
+        type: integer
+    type: object
+  handlers.CoinPropertyUsageResponse:
+    properties:
+      categories:
+        items:
+          $ref: '#/definitions/repository.PropertyCount'
+        type: array
+      eras:
+        items:
+          $ref: '#/definitions/repository.PropertyCount'
+        type: array
+      themes:
+        items:
+          $ref: '#/definitions/repository.PropertyCount'
+        type: array
     type: object
   handlers.CoinReferenceDTO:
     properties:
@@ -853,6 +947,10 @@ definitions:
         type: string
       signatures:
         maxLength: 300
+        type: string
+      theme:
+        description: Theme is one of Admin › Propriedades' themes, or empty for none.
+        maxLength: 64
         type: string
       vendorInvoice:
         maxLength: 200
@@ -1410,18 +1508,6 @@ definitions:
         example: Operation successful
         type: string
     type: object
-  handlers.MigrationResultDTO:
-    properties:
-      failed:
-        example: 3
-        type: integer
-      skipped:
-        example: 45
-        type: integer
-      succeeded:
-        example: 12
-        type: integer
-    type: object
   handlers.MonetarySystemCount:
     properties:
       count:
@@ -1430,6 +1516,13 @@ definitions:
       monetarySystem:
         example: Escudo (1911-2001)
         type: string
+    type: object
+  handlers.MonetarySystemSuggestionsResponse:
+    properties:
+      suggestions:
+        items:
+          $ref: '#/definitions/services.MonetarySystemSuggestion'
+        type: array
     type: object
   handlers.NGCDataSwagger:
     properties:
@@ -1774,6 +1867,13 @@ definitions:
         type: integer
       values:
         $ref: '#/definitions/handlers.ValueSummary'
+    type: object
+  handlers.ThemeSuggestionsResponse:
+    properties:
+      suggestions:
+        items:
+          $ref: '#/definitions/services.ThemeSuggestion'
+        type: array
     type: object
   handlers.TopCoinsByValueRequest:
     properties:
@@ -2439,6 +2539,8 @@ definitions:
       category:
         allOf:
         - $ref: '#/definitions/models.Category'
+        description: Category is kept but no longer shown (every coin was Modern);
+          see Theme.
         maxLength: 64
       certificationNumber:
         maxLength: 60
@@ -2483,6 +2585,13 @@ definitions:
         allOf:
         - $ref: '#/definitions/models.Era'
         maxLength: 64
+      forTrade:
+        description: |-
+          ForTrade says the collector offers it to trade, held once or more: all
+          its copies are on the trade list (a coin held more than once is there
+          anyway, with its copies beyond the first). Set from the galleries'
+          selection; never on the wishlist.
+        type: boolean
       grade:
         maxLength: 100
         type: string
@@ -2622,6 +2731,12 @@ definitions:
         type: string
       sourceAlertCandidateId:
         type: integer
+      theme:
+        description: |-
+          Theme is what the coin shows or celebrates (Sport, Animals…), one of
+          Admin › Propriedades' themes, or empty.
+        maxLength: 64
+        type: string
       updatedAt:
         type: string
       userId:
@@ -4120,11 +4235,15 @@ definitions:
     type: object
   repository.DistributionCell:
     properties:
-      category:
-        type: string
       count:
         type: integer
+      country:
+        type: string
       era:
+        type: string
+      period:
+        type: string
+      theme:
         type: string
     type: object
   repository.EraCount:
@@ -4158,6 +4277,13 @@ definitions:
       toYear:
         type: integer
     type: object
+  repository.PropertyCount:
+    properties:
+      count:
+        type: integer
+      value:
+        type: string
+    type: object
   repository.RulerCountryCount:
     properties:
       count:
@@ -4168,6 +4294,20 @@ definitions:
         type: string
       ruler:
         example: Terceira República
+        type: string
+    type: object
+  repository.ThemeCount:
+    properties:
+      banknotes:
+        type: integer
+      coins:
+        description: Coins and Banknotes split Count by kind (in the statistics only).
+        type: integer
+      count:
+        example: 12
+        type: integer
+      theme:
+        example: Sport
         type: string
     type: object
   repository.WishlistFilters:
@@ -4961,6 +5101,44 @@ definitions:
       percentage:
         type: number
     type: object
+  services.MonetarySystemSuggestion:
+    properties:
+      coinId:
+        example: 1488
+        type: integer
+      country:
+        example: Portugal
+        type: string
+      denomination:
+        example: 50 Escudos
+        type: string
+      kind:
+        enum:
+        - coin
+        - banknote
+        example: coin
+        type: string
+      monetarySystem:
+        description: MonetarySystem is as a coin stores it ("Euro", "Escudo (1911-2001)").
+        example: Escudo (1911-2001)
+        type: string
+      name:
+        example: 50 Escudos 1968
+        type: string
+      source:
+        description: |-
+          Source is where it was found: the item's Numista type, as the app keeps
+          it (sure), or its country and year (from the collection's other items,
+          the euro or the escudo), a guess to check.
+        enum:
+        - numista
+        - country
+        example: numista
+        type: string
+      year:
+        example: 1968
+        type: integer
+    type: object
   services.PreciousMetals:
     properties:
       gold:
@@ -5056,6 +5234,44 @@ definitions:
         - other_year
         type: string
       year:
+        type: integer
+    type: object
+  services.ThemeSuggestion:
+    properties:
+      coinId:
+        example: 1488
+        type: integer
+      country:
+        example: Portugal
+        type: string
+      kind:
+        enum:
+        - coin
+        - banknote
+        example: coin
+        type: string
+      match:
+        description: Match is the words that gave the theme, as written ("Futebol").
+        example: Futebol
+        type: string
+      name:
+        example: 2 euro 2016 – Campeonato Europeu de Futebol, França 2016
+        type: string
+      source:
+        description: |-
+          Source is where its words were found: its name (what it celebrates,
+          after the dash) or its sides' descriptions, a weaker clue.
+        enum:
+        - name
+        - description
+        example: name
+        type: string
+      theme:
+        description: Theme is one of Admin › Propriedades' themes, as stored ("Sport").
+        example: Sport
+        type: string
+      year:
+        example: 2016
         type: integer
     type: object
   services.UpdateStatus:
@@ -5185,7 +5401,7 @@ info:
   description: REST API for managing a personal coin collection. Supports coin CRUD,
     image uploads, AI-powered analysis, user management, and admin features.
   title: Orla Numis API
-  version: 1.9.0
+  version: 1.10.0
 paths:
   /admin/availability-cycles:
     get:
@@ -5455,9 +5671,10 @@ paths:
       tags:
       - Admin
     get:
-      description: 'The backup''s zip: manifest.json, the database (database/ancientcoins.db)
-        and every upload (uploads/…). It holds every user''s data, password hashes
-        included: keep it safe. Admin only.'
+      description: 'The backup''s zip: manifest.json, the database (database/orlanumis.db;
+        database/ancientcoins.db in a backup of an older version) and every upload
+        (uploads/…). It holds every user''s data, password hashes included: keep it
+        safe. Admin only.'
       parameters:
       - description: The backup's name
         in: path
@@ -5704,6 +5921,62 @@ paths:
       summary: Update catalog
       tags:
       - Catalogs
+  /admin/coin-properties/move:
+    post:
+      consumes:
+      - application/json
+      description: 'Gives every coin of every user that has the category, theme or
+        era "from" the value "to", after the option was renamed or taken out of the
+        list (save the list first: "to" must be an option a coin may have, or empty
+        to leave it unset). The coins'' update time is left alone. Admin only.'
+      parameters:
+      - description: What to move
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.CoinPropertyMoveRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handlers.CoinPropertyMoveResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Move coins to another category, theme or era
+      tags:
+      - Admin
+  /admin/coin-properties/usage:
+    get:
+      description: Counts the coins of every user, the wishlist's too, by category,
+        by theme and by era, the most used first, so Admin › Propriedades can show
+        which options are in use. Admin only.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handlers.CoinPropertyUsageResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Coins by category, theme and era
+      tags:
+      - Admin
   /admin/collection-currency:
     post:
       consumes:
@@ -5803,15 +6076,16 @@ paths:
       - Admin
   /admin/logs:
     get:
-      description: Returns recent in-memory application logs, optionally filtered
-        by level. Admin only.
+      description: Returns the recent application logs (in memory, with the warnings
+        and errors kept from before the last restart) and the AI agent's, optionally
+        only those of a level and above. Admin only.
       parameters:
       - default: 500
         description: Maximum number of log entries
         in: query
         name: limit
         type: integer
-      - description: Filter by log level
+      - description: Only this level and those above it
         enum:
         - trace
         - debug
@@ -7749,9 +8023,9 @@ paths:
       - Coins
   /coin-options:
     get:
-      description: Returns the admin-configured category and era choices with translated
-        display names, and the collection currency (EUR, USD, GBP…) coin prices and
-        values are kept in
+      description: Returns the admin-configured category, theme and era choices with
+        translated display names, and the collection currency (EUR, USD, GBP…) coin
+        prices and values are kept in
       produces:
       - application/json
       responses:
@@ -7761,7 +8035,7 @@ paths:
             $ref: '#/definitions/handlers.CoinOptionsResponse'
       security:
       - BearerAuth: []
-      summary: Get coin category and era options
+      summary: Get coin category, theme and era options
       tags:
       - Coins
   /coin-photos/search:
@@ -7944,6 +8218,10 @@ paths:
         in: query
         name: category
         type: string
+      - description: Filter by theme, one of the admin-configured themes
+        in: query
+        name: theme
+        type: string
       - description: Filter by era (ancient, medieval, modern)
         in: query
         name: era
@@ -7956,7 +8234,7 @@ paths:
         in: query
         name: period
         type: string
-      - description: Filter by face value, as written (\
+      - description: Filter by face value, however each coin writes it (\
         in: query
         name: denomination
         type: string
@@ -7976,6 +8254,11 @@ paths:
           there to trade
         in: query
         name: repeated
+        type: boolean
+      - description: 'Only coins on the trade list: held more than once, or offered
+          to trade (forTrade)'
+        in: query
+        name: trade
         type: boolean
       - description: Only coins without a grade
         in: query
@@ -8502,6 +8785,11 @@ paths:
         - "false"
         in: formData
         name: circleClip
+        type: string
+      - description: Where the photo comes from, added to the coin's notes (at most
+          500 characters)
+        in: formData
+        name: credit
         type: string
       produces:
       - application/json
@@ -9211,7 +9499,17 @@ paths:
     post:
       consumes:
       - application/json
-      description: Performs a bulk action (set, delete, export) on selected coins.
+      description: 'Performs a bulk action on selected coins: set (add them to a set),
+        delete, export, grade (give them one grade: UNC, AU, XF, VF, F, VG, G, BNC,
+        PRF or P, "" for none), theme (one of Admin › Propriedades'' themes, "" for
+        none), rarity (common, uncommon, scarce, rare, very_rare or extremely_rare,
+        "" for none), presentation (loose, coincard, capsule, flip, proof_set, blister
+        or slab, "" for none), monetarySystem (as a coin stores it, "Escudo (1911-2001)",
+        at most 120 characters; "" for none) or trade ("true" offers the collection''s
+        ones to trade, all their copies on the trade list; "false" stops offering
+        them). With an undoKey, the set and value actions answer undoable: true when
+        the change can be undone with POST /coins/bulk/undo (for 10 minutes, while
+        it is the user''s last bulk change).'
       parameters:
       - description: Bulk action request
         in: body
@@ -9234,6 +9532,43 @@ paths:
       security:
       - BearerAuth: []
       summary: Bulk coin action
+      tags:
+      - Coins
+  /coins/bulk/undo:
+    post:
+      consumes:
+      - application/json
+      description: 'Puts back what the user''s last bulk change (a set or value action
+        sent with this undoKey) replaced: the coins'' grades, themes, rarities, presentations,
+        monetary systems or trade-list places, or takes them out of the set they were
+        added to. Only the last change, within 10 minutes, once; 410 when it is no
+        longer there.'
+      parameters:
+      - description: The change's undo key
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.BulkUndoRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "410":
+          description: Gone
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Undo a bulk change
       tags:
       - Coins
   /coins/countries:
@@ -9305,7 +9640,9 @@ paths:
   /coins/denominations:
     get:
       description: Returns each face value of the user's collection coins (excluding
-        the wishlist), as written, with how many coins have it, the most common first.
+        the wishlist) with how many coins have it, the most common first; one written
+        in more than one way ("2 euro", "2 Euros") is listed once, as most of its
+        coins write it, and the coin list's face value filter keeps all of them.
       parameters:
       - description: Only coins or only banknotes (every item when omitted)
         enum:
@@ -9616,6 +9953,35 @@ paths:
       summary: List coin health scores
       tags:
       - Health
+  /coins/ids:
+    get:
+      description: 'Takes the same filters as GET /coins (kind, search, country, theme,
+        trade…) and returns the ids of every coin they keep, not one page (at most
+        5000), with how many there are: to select them all for a bulk action.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handlers.CoinIDsResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Ids of the coins a search finds
+      tags:
+      - Coins
   /coins/intake/commit:
     post:
       consumes:
@@ -9786,6 +10152,31 @@ paths:
       summary: Match a category/era candidate against known values
       tags:
       - coins
+  /coins/monetary-system-suggestions:
+    get:
+      description: 'Proposes a monetary system for each collection item (coin or banknote,
+        not the wishlist) with none: the one of its Numista type when the app keeps
+        the type (source numista; no Numista request is made), or else the only one
+        its country used in its year (source country): among the collection''s other
+        items, then the euro (a face value in euros, or a member of the euro area
+        since it joined) and Portugal''s escudo (1911–2001). Items with no clue are
+        left out. Nothing is saved: apply them with the monetarySystem bulk action.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handlers.MonetarySystemSuggestionsResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Suggest monetary systems
+      tags:
+      - Coins
   /coins/numista-fill:
     get:
       description: 'For the user''s coins and banknotes (collection and wishlist)
@@ -9921,10 +10312,11 @@ paths:
       consumes:
       - application/json
       description: Makes, as a PDF (with a photo of each item) or a CSV, the user's
-        duplicates to trade (coins and banknotes held more than once, with how many
-        there are to spare), the wishlist, or both; sorted by country, year and name,
-        in Portuguese or English. Values are included only when asked for, and the
-        contact, when given, is printed at the top and not stored.
+        trade list (coins and banknotes held more than once, with how many there are
+        to spare, and those offered to trade, all of their copies), the wishlist,
+        or both; sorted by country, year and name, in Portuguese or English. Values
+        are included only when asked for, and the contact, when given, is printed
+        at the top and not stored.
       parameters:
       - description: Which list and how
         in: body
@@ -10089,6 +10481,65 @@ paths:
       security:
       - BearerAuth: []
       summary: Get collection summary
+      tags:
+      - Coins
+  /coins/theme-suggestions:
+    get:
+      description: 'Proposes one of Admin › Propriedades'' themes for each collection
+        item (coin or banknote, not the wishlist) with none: from the words of what
+        its name celebrates ("Jogos Olímpicos" → Sport, "Castelo" → Architecture),
+        in Portuguese or English, or failing that from its sides'' descriptions. Items
+        no theme''s words are found in are left out. Nothing is saved: apply them
+        with the theme bulk action.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handlers.ThemeSuggestionsResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Suggest themes
+      tags:
+      - Coins
+  /coins/themes:
+    get:
+      description: Returns each theme of the user's collection coins (excluding the
+        wishlist) with how many coins have it, the most common first; the coin list
+        takes one as its theme filter.
+      parameters:
+      - description: Only coins or only banknotes (every item when omitted)
+        enum:
+        - coin
+        - banknote
+        in: query
+        name: kind
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/repository.ThemeCount'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List collection themes
       tags:
       - Coins
   /coins/wishlist-filters:
@@ -11946,30 +12397,6 @@ paths:
       summary: Promote Quick Capture draft
       tags:
       - Quick Capture
-  /references/migrate-legacy:
-    post:
-      description: Migrates legacy rarity_rating text to structured CoinReference
-        records for the authenticated user's coins. Non-destructive operation.
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/handlers.MigrationResultDTO'
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/handlers.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: Migrate legacy references
-      tags:
-      - Coin References
   /scrape-image:
     get:
       description: Fetches a web page and extracts image URL from og:image, twitter:image,
@@ -13093,7 +13520,18 @@ paths:
       - Coins
   /stats/distribution:
     get:
-      description: Returns era × category counts for the heat map visualization.
+      description: Returns era × theme counts for the heat map visualization (the
+        coins with an era and a theme), or with by=period each period of each country
+        × theme (the coins with a period and a theme).
+      parameters:
+      - default: era
+        description: The heat map's rows
+        enum:
+        - era
+        - period
+        in: query
+        name: by
+        type: string
       produces:
       - application/json
       responses:

@@ -10,7 +10,7 @@ set -euo pipefail
 # A setting left empty (Unraid passes those as empty variables) would hide
 # the image's default: an empty one gets it back.
 export PORT="${PORT:-8080}"
-export DB_PATH="${DB_PATH:-/app/data/ancientcoins.db}"
+export DB_PATH="${DB_PATH:-/app/data/orlanumis.db}"
 export UPLOAD_DIR="${UPLOAD_DIR:-/app/uploads}"
 export BACKUP_DIR="${BACKUP_DIR:-/app/backups}"
 export GIN_MODE="${GIN_MODE:-release}"

@@ -71,7 +71,6 @@ def _request(total_timeout_s: int = 30) -> DeepIdentifyRequest:
         provider_catalog=[
             DeepProviderCatalogEntry(provider="numista", automatable=True),
             DeepProviderCatalogEntry(provider="ngc", automatable=False, link_out="https://www.ngccoin.com/verify/"),
-            DeepProviderCatalogEntry(provider="rpc", automatable=False, reason="no_public_api"),
         ],
         bounds=DeepIdentifyBounds(
             max_providers=2,
@@ -326,7 +325,7 @@ async def test_timeout_with_partial_evidence_falls_back_to_partial_synthesis(mon
 
     monkeypatch.setitem(graph_module._AUTOMATED_PROVIDER_NODES, "numista", slow_numista_run)
 
-    # Non-automatable providers (ngc/rpc) complete instantly, giving the
+    # Non-automatable providers (ngc) complete instantly, giving the
     # timeout branch *some* evidence to synthesize from even though numista hangs.
     request = _request(total_timeout_s=1)
     request.bounds.provider_timeout_s = 60  # provider-level timeout must not fire first
@@ -527,7 +526,7 @@ async def test_provider_started_surfaces_insufficient_query_evidence_skip_reason
 
 @pytest.mark.asyncio
 async def test_provider_started_static_detail_for_non_query_providers(monkeypatch):
-    """NGC and RPC (no automated call at all) get a fixed, non-empty
+    """NGC (no automated call at all) gets a fixed, non-empty
     descriptive note instead of an invented query string.
     """
     monkeypatch.setattr(graph_module, "get_chat_model", lambda llm: FakeModel())
@@ -541,7 +540,6 @@ async def test_provider_started_static_detail_for_non_query_providers(monkeypatc
 
     for provider, expected_snippet in (
         ("ngc", "terms of use prohibit automated queries"),
-        ("rpc", "no public API"),
     ):
         started = next(
             f for f in frames if f["type"] == "provider_started" and f.get("provider") == provider
@@ -556,9 +554,9 @@ async def test_provider_result_frames_are_emitted_live_not_batched(monkeypatch):
     `run_and_report` calls `on_provider_event({"type": "provider_result", ...})`
     inside each per-provider task as soon as that task's own await resolves
     (not after `asyncio.gather` finishes waiting on every task). Proven here
-    by making numista artificially slow while ngc/rpc (the fixture's two
-    non-automatable, effectively-instant providers) settle immediately
-    — their `provider_result` frames must appear on the stream strictly
+    by making numista artificially slow while ngc (the fixture's
+    non-automatable, effectively-instant provider) settles immediately
+    — its `provider_result` frame must appear on the stream strictly
     before numista's, which would be impossible if results were only
     surfaced once the whole fan-out had completed.
     """
@@ -578,7 +576,7 @@ async def test_provider_result_frames_are_emitted_live_not_batched(monkeypatch):
     providers_in_order = [f["provider"] for f in provider_results]
     numista_index = providers_in_order.index("numista")
     other_indices = [i for i, p in enumerate(providers_in_order) if p != "numista"]
-    assert other_indices, "expected at least one non-automatable provider (ngc/rpc) result"
+    assert other_indices, "expected at least one non-automatable provider (ngc) result"
     assert all(i < numista_index for i in other_indices), (
         f"expected every fast provider's result before the artificially slow numista's, "
         f"got order {providers_in_order} -- a batched-at-the-end implementation would put "

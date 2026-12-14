@@ -79,6 +79,7 @@ import { exportCollection, exportCatalogPDF, importCollection } from '@/api/clie
 import { CATEGORIES, MATERIALS } from '@/types'
 import type { Coin, Category, Material } from '@/types'
 import { t } from '@/i18n'
+import { coinVocabulary, loadCoinVocabulary } from '@/i18n/coinVocabulary'
 
 const router = useRouter()
 
@@ -205,6 +206,13 @@ function parseCategory(value: string): Category {
   return match ?? 'Other'
 }
 
+// A theme as the list writes it ("sport" is Sport); one the list lacks stays
+// as written, for Admin › Propriedades to offer moving it.
+function parseTheme(value: string): string {
+  const theme = value.trim()
+  return coinVocabulary.themes.find(option => option.toLowerCase() === theme.toLowerCase()) ?? theme
+}
+
 function parseMaterial(value: string): Material {
   if (!value) return 'Silver'
   const match = MATERIALS.find(material => material.toLowerCase() === value.trim().toLowerCase())
@@ -240,6 +248,7 @@ function parseCsvCoins(text: string): { coins: Partial<Coin>[]; skippedRows: num
       ...CSV_IMPORT_DEFAULTS,
       name,
       category: parseCategory(getValue(values, ['category'])),
+      theme: parseTheme(getValue(values, ['theme', 'tema'])),
       material: parseMaterial(getValue(values, ['material'])),
       denomination: getValue(values, ['denomination']),
       ruler: getValue(values, ['ruler', 'emperor', 'issuer']),
@@ -278,15 +287,15 @@ function escapeCsvValue(value: string): string {
 
 function downloadCsvTemplate() {
   const headers = [
-    'name', 'category', 'material', 'denomination', 'ruler', 'era', 'mint', 'weightGrams', 'diameterMm',
+    'name', 'theme', 'material', 'denomination', 'ruler', 'era', 'mint', 'weightGrams', 'diameterMm',
     'grade', 'purchasePrice', 'currentValue', 'purchaseDate', 'purchaseLocation', 'vendorSku', 'vendorInvoice', 'notes',
     'referenceUrl', 'referenceText', 'isWishlist',
   ]
   // era must be one of the admin-configured eras (ancient/medieval/modern by default) or it
   // will not match era filters; the reign dates belong with the ruler, not in era.
   const sampleRows = [
-    ['2 Euro 2007 EU Presidency', 'Modern', 'Other', '2 Euro', 'Portugal', 'modern', 'Lisbon', '8.5', '25.75', 'UNC', '3', '4', '2024-03-15', 'Coin shop', 'SKU-84291', 'INV-2026-0042', 'Commemorative 2 euro coin', 'https://www.ecb.europa.eu/', 'ECB', 'false'],
-    ['1 Escudo 1986', 'Modern', 'Other', '1 Escudo', 'Portugal', 'modern', 'Lisbon', '1.7', '16', 'VF', '0.5', '1', '2025-01-20', 'Local show', '', '', 'Circulation coin', '', 'Store Link', 'false'],
+    ['2 Euro 2007 EU Presidency', 'Europe', 'Other', '2 Euro', 'Portugal', 'modern', 'Lisbon', '8.5', '25.75', 'UNC', '3', '4', '2024-03-15', 'Coin shop', 'SKU-84291', 'INV-2026-0042', 'Commemorative 2 euro coin', 'https://www.ecb.europa.eu/', 'ECB', 'false'],
+    ['1 Escudo 1986', '', 'Other', '1 Escudo', 'Portugal', 'modern', 'Lisbon', '1.7', '16', 'VF', '0.5', '1', '2025-01-20', 'Local show', '', '', 'Circulation coin', '', 'Store Link', 'false'],
   ]
 
   const lines = [
@@ -363,6 +372,7 @@ async function handleImport(e: Event) {
     let skippedRows = 0
 
     if (file.name.toLowerCase().endsWith('.csv')) {
+      await loadCoinVocabulary()
       const parsed = parseCsvCoins(text)
       coins = parsed.coins
       skippedRows = parsed.skippedRows

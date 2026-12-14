@@ -156,6 +156,7 @@ function buildPayload(source: Partial<Coin>): CoinMutationPayload {
     kind: 'banknote',
     name: source.name?.trim() || t('banknoteForm.untitled'),
     category: source.category || 'Other',
+    theme: text(source.theme),
     era: source.era?.trim() ?? '',
     material: source.material || 'Paper',
     country: text(source.country),

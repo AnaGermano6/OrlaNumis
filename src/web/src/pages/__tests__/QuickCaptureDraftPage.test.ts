@@ -157,7 +157,7 @@ describe('QuickCaptureDraftPage', () => {
 
     expect(wrapper.text()).toContain('Numista #12345')
     expect(wrapper.text()).toContain('Selection retained from an earlier search')
-    await wrapper.find('input[placeholder="Unattributed denarius"]').setValue('Edited title')
+    await wrapper.find('input[placeholder="Unidentified coin"]').setValue('Edited title')
     await wrapper.find('form').trigger('submit')
     await flushPromises()
 

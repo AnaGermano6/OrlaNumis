@@ -53,10 +53,15 @@
         v-model:classification="classification"
         :era="era"
         @update:era="chooseEra"
+        :theme="theme"
+        @update:theme="chooseTheme"
+        :trade="trade"
+        @update:trade="chooseTrade"
         v-model:layout="layout"
         :country-choices="countryChoices"
         :classifications="classifications"
         :era-options="eraOptions"
+        :theme-options="themeOptions"
         stacked
       />
       <button type="button" class="btn btn-secondary btn-sm w-full justify-center" @click="showExport = true">
@@ -89,10 +94,15 @@
           v-model:classification="classification"
           :era="era"
           @update:era="chooseEra"
+          :theme="theme"
+          @update:theme="chooseTheme"
+          :trade="trade"
+          @update:trade="chooseTrade"
           v-model:layout="layout"
           :country-choices="countryChoices"
           :classifications="classifications"
           :era-options="eraOptions"
+          :theme-options="themeOptions"
           :show-layout="false"
           stacked
         />
@@ -101,7 +111,7 @@
       <div class="min-w-0">
         <!-- Opened from the Collection page's duplicates to trade, its banknotes by
          circulation, or the statistics' banknotes without a grade. -->
-        <div v-if="repeated || circulation || ungraded" class="mb-3 flex flex-wrap items-center gap-2">
+        <div v-if="repeated || trade || circulation || ungraded" class="mb-3 flex flex-wrap items-center gap-2">
           <button
             v-if="circulation"
             type="button"
@@ -123,6 +133,16 @@
             {{ t('banknotes.repeatedOnly') }} <X :size="12" aria-hidden="true" />
           </button>
           <button
+            v-if="trade"
+            type="button"
+            class="chip active inline-flex items-center gap-1"
+            :aria-label="t('collection.activeFilters.remove', { filter: t('collection.view.tradeOnly') })"
+            data-testid="banknotes-filter-trade"
+            @click="chooseTrade(false)"
+          >
+            {{ t('collection.view.tradeOnly') }} <X :size="12" aria-hidden="true" />
+          </button>
+          <button
             v-if="ungraded"
             type="button"
             class="chip active inline-flex items-center gap-1"
@@ -140,9 +160,10 @@
         </div>
         <p v-else-if="failed" class="text-body text-text-secondary" role="alert">{{ t('banknotes.failed') }}</p>
         <template v-else-if="banknotes.length">
-          <!-- Select mode: every banknote shown, or none, at once. -->
-          <div v-if="selectMode" class="mb-3 flex items-center gap-2" data-testid="banknotes-select-bar">
-            <button type="button" class="btn btn-sm btn-secondary" @click="selectAll">{{ t('collection.selectAll') }}</button>
+          <!-- Select mode: every banknote shown (or, past the 2000 loaded, every one the search finds), or none, at once. -->
+          <div v-if="selectMode" class="mb-3 flex flex-wrap items-center gap-2" data-testid="banknotes-select-bar">
+            <button type="button" class="btn btn-sm btn-secondary" @click="selectAll">{{ total > banknotes.length ? t('collection.selectPage') : t('collection.selectAll') }}</button>
+            <button v-if="total > banknotes.length" type="button" class="btn btn-sm btn-secondary" :disabled="selectingSearch" data-testid="banknotes-select-search" @click="selectSearch">{{ t('banknotes.selectSearch', { count: total }) }}</button>
             <button type="button" class="btn btn-sm btn-secondary" @click="deselectAll">{{ t('collection.deselectAll') }}</button>
             <span class="ml-2 text-body text-text-secondary" data-testid="banknotes-selected-count">{{ t('collection.selectedCount', { count: selectedIds.size }) }}</span>
           </div>
@@ -184,7 +205,16 @@
       </div>
     </div>
 
-    <BulkActionBar kind="banknote" :visible="selectMode && selectedIds.size > 0" :selected-count="selectedIds.size" @set="showSetPicker = true" @delete="deleteSelected" />
+    <BulkActionBar kind="banknote" :visible="selectMode && selectedIds.size > 0" :selected-count="selectedIds.size" @set="showSetPicker = true" @grade="bulkPicking = 'grade'" @theme="bulkPicking = 'theme'" @rarity="bulkPicking = 'rarity'" @trade="bulkPicking = 'trade'" @delete="deleteSelected" />
+    <BulkValuePickerModal
+      :open="bulkPicking !== null"
+      :title="bulkPickerTitle"
+      :hint="bulkPickerHint"
+      :options="bulkPickerOptions"
+      :unset-label="bulkPickerUnset"
+      @select="setSelectedValue"
+      @close="bulkPicking = null"
+    />
     <BulkSetPickerModal :open="showSetPicker" :sets="standardSets" @select="addSelectedToSet" @close="showSetPicker = false" />
     <ExportDialog :open="showExport" kind="banknote" :params="listParams()" :count="total" :filtered="filtered" @close="showExport = false" />
   </div>
@@ -199,11 +229,13 @@
 // adds a banknote.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { bulkAction, getCoinCountries, getCoinEras, getCoins, getCollectionSummary, getSets, type CoinCountryCount, type CoinEraCount, type CollectionClassification } from '@/api/client'
+import { bulkAction, newBulkUndoKey, getCoinCountries, getCoinIds, getCoinEras, getCoinThemes, getCoins, getCollectionSummary, getSets, type CoinCountryCount, type CoinEraCount, type CoinThemeCount, type CollectionClassification } from '@/api/client'
 import { normalizeCoinSetType, type Coin, type CollectionSetOption } from '@/types'
 import { CheckSquare, FileSpreadsheet, LayoutGrid, List, X } from 'lucide-vue-next'
 import BulkActionBar from '@/components/BulkActionBar.vue'
 import BulkSetPickerModal from '@/components/BulkSetPickerModal.vue'
+import BulkValuePickerModal from '@/components/BulkValuePickerModal.vue'
+import { bulkChangeQuestion, bulkTradeToast, useBulkValuePicker } from '@/composables/useBulkValuePicker'
 import CoinCard from '@/components/CoinCard.vue'
 import DesktopPageContext from '@/components/DesktopPageContext.vue'
 import AppIconButton from '@/components/ui/AppIconButton.vue'
@@ -216,6 +248,8 @@ import ViewToggle from '@/components/collection/ViewToggle.vue'
 import { t } from '@/i18n'
 import { useBulkSelect } from '@/composables/useBulkSelect'
 import { useDialog } from '@/composables/useDialog'
+import { useToast } from '@/composables/useToast'
+import { useBulkUndo } from '@/composables/useBulkUndo'
 import { useLayout } from '@/composables/useLayout'
 import { BANKNOTE_GROUPINGS, groupCoins, type BanknoteGrouping } from '@/utils/coinAttributes'
 import CountryFlag from '@/components/CountryFlag.vue'
@@ -223,7 +257,7 @@ import type { CountrySelectOption } from '@/components/CountrySelect.vue'
 import ExportDialog from '@/components/collection/ExportDialog.vue'
 import { rememberBrowseSequence } from '@/utils/browseSequence'
 import { hasCountryFlag } from '@/utils/countryFlags'
-import { extinctCountryFilter, extinctQuery, isExtinctFilter } from '@/utils/countryFilter'
+import { byCountryName, extinctCountryFilter, extinctQuery, isExtinctFilter } from '@/utils/countryFilter'
 import { extinctCountryName } from '@/utils/setAlbum'
 
 // Every banknote is loaded, to show each country's together: pages of 100, up to 2000.
@@ -252,6 +286,8 @@ const country = ref(typeof route.query.extinct === 'string' && route.query.extin
   : typeof route.query.country === 'string' ? route.query.country : '')
 // Only the banknotes held more than once: "?repeated=true".
 const repeated = ref(route.query.repeated === 'true')
+// Only those on the trade list (held more than once, or offered to trade): "?trade=true".
+const trade = ref(route.query.trade === 'true')
 // Only those still legal tender, or no longer: "?circulation=current" or "demonetized".
 const circulation = ref<'' | 'current' | 'demonetized'>(route.query.circulation === 'current' || route.query.circulation === 'demonetized' ? route.query.circulation : '')
 // Only those without a grade, to grade them: "?ungraded=true".
@@ -260,7 +296,10 @@ const circulationLabel = computed(() => (circulation.value === 'demonetized' ? t
 const classification = ref('')
 // One era, from the filters or the statistics' eras: "?era=modern".
 const era = ref(typeof route.query.era === 'string' ? route.query.era : '')
+// One theme, from the filters or the statistics' themes: "?theme=People".
+const theme = ref(typeof route.query.theme === 'string' ? route.query.theme : '')
 const eraOptions = ref<CoinEraCount[]>([])
+const themeOptions = ref<CoinThemeCount[]>([])
 const classifications = ref<CollectionClassification[]>([])
 const groupBy = ref<BanknoteGrouping>(readGroupBy())
 const sortKey = ref('updated_at_desc')
@@ -277,9 +316,9 @@ const countryChoices = computed((): CountrySelectOption[] => [
   ...(extinctQuery(country.value) ? [{ value: country.value, label: extinctCountryName(extinctQuery(country.value)) }] : []),
   ...countries.value.map((option) => ({ value: option.country, label: `${option.country} (${option.count})`, country: option.country })),
 ])
-const filtered = computed(() => Boolean(search.value.trim() || country.value || repeated.value || circulation.value || ungraded.value || classification.value || era.value))
+const filtered = computed(() => Boolean(search.value.trim() || country.value || repeated.value || trade.value || circulation.value || ungraded.value || classification.value || era.value || theme.value))
 // How many filters are on (not the search), shown on the phone's filter button.
-const activeFilterCount = computed(() => [country.value, repeated.value, circulation.value, ungraded.value, classification.value, era.value].filter(Boolean).length)
+const activeFilterCount = computed(() => [country.value, repeated.value, trade.value, circulation.value, ungraded.value, classification.value, era.value, theme.value].filter(Boolean).length)
 // The spreadsheet of the banknotes shown, or of the whole collection.
 const showExport = ref(false)
 // By country (by name), year (oldest first) or rarity, as the coin gallery; those without one last.
@@ -293,6 +332,8 @@ watch(groups, (value) => {
 // together. The app's flag keeps the floating assistant out of the way.
 const { bulkSelectActive } = useBulkSelect()
 const { showAlert, showConfirm } = useDialog()
+const { showToast } = useToast()
+const { announce: announceBulk } = useBulkUndo()
 const selectMode = ref(false)
 const selectedIds = ref(new Set<number>())
 const showSetPicker = ref(false)
@@ -317,9 +358,30 @@ function selectAll() {
   selectedIds.value = new Set(banknotes.value.map((banknote) => banknote.id))
 }
 
+// Every banknote the search and the filters find, past those loaded (at most 5000).
+const selectingSearch = ref(false)
+async function selectSearch() {
+  selectingSearch.value = true
+  try {
+    const { data } = await getCoinIds(listParams())
+    selectedIds.value = new Set(data.ids)
+    if (data.total > data.ids.length) showToast(t('collection.selectSearchCapped', { count: data.ids.length }), 'info')
+  } catch {
+    showToast(t('collection.selectSearchFailed'), 'error')
+  } finally {
+    selectingSearch.value = false
+  }
+}
+
 function deselectAll() {
   selectedIds.value = new Set()
 }
+
+// Another search or filter shows other banknotes: those selected for the one
+// before go, so an action never reaches banknotes out of sight.
+watch([search, country, repeated, trade, circulation, ungraded, classification, era, theme], () => {
+  if (selectedIds.value.size) selectedIds.value = new Set()
+})
 
 function leaveSelectMode() {
   selectMode.value = false
@@ -354,11 +416,57 @@ async function deleteSelected() {
 
 async function addSelectedToSet(setId: number) {
   showSetPicker.value = false
+  const name = standardSets.value.find((set) => set.id === setId)?.name ?? ''
+  const change = t('collection.bulk.changeSet', { name })
+  if (!await confirmMany(change)) return
   try {
-    await bulkAction([...selectedIds.value], 'set', { setId })
+    const undoKey = newBulkUndoKey()
+    const { affected, undoable } = await bulkAction([...selectedIds.value], 'set', { setId, undoKey })
     leaveSelectMode()
+    announceBulk(t('banknotes.bulk.changed', { count: affected, change }), undoable ? undoKey : undefined, load)
   } catch {
     await showAlert(t('collection.bulk.applySetFailed'), { title: t('common.error') })
+  }
+}
+
+// One grade or theme for every banknote selected.
+const {
+  picking: bulkPicking,
+  options: bulkPickerOptions,
+  title: bulkPickerTitle,
+  hint: bulkPickerHint,
+  unsetLabel: bulkPickerUnset,
+  describe: describeBulkValue,
+} = useBulkValuePicker('banknote', () => selectedIds.value.size)
+
+// Many banknotes changed at once are asked about first (it can be undone only
+// from the toast that follows): true to go on.
+async function confirmMany(change: string): Promise<boolean> {
+  const question = bulkChangeQuestion('banknote', selectedIds.value.size, change)
+  return !question || showConfirm(question, { confirmLabel: t('collection.bulk.confirmApply') })
+}
+
+async function setSelectedValue(value: string) {
+  const action = bulkPicking.value
+  if (!action) return
+  const change = describeBulkValue(value)
+  bulkPicking.value = null
+  if (!await confirmMany(change)) return
+  try {
+    const count = selectedIds.value.size
+    const undoKey = newBulkUndoKey()
+    const { affected, undoable } = await bulkAction([...selectedIds.value], action, { value, undoKey })
+    leaveSelectMode()
+    const reload = () => {
+      void load()
+      if (action === 'theme') void loadEras()
+    }
+    reload()
+    // Said in a toast, with «Anular» for a while.
+    const message = action === 'trade' ? bulkTradeToast('banknote', value === 'true', count) : t('banknotes.bulk.changed', { count: affected, change })
+    announceBulk(message, undoable ? undoKey : undefined, reload)
+  } catch {
+    await showAlert(t('collection.bulk.updateFailed'), { title: t('common.error') })
   }
 }
 
@@ -373,6 +481,15 @@ function clearUngraded() {
   ungraded.value = false
   const query = { ...route.query }
   delete query.ungraded
+  void router.replace({ query })
+}
+
+// Only those on the trade list, or every one: the address no longer keeps the trade list's link.
+function chooseTrade(value: boolean) {
+  trade.value = value
+  if (route.query.trade === undefined) return
+  const query = { ...route.query }
+  delete query.trade
   void router.replace({ query })
 }
 
@@ -392,21 +509,34 @@ function chooseEra(value: string) {
   void router.replace({ query })
 }
 
+// Another theme chosen: the address no longer keeps the one the statistics opened it with.
+function chooseTheme(value: string) {
+  theme.value = value
+  if (route.query.theme === undefined) return
+  const query = { ...route.query }
+  delete query.theme
+  void router.replace({ query })
+}
+
 /** Every filter off, those the address brought too; the search and the order stay. */
 function clearFilters() {
   country.value = ''
   classification.value = ''
   era.value = ''
+  theme.value = ''
   repeated.value = false
+  trade.value = false
   circulation.value = ''
   ungraded.value = false
   const query = { ...route.query }
   delete query.repeated
+  delete query.trade
   delete query.circulation
   delete query.ungraded
   delete query.extinct
   delete query.country
   delete query.era
+  delete query.theme
   void router.replace({ query })
 }
 
@@ -453,10 +583,12 @@ function listParams() {
     country: country.value && !isExtinctFilter(country.value) ? country.value : undefined,
     extinct: extinctQuery(country.value),
     repeated: repeated.value ? 'true' : undefined,
+    trade: trade.value ? 'true' : undefined,
     circulation: circulation.value || undefined,
     ungraded: ungraded.value ? 'true' : undefined,
     classification: classification.value || undefined,
     era: era.value || undefined,
+    theme: theme.value || undefined,
     sort,
     order,
   }
@@ -494,18 +626,23 @@ async function load() {
 
 async function loadCountries() {
   try {
-    countries.value = (await getCoinCountries('banknote')).data
+    countries.value = byCountryName((await getCoinCountries('banknote')).data ?? [])
   } catch {
     // Without them the list is still shown, unfiltered.
   }
 }
 
-// The banknotes' eras, for their filter.
+// The banknotes' eras and themes, for their filters.
 async function loadEras() {
   try {
     eraOptions.value = (await getCoinEras('banknote')).data ?? []
   } catch {
     eraOptions.value = []
+  }
+  try {
+    themeOptions.value = (await getCoinThemes('banknote')).data ?? []
+  } catch {
+    themeOptions.value = []
   }
 }
 
@@ -523,7 +660,7 @@ watch(search, () => {
   clearTimeout(searchTimer)
   searchTimer = setTimeout(() => void load(), 300)
 })
-watch([country, sortKey, repeated, circulation, ungraded, classification, era], () => void load())
+watch([country, sortKey, repeated, trade, circulation, ungraded, classification, era, theme], () => void load())
 
 // Another country chosen: the address no longer keeps the one it opened with.
 watch(country, (value) => {

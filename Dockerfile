@@ -54,7 +54,7 @@ RUN mkdir -p /app/uploads /app/data \
     && chown -R app:app /app
 VOLUME ["/app/uploads", "/app/data"]
 ENV PORT=8080
-ENV DB_PATH=/app/data/ancientcoins.db
+ENV DB_PATH=/app/data/orlanumis.db
 EXPOSE 8080
 USER 10001:10001
 ENTRYPOINT ["./ancient-coins-api"]
@@ -87,7 +87,7 @@ COPY docker/entrypoint.sh /usr/local/bin/orlanumis
 RUN chmod 0755 /usr/local/bin/orlanumis \
     && mkdir -p /app/data /app/uploads /app/backups
 ENV PORT=8080 \
-    DB_PATH=/app/data/ancientcoins.db \
+    DB_PATH=/app/data/orlanumis.db \
     UPLOAD_DIR=/app/uploads \
     BACKUP_DIR=/app/backups \
     GIN_MODE=release \

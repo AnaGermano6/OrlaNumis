@@ -74,6 +74,8 @@ type NumistaCatalogType struct {
 	// MonetarySystem is the type's currency system, as a coin stores it
 	// (see MonetarySystemFromNumista): "Escudo (1911-2001)", "Euro".
 	MonetarySystem string `json:"monetarySystem,omitempty"`
+	// CurrencyID is Numista's id of that currency, the same in every language.
+	CurrencyID int `json:"-"`
 	// CommemoratedTopic is what a commemorative coin celebrates, in the
 	// language asked for when Numista has it (e.g. "O conhecimento").
 	CommemoratedTopic string `json:"commemoratedTopic,omitempty"`

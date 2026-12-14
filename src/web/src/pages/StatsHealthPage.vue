@@ -21,7 +21,9 @@
       <!-- The diagnosis, then the coins to fix first (of the part it points to, when one). -->
       <section v-else-if="collectionHealth" class="flex flex-col gap-6">
         <HealthDiagnosis :summary="collectionHealth" :focused="focused" @focus="focused = $event" />
-        <HealthPriorities ref="prioritiesRef" :dimension="focused" @clear-dimension="focused = null" />
+        <HealthPriorities ref="prioritiesRef" :dimension="focused" @clear-dimension="focused = null" @complete-data="openCompleteData" />
+        <!-- Last, what many lack proposed at once: themes and monetary systems. -->
+        <HealthCompleteData ref="completeRef" v-model="completeTab" />
       </section>
 
       <CollectionHealthEmptyState v-else />
@@ -30,11 +32,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { useCoinsStore } from '@/stores/coins'
 import PullToRefresh from '@/components/PullToRefresh.vue'
 import HealthDiagnosis from '@/components/stats/HealthDiagnosis.vue'
 import HealthPriorities from '@/components/stats/HealthPriorities.vue'
+import HealthCompleteData from '@/components/stats/HealthCompleteData.vue'
 import CollectionHealthEmptyState from '@/components/stats/CollectionHealthEmptyState.vue'
 import DesktopPageContext from '@/components/DesktopPageContext.vue'
 import { useBackFallback } from '@/composables/useBackNavigation'
@@ -49,6 +53,49 @@ const healthLoading = computed(() => store.healthLoading)
 /** The part of the score the priority list keeps to, if one. */
 const focused = ref<HealthChecklistDimension | null>(null)
 const prioritiesRef = ref<InstanceType<typeof HealthPriorities> | null>(null)
+
+const route = useRoute()
+type CompleteDataTab = 'themes' | 'monetarySystems'
+/** The tab ?complete= asks for (the old suggestion pages' addresses lead here with it), if one. */
+function askedTab(): CompleteDataTab | null {
+  const complete = route.query.complete
+  return complete === 'themes' || complete === 'monetarySystems' ? complete : null
+}
+/** «Completar dados»'s tab. */
+const completeTab = ref<CompleteDataTab>(askedTab() ?? 'themes')
+
+function scrollToCompleteData() {
+  document.getElementById('completar-dados')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+}
+
+const completeRef = ref<InstanceType<typeof HealthCompleteData> | null>(null)
+
+/** From the priorities' hints: the section, at that tab (once its suggestions have come). */
+function openCompleteData(tab: CompleteDataTab) {
+  completeTab.value = tab
+  scrollPending = true
+  void nextTick(scrollIfAsked)
+}
+
+// Opened for it: down to it once the health, the priorities above it and
+// the section's suggestions show (before, the list coming in would push the
+// section down, or the page would be too short to bring it up). The page may
+// be open already: another ?complete= changes the tab too.
+let scrollPending = askedTab() !== null
+const readyToScroll = () => !!collectionHealth.value && prioritiesRef.value?.loaded === true && completeRef.value?.loaded === true
+function scrollIfAsked() {
+  if (!scrollPending || !readyToScroll()) return
+  scrollPending = false
+  scrollToCompleteData()
+}
+watch(() => route.query.complete, () => {
+  const tab = askedTab()
+  if (!tab) return
+  completeTab.value = tab
+  scrollPending = true
+  void nextTick(scrollIfAsked)
+})
+watch(readyToScroll, scrollIfAsked, { immediate: true, flush: 'post' })
 
 async function handleRefresh() {
   await Promise.all([store.fetchCollectionHealth().catch(() => {}), prioritiesRef.value?.load()])

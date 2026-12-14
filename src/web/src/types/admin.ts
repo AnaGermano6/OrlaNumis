@@ -26,7 +26,12 @@ export interface AppSettings extends Partial<NumistaSettings> {
   CoinCategories?: string
   CoinEras?: string
   CoinCategoryLabelsPtPT?: string
+  /** The themes a coin may have, one per line, and their Portuguese names ("Value=Name" lines). */
+  CoinThemes?: string
+  CoinThemeLabelsPtPT?: string
   CoinEraLabelsPtPT?: string
+  /** How the app shows the era: 'period' (the default), 'era' or 'hidden'. */
+  CoinEraDisplay?: string
   CoinCopilotEnabled?: string
   CoinCopilotAttributionEnabled?: string
   CoinCopilotWorkerCount?: string

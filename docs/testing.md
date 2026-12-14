@@ -89,6 +89,7 @@ The [Taskfile](../Taskfile.yml) is the shared entry point, and the Quality Gate 
 | `task check:openapi` | Regenerates the Swagger artifacts and `docs/openapi.json` (`task openapi`) and fails if they differ from the committed ones; **writes files** |
 | `task check:web` | `npm run lint` (zero warnings), `npm run type-check` (`vue-tsc --build`), `npm run test` (asset-script tests plus Vitest) and `npm run build` in `src/web` |
 | `task check:agent` | Verifies the locked environment (`uv sync --locked --check --offline --extra dev`), then Ruff and the full pytest suite |
+| `task test:agent:docker` | Ruff and the full pytest suite in Docker: builds `src/agent/Dockerfile --target test` (the locked dev tools only) and runs it with the repository mounted read-only at `/repo`, so no local venv is needed |
 | `task check` | `check:go`, `check:web`, `check:agent` and `check:openapi` in turn |
 
 Preparation is separate: `task setup:go`, `task setup:web` (`npm ci`), `task setup:agent` (`uv sync --locked --extra dev`) and `task setup:openapi` (swag v1.16.6). CI uses Task 3.44.0, Node 24.15.0, Go from `src/api/go.mod`, and Python 3.12 with uv 0.11.22.

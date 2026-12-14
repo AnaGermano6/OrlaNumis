@@ -107,7 +107,7 @@ describe('CreateMintModal', () => {
     await wrapper.find('input').setValue('Sirmium')
     mocks.clickHandlers[0]!({ latlng: { lat: 44.97, lng: 19.61 } })
     await nextTick()
-    await wrapper.find('input[placeholder="e.g. Pannonia"]').setValue('Pannonia')
+    await wrapper.find('input[placeholder="e.g. Portugal"]').setValue('Pannonia')
 
     const saveButton = wrapper.findAll('button').find((b) => b.text().includes('Save mint'))
     await saveButton!.trigger('click')

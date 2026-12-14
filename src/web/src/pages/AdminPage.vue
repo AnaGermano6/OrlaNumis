@@ -123,17 +123,19 @@
         <!-- Coin Properties Tab -->
         <div v-if="activeTab === 'properties'" class="flex flex-col gap-6">
           <AdminCoinPropertiesSection
-            :category-options="settings.CoinCategories ?? ''"
+            :theme-options="settings.CoinThemes ?? ''"
             :era-options="settings.CoinEras ?? ''"
-            :category-labels-pt="settings.CoinCategoryLabelsPtPT ?? ''"
+            :theme-labels-pt="settings.CoinThemeLabelsPtPT ?? ''"
             :era-labels-pt="settings.CoinEraLabelsPtPT ?? ''"
+            :era-display="eraDisplayOf(settings.CoinEraDisplay)"
             :saving="settingsSaving"
             :msg="settingsMsg"
             :error="settingsError"
-            @update:category-options="settings.CoinCategories = $event"
+            @update:theme-options="settings.CoinThemes = $event"
             @update:era-options="settings.CoinEras = $event"
-            @update:category-labels-pt="settings.CoinCategoryLabelsPtPT = $event"
+            @update:theme-labels-pt="settings.CoinThemeLabelsPtPT = $event"
             @update:era-labels-pt="settings.CoinEraLabelsPtPT = $event"
+            @update:era-display="settings.CoinEraDisplay = $event"
             @save="saveSettings"
           />
           <AdminNumistaFillSection />
@@ -214,6 +216,7 @@ import AdminUpdatesSection from '@/components/admin/AdminUpdatesSection.vue'
 import AdminCatalogsSection from '@/components/admin/AdminCatalogsSection.vue'
 import AdminCoinPropertiesSection from '@/components/admin/AdminCoinPropertiesSection.vue'
 import AdminNumistaFillSection from '@/components/admin/AdminNumistaFillSection.vue'
+import type { EraDisplay } from '@/api/client'
 import AdminSecuritySection from '@/components/admin/AdminSecuritySection.vue'
 import { Users, Cpu, Wrench, ScrollText, CalendarClock, Activity, ChevronRight, BookMarked, Settings2, ShieldAlert, ArrowUpCircle } from 'lucide-vue-next'
 import DesktopPageContext from '@/components/DesktopPageContext.vue'
@@ -264,6 +267,11 @@ for (const tab of tabs) {
   for (const alias of tab.aliases ?? []) {
     tabAliasMap.set(alias, tab.id)
   }
+}
+
+// The era is shown with the period in its place unless the admin chose otherwise.
+function eraDisplayOf(value: string | undefined): EraDisplay {
+  return value === 'era' || value === 'hidden' ? value : 'period'
 }
 
 function normalizeTab(value: unknown): AdminTabId | null {
@@ -396,7 +404,7 @@ function exportLogs() {
   const a = document.createElement('a')
   a.href = url
   const date = new Date().toISOString().slice(0, 10)
-  a.download = `ancientcoins-logs-${date}.log`
+  a.download = `orlanumis-logs-${date}.log`
   a.click()
   URL.revokeObjectURL(url)
 }

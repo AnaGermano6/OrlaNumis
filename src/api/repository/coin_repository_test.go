@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"reflect"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -31,6 +33,7 @@ func setupTestDB(t *testing.T) *gorm.DB {
 		&models.ValuationRun{}, &models.ValuationResult{},
 		&models.CoinSet{}, &models.CoinSetMembership{}, &models.CoinSetTarget{},
 		&models.QuickCaptureDraft{}, &models.QuickCaptureDraftImage{}, &models.QuickCaptureDraftReference{}, &models.DraftLifecycleEvent{},
+		&models.MintLocation{},
 	)
 	if err != nil {
 		t.Fatalf("failed to migrate: %v", err)
@@ -906,12 +909,79 @@ func TestCoinRepository_DenominationCountsAndFilter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fmt.Sprint(counts) != "[{2 euro 2} {1 escudo 1}]" {
+	// Saved a capital first.
+	if fmt.Sprint(counts) != "[{2 Euro 2} {1 Escudo 1}]" {
 		t.Fatalf("counts = %v", counts)
 	}
 	coins, total, err := repo.List(1, CoinListFilters{Denomination: "2 euro", Page: 1, Limit: 50})
 	if err != nil || total != 2 || len(coins) != 2 {
 		t.Fatalf("2 euro coins = %d of %d, %v", len(coins), total, err)
+	}
+}
+
+// A face value written in more than one way (by items saved before each
+// face value was kept in one spelling) is one choice in the filter, named
+// as most of its coins write it, and the choice keeps all of them.
+func TestCoinRepository_DenominationWrittenInMoreThanOneWay(t *testing.T) {
+	db := setupTestDB(t)
+	repo := NewCoinRepository(db)
+	for _, coin := range []models.Coin{
+		{Name: "Malta", Denomination: "2 euro", UserID: 1},
+		{Name: "Atenas", Denomination: "2 euro", UserID: 1},
+		{Name: "Grécia 2002", Denomination: "2 Euros", UserID: 1},
+		{Name: "Florim", Denomination: "1 Florim", UserID: 1},
+		{Name: "florim", Denomination: "1 florim", UserID: 1},
+		{Name: "Cêntimos", Denomination: "10 cêntimos", UserID: 1},
+		{Name: "Cêntimos de euro", Denomination: "10 cêntimos de euro", UserID: 1},
+		{Name: "Escudo", Denomination: "1 escudo", UserID: 1},
+		{Name: "Wanted", Denomination: "2 EUROS", UserID: 1, IsWishlist: true},
+		{Name: "Another user's", Denomination: "2 Euro", UserID: 2},
+	} {
+		coin.Category = models.CategoryModern
+		if err := db.Create(&coin).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	counts, err := repo.DenominationCounts(1, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fmt.Sprint(counts) != "[{2 euro 3} {1 Florim 2} {10 cêntimos 2} {1 escudo 1}]" {
+		t.Fatalf("counts = %v", counts)
+	}
+	collection := false
+	for denomination, want := range map[string]int64{"2 euro": 3, "2 Euros": 3, "1 Florim": 2, "10 cêntimos": 2, "1 escudo": 1} {
+		coins, total, err := repo.List(1, CoinListFilters{Denomination: denomination, Wishlist: &collection, Page: 1, Limit: 50})
+		if err != nil || total != want || int64(len(coins)) != want {
+			t.Errorf("%s coins = %d of %d, want %d, %v", denomination, len(coins), total, want, err)
+		}
+	}
+}
+
+func TestDenominationKey(t *testing.T) {
+	for _, same := range [][2]string{
+		{"2 euro", "2 Euros"},
+		{"1 Florim", "1 florim"},
+		{"10 cêntimos", "10 centimos de euro"},
+		{"20 cent", "20 cents of euro"},
+		{"2½ euro", "2.5 euros"},
+		{"2,5 escudos", "2.5 escudos"},
+		{"½ rúpia", "0.5 rupias"},
+	} {
+		if denominationKey(same[0]) != denominationKey(same[1]) {
+			t.Errorf("%q and %q differ: %q, %q", same[0], same[1], denominationKey(same[0]), denominationKey(same[1]))
+		}
+	}
+	for _, other := range [][2]string{
+		{"2 euro", "20 euro"},
+		{"2 euro", "2 escudos"},
+		{"10 cêntimos", "10 centavos"},
+		{"1 penny", "1 penny novo"},
+	} {
+		if denominationKey(other[0]) == denominationKey(other[1]) {
+			t.Errorf("%q and %q are one: %q", other[0], other[1], denominationKey(other[0]))
+		}
 	}
 }
 
@@ -959,5 +1029,97 @@ func TestCoinRepository_EraCountsAndFilter(t *testing.T) {
 	coins, total, err := repo.List(1, CoinListFilters{Kind: models.CoinKindCoin, Era: string(models.EraModern), Page: 1, Limit: 50})
 	if err != nil || total != 2 || len(coins) != 2 {
 		t.Fatalf("modern coins = %d of %d, %v", len(coins), total, err)
+	}
+}
+
+// The statistics count the coins of each period of each country, and the heat
+// map crosses each period with the themes.
+func TestCoinRepository_PeriodStatsAndDistribution(t *testing.T) {
+	db := setupTestDB(t)
+	repo := NewCoinRepository(db)
+	for _, coin := range []models.Coin{
+		{Name: "a", UserID: 1, Country: "Portugal", Period: "União Europeia (Euro)", Theme: "Sport"},
+		{Name: "b", UserID: 1, Country: "Portugal", Period: "União Europeia (Euro)", Theme: "Sport"},
+		{Name: "c", UserID: 1, Country: "Portugal", Period: "República Portuguesa 1986–2001"},
+		{Name: "d", UserID: 1, Country: "Espanha", Period: "Rei Juan Carlos I", Theme: "Art"},
+		{Name: "no period", UserID: 1, Country: "França", Theme: "Art"},
+		{Name: "wish", UserID: 1, Country: "Portugal", Period: "União Europeia (Euro)", Theme: "Sport", IsWishlist: true},
+		{Name: "other user", UserID: 2, Country: "Portugal", Period: "União Europeia (Euro)", Theme: "Sport"},
+	} {
+		if err := db.Create(&coin).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	stats, err := repo.GetStats(1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []CountryPeriodCount{
+		{"Portugal", "União Europeia (Euro)", 2},
+		{"Espanha", "Rei Juan Carlos I", 1},
+		{"Portugal", "República Portuguesa 1986–2001", 1},
+	}
+	if !reflect.DeepEqual(stats.ByPeriod, want) {
+		t.Fatalf("by period %+v, want %+v", stats.ByPeriod, want)
+	}
+	cells, err := repo.GetPeriodDistribution(1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantCells := []DistributionCell{
+		{Period: "Rei Juan Carlos I", Country: "Espanha", Theme: "Art", Count: 1},
+		{Period: "União Europeia (Euro)", Country: "Portugal", Theme: "Sport", Count: 2},
+	}
+	if !reflect.DeepEqual(cells, wantCells) {
+		t.Fatalf("cells %+v, want %+v", cells, wantCells)
+	}
+}
+
+// Only the grade and the theme are set in bulk.
+func TestCoinRepository_BulkSetColumnRefusesOtherColumns(t *testing.T) {
+	repo := NewCoinRepository(setupTestDB(t))
+	if _, err := repo.BulkSetColumn([]uint{1}, 1, "user_id", "2"); err == nil {
+		t.Fatal("user_id was set in bulk")
+	}
+}
+
+// The trade list keeps the coins held more than once and those offered to
+// trade; a wishlist coin is never offered.
+func TestCoinRepository_TradeList(t *testing.T) {
+	db := setupTestDB(t)
+	repo := NewCoinRepository(db)
+	coins := []*models.Coin{
+		{Name: "held twice", UserID: 1, Quantity: 2},
+		{Name: "held once", UserID: 1, Quantity: 1},
+		{Name: "offered", UserID: 1, Quantity: 1},
+		{Name: "wanted", UserID: 1, Quantity: 1, IsWishlist: true},
+	}
+	for _, coin := range coins {
+		if err := db.Create(coin).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	ids := []uint{coins[2].ID, coins[3].ID}
+	if affected, err := repo.BulkSetForTrade(ids, 1, true); err != nil || affected != 1 {
+		t.Fatalf("offered %d, %v", affected, err)
+	}
+	if affected, _ := repo.BulkSetForTrade(ids, 1, true); affected != 0 {
+		t.Errorf("offered again: %d changed", affected)
+	}
+	collection := false
+	listed, _, err := repo.List(1, CoinListFilters{Trade: true, Wishlist: &collection, SortField: "name", SortOrder: "asc", Page: 1, Limit: 50})
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := []string{}
+	for _, coin := range listed {
+		names = append(names, coin.Name)
+	}
+	if strings.Join(names, ",") != "held twice,offered" {
+		t.Errorf("trade list = %v", names)
+	}
+	shared, err := repo.ShareListCoins(1, false)
+	if err != nil || len(shared) != 2 {
+		t.Errorf("shared trade list = %d, %v", len(shared), err)
 	}
 }

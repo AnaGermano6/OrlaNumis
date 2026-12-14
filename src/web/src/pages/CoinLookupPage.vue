@@ -101,11 +101,6 @@
               </label>
 
               <label class="form-group">
-                <span class="section-label">{{ t('coinFields.category') }}</span>
-                <input v-model="reviewForm.category" class="form-input" type="text">
-              </label>
-
-              <label class="form-group">
                 <span class="section-label">{{ t('coinFields.grade') }}</span>
                 <input v-model="reviewForm.grade" class="form-input" type="text">
               </label>
@@ -172,11 +167,6 @@
               <label class="form-group">
                 <span class="section-label">{{ t('coinFields.denomination') }}</span>
                 <input v-model="reviewForm.denomination" class="form-input" type="text">
-              </label>
-
-              <label class="form-group">
-                <span class="section-label">{{ t('coinFields.category') }}</span>
-                <input v-model="reviewForm.category" class="form-input" type="text">
               </label>
 
               <label class="form-group">
@@ -574,7 +564,6 @@ function buildDraftNotes() {
   const extractedFields = [
     reviewForm.ruler ? `${t('coinFields.ruler')}: ${reviewForm.ruler}` : '',
     reviewForm.denomination ? `${t('coinFields.denomination')}: ${reviewForm.denomination}` : '',
-    reviewForm.category ? `${t('coinFields.category')}: ${reviewForm.category}` : '',
     reviewForm.grade ? `${t('coinFields.grade')}: ${reviewForm.grade}` : '',
     reviewForm.mint ? `${t('coinFields.mint')}: ${reviewForm.mint}` : '',
     reviewForm.material ? `${t('coinFields.material')}: ${reviewForm.material}` : '',

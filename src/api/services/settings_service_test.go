@@ -514,7 +514,6 @@ func TestGetSetting_DeepIdentificationDefaults(t *testing.T) {
 		SettingDeepIdentificationResultRetentionDays:       "90",
 		SettingDeepIdentificationMaxProviders:              "4",
 		SettingDeepIdentificationNumistaCallBudget:         "4",
-		SettingDeepIdentificationRPCEnabled:                "false",
 	}
 
 	for key, want := range wantDefaults {
@@ -532,7 +531,6 @@ func TestSetSetting_DeepIdentificationRoundTrip(t *testing.T) {
 		SettingDeepIdentificationWorkerCount:       "5",
 		SettingDeepIdentificationMaxActivePerUser:  "2",
 		SettingDeepIdentificationQueueDepth:        "64",
-		SettingDeepIdentificationRPCEnabled:        "false",
 		SettingDeepIdentificationNumistaCallBudget: "10",
 	}
 

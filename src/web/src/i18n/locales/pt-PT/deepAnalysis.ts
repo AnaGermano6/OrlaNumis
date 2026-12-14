@@ -114,7 +114,6 @@ const messages: Messages['deepAnalysis'] = {
     viewRunning: 'Ver análise em curso',
     start: 'Iniciar Análise aprofundada',
     ngcLinkOut: 'NGC (só ligação externa)',
-    rpcUnavailable: 'RPC (indisponível)',
     transcriptShortened: 'A transcrição foi encurtada para o limite de 2000 caracteres das notas.',
     optionalUpTo: 'Opcional, até {max}',
     selectedOf: '{count} de {max} selecionadas',

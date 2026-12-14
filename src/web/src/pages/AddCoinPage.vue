@@ -81,10 +81,8 @@
                 <input v-model="reviewForm.name" class="form-input" type="text">
               </label>
               <label class="grid gap-[0.35rem]">
-                <span class="section-label">{{ t('collection.menu.category') }}</span>
-                <select v-model="reviewForm.category" class="form-select">
-                  <option v-for="category in categoryOptions" :key="category" :value="category">{{ categoryLabel(category) }}</option>
-                </select>
+                <span class="section-label">{{ t('coinFields.theme') }}</span>
+                <ThemeSelect v-model="reviewForm.theme" />
               </label>
               <label class="grid gap-[0.35rem]">
                 <span class="section-label">{{ t('coinFields.material') }}</span>
@@ -92,7 +90,7 @@
                   <option v-for="material in materialOptions" :key="material" :value="material">{{ materialLabel(material) }}</option>
                 </select>
               </label>
-              <label class="grid gap-[0.35rem]">
+              <label v-if="showsEra()" class="grid gap-[0.35rem]">
                 <span class="section-label">{{ t('coinFields.era') }}</span>
                 <select v-model="reviewForm.era" class="form-select">
                   <option value="">{{ t('addCoin.eraUnknown') }}</option>
@@ -301,7 +299,8 @@ import DesktopPageContext from '@/components/DesktopPageContext.vue'
 import AppIconButton from '@/components/ui/AppIconButton.vue'
 import { confidenceLabel, materialLabel } from '@/utils/format'
 import { t } from '@/i18n'
-import { categoryLabel, eraLabel } from '@/i18n/coinVocabulary'
+import { eraLabel, showsEra } from '@/i18n/coinVocabulary'
+import ThemeSelect from '@/components/coin/ThemeSelect.vue'
 
 type EntryMode = 'manual' | 'agentic' | 'catalog'
 
@@ -367,6 +366,7 @@ function createEmptyForm(category: Category, material: Material): Partial<Coin> 
   return {
     name: '',
     category,
+    theme: '',
     material,
     denomination: '',
     ruler: '',
@@ -506,6 +506,7 @@ function buildCoinPayload(source: Partial<Coin>): CoinMutationPayload {
   const payload: CoinMutationPayload = {
     name: source.name?.trim() || 'Untitled Coin',
     category: source.category || 'Other',
+    theme: source.theme?.trim() || undefined,
     material: source.material || 'Other',
     denomination: source.denomination?.trim() || undefined,
     ruler: source.ruler?.trim() || undefined,

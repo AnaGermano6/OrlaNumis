@@ -300,11 +300,11 @@ export type DeepAnalysisHandoffOutcome =
     disagreements: Array<{ field: string, summary: string }>
     unresolved_questions: string[]
     coverage: Array<{
-      provider: 'numista' | 'ngc' | 'rpc'
+      provider: 'numista' | 'ngc'
       status: 'pending' | 'running' | 'contributed' | 'no_match' | 'failed' | 'timed_out' | 'skipped' | 'not_automated' | 'unavailable'
     }>
     attributions: Array<{
-      provider: 'numista' | 'ngc' | 'rpc'
+      provider: 'numista' | 'ngc'
       label: string
     }>
     limitations: string[]

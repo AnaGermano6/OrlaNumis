@@ -2,7 +2,7 @@
   <div class="relative flex min-w-0 flex-col gap-1">
     <label class="form-label" for="catalog-country">{{ t('catalog.country') }}</label>
     <!-- The country chosen, as a chip in the field, with its cross. -->
-    <CatalogFilterChip v-if="modelValue" :label="modelValue.name" :remove-label="t('catalog.clearCountry')" data-testid="catalog-country-chosen" @remove="$emit('update:modelValue', null)" />
+    <CatalogFilterChip v-if="modelValue" :label="modelValue.name" :country="modelValue.name" :remove-label="t('catalog.clearCountry')" data-testid="catalog-country-chosen" @remove="$emit('update:modelValue', null)" />
     <template v-else>
       <input
         id="catalog-country"
@@ -35,11 +35,13 @@
           :key="issuer.code"
           role="option"
           :aria-selected="index === activeSuggestion"
-          class="cursor-pointer rounded-sm px-2 py-1.5 text-body"
+          class="flex min-w-0 cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-body"
           :class="index === activeSuggestion ? 'bg-gold-glow text-text-primary' : 'text-text-primary hover:bg-card-hover'"
+          data-testid="catalog-country-option"
           @mousedown.prevent="chooseCountry(issuer)"
         >
-          {{ issuer.name }}<span v-if="issuer.parent" class="text-text-muted"> · {{ issuer.parent }}</span>
+          <CountryFlag :country="issuer.name" class="shrink-0" />
+          <span class="min-w-0">{{ issuer.name }}<span v-if="issuer.parent" class="text-text-muted"> · {{ issuer.parent }}</span></span>
         </li>
       </ul>
       <p v-if="countryMessage" class="m-0 text-chip text-text-muted">{{ countryMessage }}</p>
@@ -48,9 +50,11 @@
 </template>
 
 <script setup lang="ts">
-// The country (Numista's issuer) of a catalogue search, found as it is typed.
+// The country (Numista's issuer) of a catalogue search, found as it is typed,
+// each with its flag when the app knows it (a city or a fantasy issuer has none).
 import { onBeforeUnmount, ref } from 'vue'
 import { searchNumistaIssuers, type NumistaCatalogIssuer } from '@/api/client'
+import CountryFlag from '@/components/CountryFlag.vue'
 import CatalogFilterChip from '@/components/catalog/CatalogFilterChip.vue'
 import { t } from '@/i18n'
 import { numistaLang } from '@/utils/numistaCatalog'

@@ -117,7 +117,7 @@ All schedulers gracefully handle disabled or missing configuration.
 | Variable | Default | Description |
 |---|---|---|
 | `JWT_SECRET` | *(dev fallback)* | JWT signing secret (min 32 chars, required in production) |
-| `DB_PATH` | `./ancientcoins.db` | SQLite database file path |
+| `DB_PATH` | `./orlanumis.db` | SQLite database file path (the `ancientcoins.db` of an older version in the same folder takes this name at start) |
 | `PORT` | `8080` | Server listen port |
 | `UPLOAD_DIR` | `./uploads` | Directory for uploaded coin images |
 | `CORS_ORIGINS` | *(empty: the Vite dev origins outside release mode)* | Comma-separated allowed CORS origins |
