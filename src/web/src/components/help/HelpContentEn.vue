@@ -102,7 +102,7 @@
         <h4>Sharing and Discovery</h4>
         <ul>
           <li><strong>Wishlist search alerts</strong> — Save search criteria, run alerts on a schedule or manually, review candidates, dismiss poor matches, and convert accepted candidates into wish list items.</li>
-          <li><strong>Collection health</strong> — Use Stats health views to track the score, missing images, metadata gaps, AI coverage gaps, and suggested improvements.</li>
+          <li><strong>Collection health</strong> — Use Stats health views to track the score, missing images, metadata gaps, AI coverage gaps, and suggested improvements. It also asks for the theme and the mint on the map, last and without changing the score; at the end of the page, <strong>Complete data</strong> proposes what many pieces lack at once, with a tab for the themes (from the name) and one for the monetary systems (from the Numista type the piece is linked to, no requests used, or from the country and year). Choosing "No theme" or "Monetary system missing" takes you there. Numista's systems are always named in Portuguese.</li>
           <li><strong>Mint Map</strong> — Use Stats → Map to see mint locations and geographic distribution for coins with mapped mint data.</li>
         </ul>
 
@@ -147,8 +147,8 @@
 
         <h4>Organizing</h4>
         <ul>
-          <li><strong>Bulk operations</strong> — Enter select mode from the collection toolbar to add several coins (or banknotes) to a set, give them one grade, theme, rarity or presentation (coins only), put them on the trade list, or delete them, at once instead of opening each one.</li>
-          <li><strong>Trade list</strong> — Coins and banknotes with a quantity above 1 appear in the <strong>Trade list</strong> in the menu, ready to share with other collectors. To trade one you have only once, select it in the gallery and choose <strong>Trade list</strong>: it stays there with all its copies until you take the mark away.</li>
+          <li><strong>Bulk operations</strong> — Enter select mode from the collection toolbar to add several coins (or banknotes) to a set, give them one grade, theme, rarity or presentation (coins only), put them on the trade list, or delete them, at once instead of opening each one. When the search has more than one page, <strong>Select all N coins</strong> picks every one it finds, not only the page's. Another search or filter unselects them (another page does not), and changing 20 or more at once asks first. After each change, the toast offers <strong>Undo</strong> for 10 seconds, to put back what each one had (deleting is not undone).</li>
+          <li><strong>Trade list</strong> — Coins and banknotes with a quantity above 1 appear in the <strong>Trade list</strong> in the menu, ready to share with other collectors. To trade one you have only once, select it in the gallery and choose <strong>Trade list</strong>: it stays there with all its copies until you take the mark away. In the gallery those items show the trade icon, and the <strong>Only on the trade list</strong> filter shows every one on the list; <strong>See in the gallery</strong>, on the list itself, opens it that way.</li>
         </ul>
 
         <h4>Backups and Export</h4>

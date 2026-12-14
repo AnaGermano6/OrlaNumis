@@ -1,21 +1,23 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import ThemeSuggestionsPage from '@/pages/ThemeSuggestionsPage.vue'
+import ThemeSuggestionsPanel from '@/components/stats/ThemeSuggestionsPanel.vue'
 import type { ThemeSuggestion } from '@/api/client'
 import { coinVocabulary, resetCoinVocabulary } from '@/i18n/coinVocabulary'
 
 const mocks = vi.hoisted(() => ({
   getThemeSuggestions: vi.fn(),
   bulkAction: vi.fn(),
+  undoBulkAction: vi.fn(),
   showToast: vi.fn(),
 }))
 vi.mock('@/api/client', () => ({
   getThemeSuggestions: mocks.getThemeSuggestions,
   bulkAction: mocks.bulkAction,
+  undoBulkAction: mocks.undoBulkAction,
+  newBulkUndoKey: () => 'change-1',
   getCoinOptions: vi.fn().mockResolvedValue({ data: {} }),
 }))
 vi.mock('@/composables/useToast', () => ({ useToast: () => ({ showToast: mocks.showToast }) }))
-vi.mock('@/composables/useBackNavigation', () => ({ useBackFallback: vi.fn() }))
 
 const SUGGESTIONS: ThemeSuggestion[] = [
   { coinId: 1, kind: 'coin', name: '200 escudos 1996 – XXVI Jogos Olímpicos', country: 'Portugal', year: 1996, theme: 'Sport', source: 'name', match: 'Jogos Olímpicos' },
@@ -25,14 +27,12 @@ const SUGGESTIONS: ThemeSuggestion[] = [
 ]
 
 function mountPage() {
-  return mount(ThemeSuggestionsPage, {
-    global: { stubs: { DesktopPageContext: { template: '<div><slot /></div>' } } },
-  })
+  return mount(ThemeSuggestionsPanel)
 }
 
 const rows = (wrapper: ReturnType<typeof mountPage>) => wrapper.findAll('[data-testid="theme-suggestion"]')
 
-describe('ThemeSuggestionsPage', () => {
+describe('ThemeSuggestionsPanel', () => {
   beforeEach(() => {
     coinVocabulary.loaded = true
     coinVocabulary.themes = ['Sport', 'Architecture', 'Art', 'Fauna']
@@ -80,7 +80,7 @@ describe('ThemeSuggestionsPage', () => {
     await flushPromises()
 
     expect(mocks.bulkAction).toHaveBeenCalledTimes(1)
-    expect(mocks.bulkAction).toHaveBeenCalledWith([2, 3], 'theme', { value: 'Architecture' })
+    expect(mocks.bulkAction).toHaveBeenCalledWith([2, 3], 'theme', { value: 'Architecture', undoKey: 'change-1' })
     expect(mocks.showToast).toHaveBeenCalledWith('2 themes applied', 'success')
     expect(rows(wrapper).map((row) => row.text())).toEqual([expect.stringContaining('Jogos Olímpicos')])
   })

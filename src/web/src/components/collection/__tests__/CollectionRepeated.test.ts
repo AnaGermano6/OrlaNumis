@@ -5,9 +5,14 @@ import CollectionRepeated from '../CollectionRepeated.vue'
 import { setLocale } from '@/i18n'
 import type { Coin } from '@/types'
 
-const mocks = vi.hoisted(() => ({ getCoins: vi.fn(), updateCoinQuantity: vi.fn(), bulkAction: vi.fn(), showToast: vi.fn(), writeText: vi.fn() }))
+const mocks = vi.hoisted(() => ({ getCoins: vi.fn(), updateCoinQuantity: vi.fn(), bulkAction: vi.fn(), showToast: vi.fn(), writeText: vi.fn(), openGallery: vi.fn(), push: vi.fn() }))
 vi.mock('@/api/client', () => ({ getCoins: mocks.getCoins, updateCoinQuantity: mocks.updateCoinQuantity, bulkAction: mocks.bulkAction }))
 vi.mock('@/composables/useToast', () => ({ useToast: () => ({ showToast: mocks.showToast }) }))
+vi.mock('@/composables/useOpenGallery', () => ({ useOpenGallery: () => mocks.openGallery }))
+vi.mock('vue-router', async (importOriginal) => ({
+  ...await importOriginal<typeof import('vue-router')>(),
+  useRouter: () => ({ push: mocks.push }),
+}))
 
 const RouterLinkStub = defineComponent({
   props: { to: { type: String, required: true } },
@@ -150,5 +155,33 @@ describe('CollectionRepeated (the trade list)', () => {
     expect(mocks.bulkAction).toHaveBeenCalledWith([5], 'trade', { value: 'false' })
     expect(item().find('[data-testid="repeated-offered"]').exists()).toBe(false)
     expect(item().get('[data-testid="repeated-spare"]').text()).toBe('0 para troca')
+  })
+
+  it('lists every page of a long list, its tab counting them all', async () => {
+    const many = Array.from({ length: 130 }, (_, index) => coin(100 + index, `Moeda ${index}`, 2))
+    mocks.getCoins.mockImplementation(async ({ kind, page }: { kind: string; page: number }) => kind === 'coin'
+      ? { data: { coins: many.slice((page - 1) * 100, page * 100).map((item) => ({ ...item })), total: 130 } }
+      : { data: { coins: [], total: 0 } })
+    const wrapper = render()
+    await flushPromises()
+
+    expect(mocks.getCoins).toHaveBeenCalledWith(expect.objectContaining({ kind: 'coin', page: 1, limit: 100 }))
+    expect(mocks.getCoins).toHaveBeenCalledWith(expect.objectContaining({ kind: 'coin', page: 2, limit: 100 }))
+    expect(wrapper.get('[data-testid="trade-tab-coin"]').text()).toBe('Moedas (130)')
+    await wrapper.get('[data-testid="trade-search"] input').setValue('moeda 129')
+    expect(titles(wrapper)).toEqual(['Moeda 129'])
+  })
+
+  it('opens the coin gallery, or the banknotes\', with only those on the list', async () => {
+    const wrapper = render()
+    await flushPromises()
+
+    const open = wrapper.get('[data-testid="trade-in-gallery"]')
+    expect(open.text()).toBe('Ver na galeria')
+    await open.trigger('click')
+    expect(mocks.openGallery).toHaveBeenCalledWith({ trade: true })
+    await wrapper.get('[data-testid="trade-tab-banknote"]').trigger('click')
+    await wrapper.get('[data-testid="trade-in-gallery"]').trigger('click')
+    expect(mocks.push).toHaveBeenCalledWith({ name: 'banknotes', query: { trade: 'true' } })
   })
 })

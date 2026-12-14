@@ -166,12 +166,9 @@ const router = createRouter({
       component: () => import('@/pages/StatsHealthPage.vue'),
       meta: { requiresAuth: true },
     },
-    {
-      path: '/stats/themes',
-      name: 'stats-themes',
-      component: () => import('@/pages/ThemeSuggestionsPage.vue'),
-      meta: { requiresAuth: true },
-    },
+    // The suggestions are in Saúde › Completar dados now: these addresses open its tab.
+    { path: '/stats/themes', redirect: { path: '/stats/health', query: { complete: 'themes' } } },
+    { path: '/stats/monetary-systems', redirect: { path: '/stats/health', query: { complete: 'monetarySystems' } } },
     {
       path: '/stats/extinct',
       name: 'stats-extinct',

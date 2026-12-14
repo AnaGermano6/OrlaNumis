@@ -14,7 +14,6 @@ const messages: Messages['nav'] = {
   timeline: 'Cronologia',
   map: 'Mapa',
   health: 'Saúde',
-  themeSuggestions: 'Sugerir temas',
   extinctCountries: 'Países extintos',
   sets: 'Conjuntos',
   mySets: 'Os meus conjuntos',

@@ -44,6 +44,8 @@ func registerProtectedRoutes(api *gin.RouterGroup, d *appDeps) {
 		protected.GET("/coins/numista-types", coinHandler.NumistaTypes)
 		// A theme for each item with none, from its name's words (nothing saved).
 		protected.GET("/coins/theme-suggestions", coinHandler.ThemeSuggestions)
+		// The ids of every coin a search finds, to select them all.
+		protected.GET("/coins/ids", coinHandler.ListIDs)
 		protected.GET("/coins/:id", coinHandler.Get)
 		protected.POST("/coins", coinHandler.Create)
 		protected.POST("/coins/match-category-era", coinHandler.MatchCategoryEra)
@@ -80,8 +82,10 @@ func registerProtectedRoutes(api *gin.RouterGroup, d *appDeps) {
 		recommendationRepo := repository.NewCoinRecommendationRepository(database.DB)
 		recommendationService := services.NewCoinRecommendationService(recommendationRepo, setRepo)
 		recommendationHandler := handlers.NewCoinRecommendationHandler(recommendationService)
-		bulkHandler := handlers.NewBulkHandler(d.coinRepo, setRepo).WithCoinService(coinSvc)
+		// The last bulk change of each user can be undone for a while (kept in memory).
+		bulkHandler := handlers.NewBulkHandler(d.coinRepo, setRepo).WithCoinService(coinSvc).WithUndo(services.NewBulkUndoService(d.coinRepo, setRepo))
 		protected.POST("/coins/bulk", bulkHandler.BulkAction)
+		protected.POST("/coins/bulk/undo", bulkHandler.UndoBulkAction)
 
 		protected.GET("/coins/:id/recommendations", recommendationHandler.List)
 		protected.POST("/coins/:id/recommendations/:recommendationId/accept", recommendationHandler.Accept)
@@ -287,6 +291,9 @@ func registerProtectedRoutes(api *gin.RouterGroup, d *appDeps) {
 		coinNumistaFill := handlers.NewCoinNumistaFillHandler(services.NewCoinNumistaFillService(d.coinRepo, numistaCatalogSvc))
 		protected.GET("/coins/numista-fill", coinNumistaFill.Preview)
 		protected.POST("/coins/numista-fill", d.writeRateLimit, coinNumistaFill.Apply)
+		// A monetary system for each item with none, from the cached Numista types and the countries' years (nothing saved).
+		monetarySystems := handlers.NewMonetarySystemSuggestionHandler(services.NewMonetarySystemSuggestionService(d.coinRepo, numistaCatalogSvc), d.logger)
+		protected.GET("/coins/monetary-system-suggestions", monetarySystems.Suggestions)
 
 		// Wishlist availability checking
 		availHandler := handlers.NewAvailabilityHandler(d.availSvc, d.availScheduler, d.availRepo, d.coinRepo).WithCycleRepo(d.availCycleRepo)

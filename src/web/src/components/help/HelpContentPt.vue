@@ -102,7 +102,7 @@
         <h4>Partilha e descoberta</h4>
         <ul>
           <li><strong>Alertas de pesquisa da lista de desejos</strong> — Guarde critérios de pesquisa, execute alertas de forma agendada ou manual, reveja os candidatos, rejeite as más correspondências e converta os candidatos aceites em itens da lista de desejos.</li>
-          <li><strong>Saúde da coleção</strong> — Use as vistas de saúde nas Estatísticas para acompanhar a pontuação, imagens em falta, lacunas de metadados, lacunas de análise por IA e melhorias sugeridas.</li>
+          <li><strong>Saúde da coleção</strong> — Use as vistas de saúde nas Estatísticas para acompanhar a pontuação, imagens em falta, lacunas de metadados, lacunas de análise por IA e melhorias sugeridas. Também pede o tema e a casa da moeda no mapa, por último e sem mexer na pontuação; no fim da página, <strong>Completar dados</strong> propõe o que falta a muitas peças de uma vez, com um separador para os temas (pelo nome) e outro para os sistemas monetários (pelo tipo do Numista a que a peça está ligada, sem gastar pedidos, ou pelo país e pelo ano). Escolher «Sem tema» ou «Sistema monetário em falta» leva-o lá. Os sistemas do Numista ficam sempre com o nome em português.</li>
           <li><strong>Mapa das casas da moeda</strong> — Use Estatísticas → Mapa para ver as localizações das casas da moeda e a distribuição geográfica das moedas com casa da moeda associada.</li>
         </ul>
 
@@ -147,8 +147,8 @@
 
         <h4>Organizar</h4>
         <ul>
-          <li><strong>Operações em lote</strong> — Entre no modo de seleção na barra da coleção para juntar várias moedas (ou notas) a um conjunto, dar-lhes o mesmo grau, tema, raridade ou apresentação (só as moedas), pô-las na lista de trocas ou eliminá-las, de uma vez, sem abrir cada uma.</li>
-          <li><strong>Lista de Trocas</strong> — As moedas e notas com quantidade acima de 1 aparecem na <strong>Lista de Trocas</strong> do menu, prontas a partilhar com outros colecionadores. Para trocar uma que tem uma só vez, selecione-a na galeria e escolha <strong>Lista de trocas</strong>: fica lá com todos os exemplares, até lhe tirar a marca.</li>
+          <li><strong>Operações em lote</strong> — Entre no modo de seleção na barra da coleção para juntar várias moedas (ou notas) a um conjunto, dar-lhes o mesmo grau, tema, raridade ou apresentação (só as moedas), pô-las na lista de trocas ou eliminá-las, de uma vez, sem abrir cada uma. Quando a pesquisa tem mais do que uma página, <strong>Selecionar as N moedas</strong> escolhe todas as que encontra, não só as da página. Mudar a pesquisa ou um filtro desmarca as selecionadas (mudar de página não), e alterar 20 ou mais de uma vez pede confirmação. Depois de cada alteração, o aviso mostra <strong>Anular</strong> durante 10 segundos, para repor o que cada uma tinha (eliminar não se anula).</li>
+          <li><strong>Lista de Trocas</strong> — As moedas e notas com quantidade acima de 1 aparecem na <strong>Lista de Trocas</strong> do menu, prontas a partilhar com outros colecionadores. Para trocar uma que tem uma só vez, selecione-a na galeria e escolha <strong>Lista de trocas</strong>: fica lá com todos os exemplares, até lhe tirar a marca. Na galeria, essas peças têm o ícone das trocas, e o filtro <strong>Só na lista de trocas</strong> mostra todas as da lista; <strong>Ver na galeria</strong>, na própria lista, abre-a assim.</li>
         </ul>
 
         <h4>Cópias de segurança e exportação</h4>

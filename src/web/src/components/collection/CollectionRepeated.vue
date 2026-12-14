@@ -17,8 +17,12 @@
     <!-- The coins or the banknotes, as tabs (as the wishlist's); under them, one searched for, or a country's. -->
     <AppTabs :model-value="kind" class="mb-4" :tabs="kindTabs" id-prefix="trade" :label="title" @update:model-value="choose" />
     <div :id="`trade-panel-${kind}`" role="tabpanel" :aria-labelledby="`trade-tab-${kind}`">
-      <div class="mb-4 flex flex-wrap items-center justify-end gap-3">
-        <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <!-- The gallery with only these, to change many at once (take them off the list…). -->
+        <button v-if="lists[kind].length" type="button" class="btn btn-secondary btn-sm" data-testid="trade-in-gallery" @click="openInGallery">
+          <LayoutGrid :size="14" aria-hidden="true" /> {{ t('collectionOverview.repeated.inGallery') }}
+        </button>
+        <div class="ms-auto flex w-full flex-wrap items-center gap-2 sm:w-auto">
           <SearchBar v-model="search" box class="!max-w-none w-full sm:w-64" :placeholder="t(kind === 'coin' ? 'collectionOverview.repeated.searchCoins' : 'collectionOverview.repeated.searchBanknotes')" data-testid="trade-search" />
           <select v-model="country" class="form-select !w-auto min-w-40" :aria-label="t('wishlist.filters.country')" data-testid="trade-country">
             <option value="">{{ t('wishlist.filters.allCountries') }}</option>
@@ -110,14 +114,16 @@
 // A coin searched for or a country's; the list copied as text, or shared as
 // a file.
 import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { RouterLink } from 'vue-router'
-import { Banknote, Coins, Copy, Minus, Plus, Share2, X } from 'lucide-vue-next'
+import { Banknote, Coins, Copy, LayoutGrid, Minus, Plus, Share2, X } from 'lucide-vue-next'
 import AppTabs from '@/components/AppTabs.vue'
 import { bulkAction, getCoins, updateCoinQuantity } from '@/api/client'
 import AuthenticatedImage from '@/components/AuthenticatedImage.vue'
 import CountryFlag from '@/components/CountryFlag.vue'
 import SearchBar from '@/components/SearchBar.vue'
 import ClearFiltersButton from '@/components/ui/ClearFiltersButton.vue'
+import { useOpenGallery } from '@/composables/useOpenGallery'
 import { useToast } from '@/composables/useToast'
 import { intlLocale, t } from '@/i18n'
 import type { Coin } from '@/types'
@@ -149,6 +155,15 @@ const search = ref('')
 const country = ref('')
 /** The coin whose quantity is being saved. */
 const saving = ref<number | null>(null)
+
+const openGallery = useOpenGallery()
+const router = useRouter()
+
+// The coin gallery, or the banknotes', showing only those on the list.
+function openInGallery() {
+  if (kind.value === 'coin') openGallery({ trade: true })
+  else void router.push({ name: 'banknotes', query: { trade: 'true' } })
+}
 
 function choose(option: Kind) {
   kind.value = option
@@ -229,10 +244,25 @@ async function copy() {
 const canCopy = computed(() => shown.value.length > 0)
 defineExpose({ copy, canCopy })
 
+// Every coin (or banknote) on the list, page after page of 100: the search,
+// the countries and the text copied cover all of them.
+const PAGE_SIZE = 100
+const MAX_PAGES = 50
+async function loadAll(option: Kind): Promise<Coin[]> {
+  const all: Coin[] = []
+  for (let page = 1; page <= MAX_PAGES; page += 1) {
+    const { data } = await getCoins({ kind: option, trade: 'true', wishlist: 'false', sort: 'quantity', order: 'desc', page, limit: PAGE_SIZE })
+    const coins = data.coins ?? []
+    all.push(...coins)
+    if (coins.length < PAGE_SIZE || all.length >= data.total) break
+  }
+  return all
+}
+
 onMounted(async () => {
   try {
-    const [coins, banknotes] = await Promise.all(KINDS.map((option) => getCoins({ kind: option, trade: 'true', wishlist: 'false', sort: 'quantity', order: 'desc', limit: 100 })))
-    lists.value = { coin: coins!.data.coins, banknote: banknotes!.data.coins }
+    const [coins, banknotes] = await Promise.all(KINDS.map(loadAll))
+    lists.value = { coin: coins!, banknote: banknotes! }
     // Banknotes only: their tab first.
     if (!lists.value.coin.length && lists.value.banknote.length) kind.value = 'banknote'
   } catch {

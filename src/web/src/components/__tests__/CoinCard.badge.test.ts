@@ -25,4 +25,16 @@ describe('CoinCard badge', () => {
     expect(card({ theme: 'Sport' }).get('[data-testid="coin-card-badge"]').text()).toBe('Desporto')
     expect(card({}).find('[data-testid="coin-card-badge"]').exists()).toBe(false)
   })
+
+  it('marks a coin offered to trade, but not one on the wish list', () => {
+    const offered = card({ forTrade: true, quantity: 1 }).get('[data-testid="coin-card-for-trade"]')
+    expect(offered.attributes('title')).toBe('Na lista de trocas')
+    expect(offered.text()).toBe('Na lista de trocas')
+    expect(card({ quantity: 2 }).find('[data-testid="coin-card-for-trade"]').exists()).toBe(false)
+    const wished = mount(CoinCard, {
+      props: { coin: { id: 2, name: 'Desejada', images: [], forTrade: true } as unknown as Coin, wishlist: true },
+      global: { stubs: { AuthenticatedImage: true, SafeExternalLink: true } },
+    })
+    expect(wished.find('[data-testid="coin-card-for-trade"]').exists()).toBe(false)
+  })
 })

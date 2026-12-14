@@ -12,11 +12,12 @@ import (
 
 func TestHealthHandler_ListCoinHealth_Priority(t *testing.T) {
 	router, db, userID := setupHealthHandlerRouter(t)
-	value, now := 10.0, time.Now()
+	value, now, lisbon := 10.0, time.Now(), uint(1)
 	complete := func(name string) models.Coin {
 		return models.Coin{
 			Name: name, UserID: userID, Category: models.CategoryModern, Material: models.MaterialSilver,
 			Denomination: "1 escudo", Country: "Portugal", MonetarySystem: "Escudo", Mint: "Lisboa", Grade: "VF",
+			MintLocationID: &lisbon, Theme: "Sport",
 			CurrentValue: &value, CurrentValueUpdatedAt: &now,
 			// Both sides analysed, in case an AI provider is set up.
 			AIAnalysis: "Done", ObverseAnalysis: "Obverse", ReverseAnalysis: "Reverse",
@@ -133,7 +134,8 @@ func TestHealthHandler_ListCoinHealth_Priority(t *testing.T) {
 	for _, facet := range faceted.Facets.Missing {
 		counts[facet.Value] = facet.Count
 	}
-	if counts["metadata.grade"] != 2 || counts["valuation.value"] != 2 || counts["images.any"] != 1 {
+	// The bare coin has no theme; the others have one, and their mint on the map.
+	if counts["metadata.grade"] != 2 || counts["valuation.value"] != 2 || counts["images.any"] != 1 || counts["metadata.theme"] != 1 || counts["metadata.mintLocation"] != 0 {
 		t.Fatalf("missing = %+v", faceted.Facets.Missing)
 	}
 

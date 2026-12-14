@@ -545,6 +545,41 @@ describe('API Client', () => {
       expect(mockApi.get).toHaveBeenCalledWith('/coins', { params: { category: 'Roman', page: 2, limit: 10 } })
     })
 
+    it('bulkAction sends a whole search 200 items per request and sums what changed', async () => {
+      mockApi.post.mockReset()
+      mockApi.post.mockResolvedValueOnce({ data: { affected: 200 } }).mockResolvedValueOnce({ data: { affected: 50 } })
+      const ids = Array.from({ length: 250 }, (_, index) => index + 1)
+      const result = await client.bulkAction(ids, 'grade', { value: 'VF' })
+      expect(mockApi.post).toHaveBeenCalledTimes(2)
+      expect(mockApi.post).toHaveBeenNthCalledWith(1, '/coins/bulk', { coinIds: ids.slice(0, 200), action: 'grade', value: 'VF' })
+      expect(mockApi.post).toHaveBeenNthCalledWith(2, '/coins/bulk', { coinIds: ids.slice(200), action: 'grade', value: 'VF' })
+      expect(result).toEqual({ affected: 250, undoable: false })
+    })
+
+    it('bulkAction sends one undo key with every request of a change, and says whether it can be undone', async () => {
+      mockApi.post.mockReset()
+      mockApi.post.mockResolvedValueOnce({ data: { affected: 200, undoable: true } }).mockResolvedValueOnce({ data: { affected: 0, undoable: true } })
+      const ids = Array.from({ length: 201 }, (_, index) => index + 1)
+      const result = await client.bulkAction(ids, 'set', { setId: 4, undoKey: 'k1' })
+      expect(mockApi.post).toHaveBeenNthCalledWith(1, '/coins/bulk', { coinIds: ids.slice(0, 200), action: 'set', setId: 4, undoKey: 'k1' })
+      expect(mockApi.post).toHaveBeenNthCalledWith(2, '/coins/bulk', { coinIds: [201], action: 'set', setId: 4, undoKey: 'k1' })
+      expect(result).toEqual({ affected: 200, undoable: true })
+      expect(client.newBulkUndoKey()).not.toBe(client.newBulkUndoKey())
+    })
+
+    it('undoBulkAction sends POST to /coins/bulk/undo with the change key', async () => {
+      mockApi.post.mockReset()
+      mockApi.post.mockResolvedValue({ data: { affected: 3 } })
+      await client.undoBulkAction('k1')
+      expect(mockApi.post).toHaveBeenCalledWith('/coins/bulk/undo', { undoKey: 'k1' })
+    })
+
+    it('getCoinIds sends GET to /coins/ids with the list filters', async () => {
+      mockApi.get.mockResolvedValue({ data: { ids: [1, 2], total: 2 } })
+      await client.getCoinIds({ kind: 'coin', trade: 'true' })
+      expect(mockApi.get).toHaveBeenCalledWith('/coins/ids', { params: { kind: 'coin', trade: 'true' } })
+    })
+
     it('getCoin sends GET to /coins/:id', async () => {
       mockApi.get.mockResolvedValue({ data: {} })
       await client.getCoin(42)

@@ -14,9 +14,19 @@ type BulkActionRequest struct {
 	CoinIDs []uint `json:"coinIds" binding:"required"`
 	Action  string `json:"action" binding:"required"`
 	SetID   *uint  `json:"setId"`
-	// Value is the grade, theme, rarity or presentation of those actions (""
-	// takes it away), and "true" or "false" for the trade action.
+	// Value is the grade, theme, rarity, presentation or monetary system of
+	// those actions ("" takes it away), and "true" or "false" for the trade
+	// action.
 	Value *string `json:"value"`
+	// UndoKey, on the set and value actions, keeps what the change replaces
+	// so POST /coins/bulk/undo can put it back; the requests of one change
+	// (more than 200 coins, or several values at once) carry the same key.
+	UndoKey string `json:"undoKey"`
+}
+
+// BulkUndoRequest names the bulk change to undo.
+type BulkUndoRequest struct {
+	UndoKey string `json:"undoKey" binding:"required"`
 }
 
 // BulkHandler handles bulk operations on coins.
@@ -24,6 +34,23 @@ type BulkHandler struct {
 	coinRepo    *repository.CoinRepository
 	setRepo     *repository.SetRepository
 	coinService *services.CoinService
+	undo        *services.BulkUndoService
+}
+
+// WithUndo lets the set and value actions be undone.
+func (h *BulkHandler) WithUndo(undo *services.BulkUndoService) *BulkHandler {
+	h.undo = undo
+	return h
+}
+
+// tracked runs change, keeping what it replaces under the request's undo
+// key when there is one.
+func (h *BulkHandler) tracked(userID uint, req BulkActionRequest, field string, setID uint, change func() (int64, error)) (int64, bool, error) {
+	if h.undo == nil || req.UndoKey == "" {
+		affected, err := change()
+		return affected, false, err
+	}
+	return h.undo.Track(userID, req.UndoKey, field, setID, req.CoinIDs, change)
 }
 
 func (h *BulkHandler) WithCoinService(coinService *services.CoinService) *BulkHandler {
@@ -39,7 +66,7 @@ func NewBulkHandler(coinRepo *repository.CoinRepository, setRepo *repository.Set
 // BulkAction performs a bulk operation on the selected coins.
 //
 //	@Summary		Bulk coin action
-//	@Description	Performs a bulk action on selected coins: set (add them to a set), delete, export, grade (give them one grade: UNC, AU, XF, VF, F, VG, G, BNC, PRF or P, "" for none), theme (one of Admin › Propriedades' themes, "" for none), rarity (common, uncommon, scarce, rare, very_rare or extremely_rare, "" for none), presentation (loose, coincard, capsule, flip, proof_set, blister or slab, "" for none) or trade ("true" offers the collection's ones to trade, all their copies on the trade list; "false" stops offering them).
+//	@Description	Performs a bulk action on selected coins: set (add them to a set), delete, export, grade (give them one grade: UNC, AU, XF, VF, F, VG, G, BNC, PRF or P, "" for none), theme (one of Admin › Propriedades' themes, "" for none), rarity (common, uncommon, scarce, rare, very_rare or extremely_rare, "" for none), presentation (loose, coincard, capsule, flip, proof_set, blister or slab, "" for none), monetarySystem (as a coin stores it, "Escudo (1911-2001)", at most 120 characters; "" for none) or trade ("true" offers the collection's ones to trade, all their copies on the trade list; "false" stops offering them). With an undoKey, the set and value actions answer undoable: true when the change can be undone with POST /coins/bulk/undo (for 10 minutes, while it is the user's last bulk change).
 //	@Tags			Coins
 //	@Accept			json
 //	@Produce		json
@@ -86,12 +113,15 @@ func (h *BulkHandler) BulkAction(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "setId is required for set action"})
 			return
 		}
-		affected, err := h.setRepo.BulkAddCoinsToSet(req.CoinIDs, *req.SetID, userID)
+		setID := *req.SetID
+		affected, undoable, err := h.tracked(userID, req, "set", setID, func() (int64, error) {
+			return h.setRepo.BulkAddCoinsToSet(req.CoinIDs, setID, userID)
+		})
 		if err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			return
 		}
-		c.JSON(http.StatusOK, gin.H{"message": "Set applied", "affected": affected})
+		c.JSON(http.StatusOK, gin.H{"message": "Set applied", "affected": affected, "undoable": undoable})
 
 	case "export":
 		coins, err := h.coinRepo.GetByIDs(req.CoinIDs, userID)
@@ -101,7 +131,7 @@ func (h *BulkHandler) BulkAction(c *gin.Context) {
 		}
 		c.JSON(http.StatusOK, gin.H{"coins": coins, "total": len(coins)})
 
-	case "grade", "theme", "rarity", "presentation", "trade":
+	case "grade", "theme", "rarity", "presentation", "monetarySystem", "trade":
 		if req.Value == nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "value is required for the " + req.Action + " action"})
 			return
@@ -111,6 +141,7 @@ func (h *BulkHandler) BulkAction(c *gin.Context) {
 			return
 		}
 		var update func([]uint, uint, string) (int64, error)
+		field := req.Action
 		switch req.Action {
 		case "grade":
 			update = h.coinService.BulkSetGrade
@@ -120,7 +151,10 @@ func (h *BulkHandler) BulkAction(c *gin.Context) {
 			update = h.coinService.BulkSetRarity
 		case "presentation":
 			update = h.coinService.BulkSetPresentation
+		case "monetarySystem":
+			update, field = h.coinService.BulkSetMonetarySystem, "monetary_system"
 		default:
+			field = "for_trade"
 			if *req.Value != "true" && *req.Value != "false" {
 				c.JSON(http.StatusBadRequest, gin.H{"error": "value must be true or false for the trade action"})
 				return
@@ -129,18 +163,55 @@ func (h *BulkHandler) BulkAction(c *gin.Context) {
 				return h.coinService.BulkSetForTrade(ids, user, value == "true")
 			}
 		}
-		affected, err := update(req.CoinIDs, userID, *req.Value)
+		affected, undoable, err := h.tracked(userID, req, field, 0, func() (int64, error) {
+			return update(req.CoinIDs, userID, *req.Value)
+		})
 		switch {
 		case errors.Is(err, services.ErrCoinInvalidGrade), errors.Is(err, services.ErrCoinInvalidTheme),
-			errors.Is(err, services.ErrCoinInvalidRarity), errors.Is(err, services.ErrCoinInvalidPresentation):
+			errors.Is(err, services.ErrCoinInvalidRarity), errors.Is(err, services.ErrCoinInvalidPresentation),
+			errors.Is(err, services.ErrCoinInvalidMonetarySystem):
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		case err != nil:
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update coins"})
 		default:
-			c.JSON(http.StatusOK, gin.H{"message": "Coins updated", "affected": affected})
+			c.JSON(http.StatusOK, gin.H{"message": "Coins updated", "affected": affected, "undoable": undoable})
 		}
 
 	default:
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid action. Must be: set, delete, export, grade, theme, rarity, presentation or trade"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid action. Must be: set, delete, export, grade, theme, rarity, presentation, monetarySystem or trade"})
+	}
+}
+
+// UndoBulkAction puts back what the user's last bulk change replaced.
+//
+//	@Summary		Undo a bulk change
+//	@Description	Puts back what the user's last bulk change (a set or value action sent with this undoKey) replaced: the coins' grades, themes, rarities, presentations, monetary systems or trade-list places, or takes them out of the set they were added to. Only the last change, within 10 minutes, once; 410 when it is no longer there.
+//	@Tags			Coins
+//	@Accept			json
+//	@Produce		json
+//	@Param			body	body		BulkUndoRequest	true	"The change's undo key"
+//	@Success		200		{object}	map[string]interface{}
+//	@Failure		400		{object}	ErrorResponse
+//	@Failure		410		{object}	ErrorResponse
+//	@Security		BearerAuth
+//	@Router			/coins/bulk/undo [post]
+func (h *BulkHandler) UndoBulkAction(c *gin.Context) {
+	var req BulkUndoRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "undoKey is required"})
+		return
+	}
+	if h.undo == nil {
+		c.JSON(http.StatusGone, gin.H{"error": "Nothing to undo"})
+		return
+	}
+	affected, err := h.undo.Undo(c.GetUint("userId"), req.UndoKey)
+	switch {
+	case errors.Is(err, services.ErrNothingToUndo):
+		c.JSON(http.StatusGone, gin.H{"error": "Nothing to undo: the change is no longer the last one, or is too old"})
+	case err != nil:
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to undo the change"})
+	default:
+		c.JSON(http.StatusOK, gin.H{"message": "Change undone", "affected": affected})
 	}
 }

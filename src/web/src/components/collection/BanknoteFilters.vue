@@ -48,6 +48,11 @@
         <option v-for="option in eraChoices" :key="option.era" :value="option.era">{{ eraLabel(option.era) }}<template v-if="option.count"> ({{ option.count }})</template></option>
       </select>
     </label>
+    <!-- Only those on the trade list: held more than once, or offered to trade. -->
+    <label v-if="trade !== undefined" class="flex min-h-10 min-w-0 cursor-pointer items-center gap-2 self-end text-body text-text-primary" data-testid="banknotes-trade-filter">
+      <input type="checkbox" class="h-4 w-4 accent-[var(--accent-gold)]" :checked="trade" @change="$emit('update:trade', ($event.target as HTMLInputElement).checked)" />
+      {{ t('collection.view.tradeOnly') }}
+    </label>
     <div v-if="props.showLayout" class="flex min-w-0 flex-col gap-1">
       <span class="section-label mb-0">{{ t('collection.view.layout') }}</span>
       <div class="flex h-10 w-full rounded-sm border border-border-subtle bg-input p-[2px]" role="group" :aria-label="t('collection.view.layout')">
@@ -97,11 +102,13 @@ const props = withDefaults(defineProps<{
   theme?: string
   /** The banknotes' themes, with their counts. */
   themeOptions?: CoinThemeCount[]
+  /** Only the banknotes on the trade list; no such filter when not given. */
+  trade?: boolean
   /** One under another, as in a phone's sheet. */
   stacked?: boolean
   /** The grid or list choice among them (a wider screen has it beside the search). */
   showLayout?: boolean
-}>(), { stacked: false, showLayout: true, era: '', eraOptions: () => [], theme: '', themeOptions: () => [] })
+}>(), { stacked: false, showLayout: true, era: '', eraOptions: () => [], theme: '', themeOptions: () => [], trade: undefined })
 
 defineEmits<{
   'update:sortKey': [value: string]
@@ -110,6 +117,7 @@ defineEmits<{
   'update:classification': [value: string]
   'update:era': [value: string]
   'update:theme': [value: string]
+  'update:trade': [value: boolean]
   'update:layout': [value: BanknoteLayout]
 }>()
 

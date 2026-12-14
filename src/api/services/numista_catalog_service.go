@@ -62,6 +62,10 @@ type NumistaCatalogService struct {
 	// for as long as the stored payload is unchanged.
 	issuersMu   sync.Mutex
 	issuersMemo map[string]parsedIssuers
+
+	// currencyNames are the monetary systems' Portuguese names, by Numista
+	// currency (see portugueseMonetarySystem).
+	currencyNames numistaCurrencyNames
 }
 
 type parsedIssuers struct {
@@ -415,7 +419,7 @@ func (s *NumistaCatalogService) CachedIssuerTypes(issuer string) []*models.Numis
 	seen := map[int]bool{}
 	types := []*models.NumistaCatalogType{}
 	for _, entry := range s.cache.Entries("type:") {
-		detail, err := parseNumistaCatalogType([]byte(entry.Payload))
+		detail, err := s.parseType([]byte(entry.Payload))
 		if err != nil || seen[detail.ID] || !strings.EqualFold(detail.Issuer.Code, issuer) {
 			continue
 		}
@@ -616,7 +620,7 @@ func parseTypeTopic(body []byte, typeID int) (NumistaTypeTopic, error) {
 func (s *NumistaCatalogService) cachedTypeDetail(typeID int, langs ...string) *models.NumistaCatalogType {
 	for _, cachedLang := range append(langs, "pt", "en") {
 		if entry := s.cache.find(fmt.Sprintf("type:%d:%s", typeID, cachedLang)); entry != nil {
-			if detail, err := parseNumistaCatalogType([]byte(entry.Payload)); err == nil && detail.ID == typeID {
+			if detail, err := s.parseType([]byte(entry.Payload)); err == nil && detail.ID == typeID {
 				return detail
 			}
 		}
@@ -686,7 +690,7 @@ func (s *NumistaCatalogService) typeDetail(ctx context.Context, typeID int, lang
 	if err != nil {
 		return nil, err
 	}
-	detail, err := parseNumistaCatalogType(body)
+	detail, err := s.parseType(body)
 	if err != nil || detail.ID != typeID {
 		return nil, &NumistaError{Kind: NumistaErrorMalformedResponse}
 	}
@@ -717,6 +721,7 @@ type providerCatalogType struct {
 		Text         string   `json:"text"`
 		NumericValue *float64 `json:"numeric_value"`
 		Currency     struct {
+			ID       int    `json:"id"`
 			Name     string `json:"name"`
 			FullName string `json:"full_name"`
 		} `json:"currency"`
@@ -782,6 +787,7 @@ func parseNumistaCatalogType(body []byte) (*models.NumistaCatalogType, error) {
 		FaceValue:          positive(raw.Value.NumericValue),
 		Currency:           strings.TrimSpace(raw.Value.Currency.Name),
 		MonetarySystem:     models.MonetarySystemFromNumista(raw.Value.Currency.Name, raw.Value.Currency.FullName),
+		CurrencyID:         raw.Value.Currency.ID,
 		CommemoratedTopic:  strings.TrimSpace(raw.CommemoratedTopic),
 		Classification:     strings.TrimSpace(raw.Type),
 		IssuedInCoincard:   IssuedInCoincard(raw.Comments),

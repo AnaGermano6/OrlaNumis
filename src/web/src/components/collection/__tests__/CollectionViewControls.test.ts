@@ -134,4 +134,15 @@ describe('CollectionViewControls', () => {
     const chosen = mount(CollectionViewControls, { props: { ...baseProps, theme: 'Fauna' } })
     expect((chosen.get('[data-testid="theme-filter"]').element as HTMLSelectElement).value).toBe('Fauna')
   })
+
+  it('turns on only the coins on the trade list, where the gallery asks for it', async () => {
+    setLocale('pt-PT')
+    expect(mount(CollectionViewControls, { props: baseProps }).find('[data-testid="trade-filter"]').exists()).toBe(false)
+
+    const wrapper = mount(CollectionViewControls, { props: { ...baseProps, trade: false } })
+    const filter = wrapper.get('[data-testid="trade-filter"]')
+    expect(filter.text()).toBe('Só na lista de trocas')
+    await filter.get('input').setValue(true)
+    expect(wrapper.emitted('update:trade')).toEqual([[true]])
+  })
 })

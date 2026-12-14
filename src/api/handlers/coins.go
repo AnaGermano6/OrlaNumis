@@ -469,6 +469,41 @@ func (h *CoinHandler) List(c *gin.Context) {
 	})
 }
 
+// MaxListIDs is the most ids ListIDs gives at once.
+const MaxListIDs = 5000
+
+// CoinIDsResponse is the ids of the coins a search finds.
+type CoinIDsResponse struct {
+	IDs []uint `json:"ids"`
+	// Total is how many coins it finds; more than len(ids) past MaxListIDs.
+	Total int64 `json:"total" example:"312"`
+}
+
+// ListIDs returns the ids of every coin the list's filters keep.
+//
+//	@Summary		Ids of the coins a search finds
+//	@Description	Takes the same filters as GET /coins (kind, search, country, theme, trade…) and returns the ids of every coin they keep, not one page (at most 5000), with how many there are: to select them all for a bulk action.
+//	@Tags			Coins
+//	@Produce		json
+//	@Success		200	{object}	CoinIDsResponse
+//	@Failure		400	{object}	ErrorResponse
+//	@Failure		401	{object}	ErrorResponse
+//	@Failure		500	{object}	ErrorResponse
+//	@Security		BearerAuth
+//	@Router			/coins/ids [get]
+func (h *CoinHandler) ListIDs(c *gin.Context) {
+	filters, ok := h.listFilters(c)
+	if !ok {
+		return
+	}
+	ids, total, err := h.repo.ListIDs(c.GetUint("userId"), filters, MaxListIDs)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch coins"})
+		return
+	}
+	c.JSON(http.StatusOK, CoinIDsResponse{IDs: ids, Total: total})
+}
+
 // Get returns a single coin by ID for the authenticated user.
 //
 //	@Summary		Get a coin

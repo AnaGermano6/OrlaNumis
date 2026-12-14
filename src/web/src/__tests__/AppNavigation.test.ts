@@ -260,7 +260,7 @@ describe('App top bar', () => {
 
     // The statistics' own page comes first in their list.
     await menu.get('li[data-id="stats"] button').trigger('click')
-    expect(menu.findAll('li[data-id="stats"] a').map((link) => link.attributes('href'))).toEqual(['/stats', '/stats/timeline', '/stats/mint-map', '/stats/extinct', '/stats/health', '/stats/themes'])
+    expect(menu.findAll('li[data-id="stats"] a').map((link) => link.attributes('href'))).toEqual(['/stats', '/stats/timeline', '/stats/mint-map', '/stats/extinct', '/stats/health'])
     await menu.get('li[data-id="stats"] button').trigger('click')
 
     // The page open is under Sets.

@@ -278,8 +278,10 @@ var searchFields = []string{
 }
 
 // List returns a paginated, filtered list of coins for a user.
-func (r *CoinRepository) List(userID uint, filters CoinListFilters) ([]models.Coin, int64, error) {
-	query := r.db.Scopes(OwnedBy(userID), OfKind(filters.Kind)).Preload("Images").Preload("Sets").Preload("References").Preload("MintLocation")
+// listQuery is the user's coins the filters keep (not paged or sorted),
+// shared by List and ListIDs.
+func (r *CoinRepository) listQuery(userID uint, filters CoinListFilters) (*gorm.DB, error) {
+	query := r.db.Model(&models.Coin{}).Scopes(OwnedBy(userID), OfKind(filters.Kind))
 
 	if filters.Category != "" {
 		query = query.Where("category = ?", filters.Category)
@@ -310,7 +312,7 @@ func (r *CoinRepository) List(userID uint, filters CoinListFilters) ([]models.Co
 	if denomination := strings.TrimSpace(filters.Denomination); denomination != "" {
 		written, err := r.denominationsWrittenAs(userID, filters.Kind, denomination)
 		if err != nil {
-			return nil, 0, err
+			return nil, err
 		}
 		query = query.Where("TRIM(denomination) IN ?", written)
 	}
@@ -349,6 +351,16 @@ func (r *CoinRepository) List(userID uint, filters CoinListFilters) ([]models.Co
 		}
 		query = query.Where(sub)
 	}
+
+	return query, nil
+}
+
+func (r *CoinRepository) List(userID uint, filters CoinListFilters) ([]models.Coin, int64, error) {
+	query, err := r.listQuery(userID, filters)
+	if err != nil {
+		return nil, 0, err
+	}
+	query = query.Preload("Images").Preload("Sets").Preload("References").Preload("MintLocation")
 
 	var total int64
 	if err := query.Model(&models.Coin{}).Count(&total).Error; err != nil {
@@ -404,6 +416,23 @@ func (r *CoinRepository) List(userID uint, filters CoinListFilters) ([]models.Co
 		return nil, 0, err
 	}
 	return coins, total, nil
+}
+
+// ListIDs is the ids of the user's coins the filters keep (the first limit
+// of them, by id), and how many there are in all: to select every coin a
+// search finds, not only one page.
+func (r *CoinRepository) ListIDs(userID uint, filters CoinListFilters, limit int) ([]uint, int64, error) {
+	query, err := r.listQuery(userID, filters)
+	if err != nil {
+		return nil, 0, err
+	}
+	var total int64
+	if err := query.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	ids := []uint{}
+	err = query.Order("coins.id").Limit(limit).Pluck("coins.id", &ids).Error
+	return ids, total, err
 }
 
 // FindByID returns a single coin owned by the user, with images preloaded.
@@ -493,6 +522,20 @@ func (r *CoinRepository) ListWithoutTheme(userID uint) ([]models.Coin, error) {
 		Scopes(ActiveCollection(userID)).
 		Select("id", "kind", "name", "denomination", "country", "year", "theme", "obverse_description", "reverse_description").
 		Where("TRIM(COALESCE(theme, '')) = ''").
+		Order("id").
+		Find(&coins).Error
+	return coins, err
+}
+
+// ListForMonetarySystems lists the user's collection (not the wishlist),
+// with what a monetary system is told by: its country, year, face value and
+// Numista link, to suggest one to the items that have none.
+func (r *CoinRepository) ListForMonetarySystems(userID uint) ([]models.Coin, error) {
+	var coins []models.Coin
+	err := r.db.Model(&models.Coin{}).
+		Scopes(ActiveCollection(userID)).
+		Select("id", "kind", "name", "denomination", "country", "year", "monetary_system").
+		Preload("References").
 		Order("id").
 		Find(&coins).Error
 	return coins, err
@@ -806,9 +849,9 @@ func (r *CoinRepository) GetPeriodDistribution(userID uint) ([]DistributionCell,
 }
 
 // bulkColumns are the columns BulkSetColumn may set.
-var bulkColumns = map[string]bool{"grade": true, "theme": true, "rarity": true, "presentation": true}
+var bulkColumns = map[string]bool{"grade": true, "theme": true, "rarity": true, "presentation": true, "monetary_system": true}
 
-// BulkSetColumn sets one column (the grade, theme, rarity or presentation) of the user's coins
+// BulkSetColumn sets one column (the grade, theme, rarity, presentation or monetary system) of the user's coins
 // among coinIDs to value, and returns how many changed: a coin that has it
 // already, or is another user's, is left alone.
 func (r *CoinRepository) BulkSetColumn(coinIDs []uint, userID uint, column, value string) (int64, error) {
@@ -819,6 +862,40 @@ func (r *CoinRepository) BulkSetColumn(coinIDs []uint, userID uint, column, valu
 		Where("id IN ? AND user_id = ? AND COALESCE("+column+", '') <> ?", coinIDs, userID, value).
 		Update(column, value)
 	return result.RowsAffected, result.Error
+}
+
+// BulkColumnValues reads one column bulk actions set (see bulkColumns, or
+// "for_trade", as "true" or "false") of the user's coins among coinIDs, by
+// coin id; another user's coins are left out.
+func (r *CoinRepository) BulkColumnValues(coinIDs []uint, userID uint, column string) (map[uint]string, error) {
+	values := make(map[uint]string, len(coinIDs))
+	if len(coinIDs) == 0 {
+		return values, nil
+	}
+	query := r.db.Model(&models.Coin{}).Where("id IN ? AND user_id = ?", coinIDs, userID)
+	if column == "for_trade" {
+		var rows []struct {
+			ID       uint
+			ForTrade bool
+		}
+		err := query.Select("id, for_trade").Scan(&rows).Error
+		for _, row := range rows {
+			values[row.ID] = fmt.Sprint(row.ForTrade)
+		}
+		return values, err
+	}
+	if !bulkColumns[column] {
+		return nil, fmt.Errorf("column %q cannot be set in bulk", column)
+	}
+	var rows []struct {
+		ID    uint
+		Value string
+	}
+	err := query.Select("id, COALESCE(" + column + ", '') AS value").Scan(&rows).Error
+	for _, row := range rows {
+		values[row.ID] = row.Value
+	}
+	return values, err
 }
 
 // BulkSetForTrade offers the user's collection coins among coinIDs to trade

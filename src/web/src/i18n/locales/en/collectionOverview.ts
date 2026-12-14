@@ -94,6 +94,7 @@ export default {
     stopOffering: 'Take «{name}» off the trade list',
     stopFailed: 'Could not take it off the trade list. Try again.',
     noMatch: 'Nothing matches the search.',
+    inGallery: 'See in the gallery',
     emptyCoins: 'No coins to trade yet. Those you have more than once show up here, and those you mark in the Collection with «Trade list».',
     emptyBanknotes: 'No banknotes to trade yet. Those you have more than once show up here, and those you mark in Banknotes with «Trade list».',
     failed: 'The trade list could not be loaded.',

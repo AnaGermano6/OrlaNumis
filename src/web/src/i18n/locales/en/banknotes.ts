@@ -11,6 +11,7 @@ export default {
   groupCount: { one: '{count} banknote', other: '{count} banknotes' },
   groupNone: 'All banknotes',
   showResults: { one: 'Show {count} banknote', other: 'Show {count} banknotes' },
+  selectSearch: 'Select all {count} banknotes',
   select: 'Select banknotes',
   classification: 'Banknote type',
   bulk: {
@@ -22,6 +23,8 @@ export default {
     tradeRemoved: { one: '{count} banknote taken off the trade list', other: '{count} banknotes taken off the trade list' },
     selected: { one: '{count} banknote selected', other: '{count} banknotes selected' },
     confirmDelete: { one: 'Delete {count} banknote? This cannot be undone.', other: 'Delete {count} banknotes? This cannot be undone.' },
+    confirmMany: 'This changes {count} banknotes at once ({change}). You can undo it right after, from the notice that appears. Continue?',
+    changed: { one: '1 banknote changed ({change})', other: '{count} banknotes changed ({change})' },
     deleteFailed: 'The banknotes could not be deleted',
   },
   empty: {

@@ -241,6 +241,36 @@ func (r *SetRepository) BulkAddCoinsToSet(coinIDs []uint, setID, userID uint) (i
 	return affected, err
 }
 
+// SetMembers tells which of coinIDs are in the user's set setID, as "in"
+// (the others are "").
+func (r *SetRepository) SetMembers(coinIDs []uint, setID, userID uint) (map[uint]string, error) {
+	members := make(map[uint]string, len(coinIDs))
+	for _, coinID := range coinIDs {
+		members[coinID] = ""
+	}
+	var inSet []uint
+	err := r.db.Model(&models.CoinSetMembership{}).
+		Joins("JOIN coin_sets ON coin_sets.id = coin_set_memberships.set_id AND coin_sets.user_id = ?", userID).
+		Where("coin_set_memberships.set_id = ? AND coin_set_memberships.coin_id IN ?", setID, coinIDs).
+		Pluck("coin_set_memberships.coin_id", &inSet).Error
+	for _, coinID := range inSet {
+		members[coinID] = "in"
+	}
+	return members, err
+}
+
+// BulkRemoveCoinsFromSet takes the user's coins among coinIDs out of the
+// user's set setID, and returns how many left it.
+func (r *SetRepository) BulkRemoveCoinsFromSet(coinIDs []uint, setID, userID uint) (int64, error) {
+	var owned int64
+	if err := r.db.Model(&models.CoinSet{}).Where("id = ? AND user_id = ?", setID, userID).Count(&owned).Error; err != nil || owned == 0 {
+		return 0, err
+	}
+	result := r.db.Where("set_id = ? AND coin_id IN (?)", setID, r.db.Model(&models.Coin{}).Select("id").Where("id IN ? AND user_id = ?", coinIDs, userID)).
+		Delete(&models.CoinSetMembership{})
+	return result.RowsAffected, result.Error
+}
+
 // RemoveCoinFromSet removes a coin from a manual set. Both must belong to the given user.
 func (r *SetRepository) RemoveCoinFromSet(coinID, setID, userID uint) error {
 	return r.db.Transaction(func(tx *gorm.DB) error {

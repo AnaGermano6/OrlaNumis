@@ -65,6 +65,12 @@
       </select>
     </label>
 
+    <!-- Only those on the trade list: held more than once, or offered to trade. -->
+    <label v-if="shows('more') && trade !== undefined" class="flex min-h-10 min-w-0 cursor-pointer items-center gap-2 self-end text-body text-text-primary" data-testid="trade-filter">
+      <input type="checkbox" class="h-4 w-4 accent-[var(--accent-gold)]" :checked="trade" @change="$emit('update:trade', ($event.target as HTMLInputElement).checked)" />
+      {{ t('collection.view.tradeOnly') }}
+    </label>
+
     <div v-if="showLayout && shows('more')" class="flex min-w-0 flex-col gap-1">
       <span class="section-label mb-0">{{ t('collection.view.layout') }}</span>
       <div class="flex h-10 w-full rounded-sm border border-border-subtle bg-input p-[2px]" role="group" :aria-label="t('collection.view.layout')">
@@ -150,6 +156,8 @@ const props = withDefaults(defineProps<{
   theme?: string
   /** The themes of the collection's coins, with their counts. */
   themeOptions?: CoinThemeCount[]
+  /** Only the coins on the trade list; no such filter when not given. */
+  trade?: boolean
   showLayout?: boolean
   /** One control per line, for the PWA menu. */
   stacked?: boolean
@@ -158,7 +166,7 @@ const props = withDefaults(defineProps<{
   extinctCountries?: number
   /** Only the usual controls (grouping, country) or only the others; every one when not given. */
   only?: 'main' | 'more'
-}>(), { showLayout: true, stacked: false, fillingCountries: false, extinctCountries: 0, classifications: () => [], classification: '', era: '', eraOptions: () => [], theme: '', themeOptions: () => [], period: '', periodOptions: () => [], only: undefined })
+}>(), { showLayout: true, stacked: false, fillingCountries: false, extinctCountries: 0, classifications: () => [], classification: '', era: '', eraOptions: () => [], theme: '', themeOptions: () => [], trade: undefined, period: '', periodOptions: () => [], only: undefined })
 
 function shows(part: 'main' | 'more'): boolean {
   return !props.only || props.only === part
@@ -174,6 +182,7 @@ defineEmits<{
   'update:theme': [value: string]
   'update:presentation': [value: string]
   'update:rarity': [value: string]
+  'update:trade': [value: boolean]
 }>()
 
 // A period whose name gives no years shows those of its coins.

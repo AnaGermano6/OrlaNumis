@@ -4,6 +4,9 @@ import { t } from '@/i18n'
 import { BANKNOTE_GRADES, banknoteGradeLabel } from '@/utils/banknoteAttributes'
 import { COIN_FINISHES, COIN_GRADES, COIN_PRESENTATIONS, COIN_RARITIES, coinGradeLabel, presentationLabel, rarityLabel } from '@/utils/coinAttributes'
 
+/** From how many items a change at once is asked about first: there is no undo. */
+export const BULK_CONFIRM_FROM = 20
+
 /** What several items selected can be given at once. */
 export type BulkValueAction = 'grade' | 'theme' | 'rarity' | 'presentation' | 'trade'
 
@@ -54,7 +57,29 @@ export function useBulkValuePicker(kind: 'coin' | 'banknote', count: () => numbe
     return t('collection.bulk.noGrade')
   })
 
-  return { picking, options, title, hint, unsetLabel }
+  // The change chosen, said in the question asked before many items change
+  // ("Tema: Desporto", "Grau: Sem grau", "Adicionar à lista de trocas").
+  function describe(value: string): string {
+    const label = options.value.find((option) => option.value === value)?.label ?? (value || unsetLabel.value)
+    switch (picking.value) {
+      case 'trade': return label
+      case 'theme': return `${t('coinFields.theme')}: ${label}`
+      case 'rarity': return `${t('coinFields.rarity')}: ${label}`
+      case 'presentation': return `${t('coinFields.presentation')}: ${label}`
+    }
+    return `${t('coinFields.grade')}: ${label}`
+  }
+
+  return { picking, options, title, hint, unsetLabel, describe }
+}
+
+/**
+ * The question asked before a change of BULK_CONFIRM_FROM items or more
+ * ("Vai alterar 455 moedas de uma vez: Tema: Desporto. Continuar?"); '' below it.
+ */
+export function bulkChangeQuestion(kind: 'coin' | 'banknote', count: number, change: string): string {
+  if (count < BULK_CONFIRM_FROM) return ''
+  return kind === 'banknote' ? t('banknotes.bulk.confirmMany', { count, change }) : t('collection.bulk.confirmMany', { count, change })
 }
 
 /** What a toast says once items are offered to trade, or no longer. */

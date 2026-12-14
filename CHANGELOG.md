@@ -57,8 +57,8 @@ Versions follow [Semantic Versioning](https://semver.org).
 - Admin › Registos keeps the warnings and errors (the last 500) in the
   database, so they are still there after the app restarts; an entry of
   another day shows its date.
-- **Estatísticas › Sugerir temas** proposes a theme for each coin and
-  banknote of the collection that has none, among Admin › Propriedades'
+- **Estatísticas › Saúde › Completar dados › Temas** proposes a theme for
+  each coin and banknote of the collection that has none, among Admin › Propriedades'
   themes: from the words of what its name celebrates («Jogos Olímpicos» →
   Desporto, «Castelo de Schwerin» → Arquitetura, «Tratado de Roma» →
   Europa, «Nascimento de…» → Personalidades), in Portuguese or English,
@@ -66,7 +66,9 @@ Versions follow [Semantic Versioning](https://semver.org).
   away and unticked. Each shows the words that gave it, its theme can be
   changed, a chip shows one theme at a time, and «Aplicar» gives the ticked
   ones their themes at once. Nothing is saved before. Until a coin has a
-  theme, the statistics show a card that opens it.
+  theme, the statistics show a card that opens it. («Completar dados» is
+  the health page's last section, a tab each for the themes and the
+  monetary systems; `/stats/themes` leads there.)
   `GET /api/coins/theme-suggestions`.
 - A coin or banknote added with no theme gets the one its name tells, when
   one is found («2 euro 2024 – Jogos Olímpicos de Paris» → Desporto),
@@ -98,9 +100,50 @@ Versions follow [Semantic Versioning](https://semver.org).
   copies beyond the first. `POST /api/coins/bulk` takes the actions
   `rarity`, `presentation` and `trade` (`value` `"true"` or `"false"`);
   `GET /api/coins?trade=true` lists the trade list; coins have `forTrade`.
+- The galleries mark a coin or banknote put on the trade list with the
+  trade icon (beside its quantity), and their filters have «Só na lista de
+  trocas», with a chip to take it off. «Ver na galeria», on the trade list,
+  opens the coin gallery (or the banknotes') with only those on it.
+- «Selecionar as N moedas» (or «notas»), in the galleries' selection when
+  the search has more than one page, selects every coin the search and the
+  filters find, not only the page's («Selecionar esta página»). Bulk
+  actions go 200 items per request, so any number can be changed at once.
+  `GET /api/coins/ids` takes the list's filters and gives the ids of every
+  item they keep (at most 5000) and how many there are.
+- The collection's health asks for the theme («Sem tema») and for the mint
+  on the map («Casa da moeda fora do mapa»: a mint written that has no
+  place on the map), as low items, last, without changing the score.
+  Choosing «Sem tema» among what is missing offers «Completar dados».
+- Estatísticas › Saúde › «Completar dados» › «Sistemas monetários» proposes
+  a monetary system for each coin or banknote with none: «Pelo Numista», the system of the
+  Numista type it is linked to, as the app keeps it (ticked; no Numista
+  request), or «Pelo país e pelo ano», the only system its country used in
+  its year among the collection's other items, else the euro (a face value
+  in euros, or a member of the euro area since it joined) or Portugal's
+  escudo (1911–2001), unticked to check. «Aplicar» gives the ticked ones
+  their system at once; the health page offers it for «Sistema monetário em
+  falta». `GET /api/coins/monetary-system-suggestions` gives them, and
+  `POST /api/coins/bulk` takes the action `monetarySystem`.
+- Changing 20 coins or banknotes or more at once (a grade, theme, rarity,
+  presentation, the trade list or a set) asks first, saying what changes.
+- «Anular»: after a bulk change (a set, grade, theme, rarity, presentation,
+  monetary system or the trade list, also «Aplicar» in «Completar dados»),
+  the toast offers to undo it for 10 seconds: each item gets back what it
+  had, or leaves the set if the change added it. Only the last bulk change,
+  once, within 10 minutes (kept in memory). `POST /api/coins/bulk` takes an
+  `undoKey` and answers `undoable`; `POST /api/coins/bulk/undo` undoes it.
+- A monetary system from Numista is always written by its Portuguese name,
+  whatever the language its type was read in («Dólar (1858-hoje)», not
+  «Dollar (1858-date)»): the app learns each currency's Portuguese name
+  from the types it keeps in Portuguese, and writes «-hoje)» for «-date)»
+  («Rand (1961-hoje)»). In the suggestions, the forms' prefill and Admin ›
+  «Completar com o Numista».
 
 ### Changed
 
+- The health diagnosis' «Completar dados» shortcut (the priorities of the
+  metadata only) is «Corrigir metadados»: «Completar dados» is now the
+  page's last section.
 - The category (Modern or Other: every coin of a modern collection is
   Modern) is no longer shown: not in the forms, the coin's page, the cards,
   the timeline, the statistics or the health score. The coins keep it and
@@ -224,6 +267,15 @@ Versions follow [Semantic Versioning](https://semver.org).
 
 ### Fixed
 
+- The galleries kept the coins (or banknotes) selected when the search or a
+  filter changed, so an action could reach items no longer shown; another
+  search or filter now lets go of them (another page keeps them).
+- The trade list showed at most 100 coins and 100 banknotes; it loads every
+  page now, so its search, its countries, its tab counts and the text it
+  copies cover the whole list.
+- A test of the deep identification's workers failed now and then
+  ("database table is locked"): its database, kept in memory, locked whole
+  tables. Its tests now open a database file as the app does.
 - The collection valuation's schedule said it ran every day whatever its
   repeat interval; it now says every N days, as it runs.
 - The gallery's face value filter keeps every coin of a face value however

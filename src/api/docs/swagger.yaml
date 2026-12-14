@@ -108,14 +108,28 @@ definitions:
         type: array
       setId:
         type: integer
+      undoKey:
+        description: |-
+          UndoKey, on the set and value actions, keeps what the change replaces
+          so POST /coins/bulk/undo can put it back; the requests of one change
+          (more than 200 coins, or several values at once) carry the same key.
+        type: string
       value:
         description: |-
-          Value is the grade, theme, rarity or presentation of those actions (""
-          takes it away), and "true" or "false" for the trade action.
+          Value is the grade, theme, rarity, presentation or monetary system of
+          those actions ("" takes it away), and "true" or "false" for the trade
+          action.
         type: string
     required:
     - action
     - coinIds
+    type: object
+  handlers.BulkUndoRequest:
+    properties:
+      undoKey:
+        type: string
+    required:
+    - undoKey
     type: object
   handlers.CandidateReferenceDTORef:
     properties:
@@ -511,6 +525,17 @@ definitions:
       message:
         example: Coin deleted
         type: string
+    type: object
+  handlers.CoinIDsResponse:
+    properties:
+      ids:
+        items:
+          type: integer
+        type: array
+      total:
+        description: Total is how many coins it finds; more than len(ids) past MaxListIDs.
+        example: 312
+        type: integer
     type: object
   handlers.CoinListResponse:
     properties:
@@ -1491,6 +1516,13 @@ definitions:
       monetarySystem:
         example: Escudo (1911-2001)
         type: string
+    type: object
+  handlers.MonetarySystemSuggestionsResponse:
+    properties:
+      suggestions:
+        items:
+          $ref: '#/definitions/services.MonetarySystemSuggestion'
+        type: array
     type: object
   handlers.NGCDataSwagger:
     properties:
@@ -5068,6 +5100,44 @@ definitions:
         type: string
       percentage:
         type: number
+    type: object
+  services.MonetarySystemSuggestion:
+    properties:
+      coinId:
+        example: 1488
+        type: integer
+      country:
+        example: Portugal
+        type: string
+      denomination:
+        example: 50 Escudos
+        type: string
+      kind:
+        enum:
+        - coin
+        - banknote
+        example: coin
+        type: string
+      monetarySystem:
+        description: MonetarySystem is as a coin stores it ("Euro", "Escudo (1911-2001)").
+        example: Escudo (1911-2001)
+        type: string
+      name:
+        example: 50 Escudos 1968
+        type: string
+      source:
+        description: |-
+          Source is where it was found: the item's Numista type, as the app keeps
+          it (sure), or its country and year (from the collection's other items,
+          the euro or the escudo), a guess to check.
+        enum:
+        - numista
+        - country
+        example: numista
+        type: string
+      year:
+        example: 1968
+        type: integer
     type: object
   services.PreciousMetals:
     properties:
@@ -9434,8 +9504,12 @@ paths:
         PRF or P, "" for none), theme (one of Admin › Propriedades'' themes, "" for
         none), rarity (common, uncommon, scarce, rare, very_rare or extremely_rare,
         "" for none), presentation (loose, coincard, capsule, flip, proof_set, blister
-        or slab, "" for none) or trade ("true" offers the collection''s ones to trade,
-        all their copies on the trade list; "false" stops offering them).'
+        or slab, "" for none), monetarySystem (as a coin stores it, "Escudo (1911-2001)",
+        at most 120 characters; "" for none) or trade ("true" offers the collection''s
+        ones to trade, all their copies on the trade list; "false" stops offering
+        them). With an undoKey, the set and value actions answer undoable: true when
+        the change can be undone with POST /coins/bulk/undo (for 10 minutes, while
+        it is the user''s last bulk change).'
       parameters:
       - description: Bulk action request
         in: body
@@ -9458,6 +9532,43 @@ paths:
       security:
       - BearerAuth: []
       summary: Bulk coin action
+      tags:
+      - Coins
+  /coins/bulk/undo:
+    post:
+      consumes:
+      - application/json
+      description: 'Puts back what the user''s last bulk change (a set or value action
+        sent with this undoKey) replaced: the coins'' grades, themes, rarities, presentations,
+        monetary systems or trade-list places, or takes them out of the set they were
+        added to. Only the last change, within 10 minutes, once; 410 when it is no
+        longer there.'
+      parameters:
+      - description: The change's undo key
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.BulkUndoRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "410":
+          description: Gone
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Undo a bulk change
       tags:
       - Coins
   /coins/countries:
@@ -9842,6 +9953,35 @@ paths:
       summary: List coin health scores
       tags:
       - Health
+  /coins/ids:
+    get:
+      description: 'Takes the same filters as GET /coins (kind, search, country, theme,
+        trade…) and returns the ids of every coin they keep, not one page (at most
+        5000), with how many there are: to select them all for a bulk action.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handlers.CoinIDsResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Ids of the coins a search finds
+      tags:
+      - Coins
   /coins/intake/commit:
     post:
       consumes:
@@ -10012,6 +10152,31 @@ paths:
       summary: Match a category/era candidate against known values
       tags:
       - coins
+  /coins/monetary-system-suggestions:
+    get:
+      description: 'Proposes a monetary system for each collection item (coin or banknote,
+        not the wishlist) with none: the one of its Numista type when the app keeps
+        the type (source numista; no Numista request is made), or else the only one
+        its country used in its year (source country): among the collection''s other
+        items, then the euro (a face value in euros, or a member of the euro area
+        since it joined) and Portugal''s escudo (1911–2001). Items with no clue are
+        left out. Nothing is saved: apply them with the monetarySystem bulk action.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handlers.MonetarySystemSuggestionsResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Suggest monetary systems
+      tags:
+      - Coins
   /coins/numista-fill:
     get:
       description: 'For the user''s coins and banknotes (collection and wishlist)

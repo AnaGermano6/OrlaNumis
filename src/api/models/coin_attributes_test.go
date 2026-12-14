@@ -93,6 +93,11 @@ func TestMonetarySystemFromNumista(t *testing.T) {
 		{" euro ", "", "Euro"},
 		{"Peseta", "", "Peseta"},
 		{"Libra  esterlina", " Libra esterlina  (decimalizada, 1971-hoje) ", "Libra esterlina (decimalizada, 1971-hoje)"},
+		// Read in English, or left untranslated by Numista's Portuguese pages.
+		{"Rand", "Rand (1961-date)", "Rand (1961-hoje)"},
+		{"Pound sterling", "Pound sterling (decimalized, 1971-date)", "Pound sterling (decimalized, 1971-hoje)"},
+		{"New franc", "New franc (1960-2001)", "New franc (1960-2001)"},
+		{"Euro", "Euro (2002-date)", "Euro"},
 		{"", "", ""},
 	}
 	for _, tc := range cases {

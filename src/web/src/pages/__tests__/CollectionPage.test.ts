@@ -33,6 +33,32 @@ describe('CollectionPage', () => {
     expect(source).toContain("@click=\"selectedCirculation = ''\"")
     expect(source).toContain("@click=\"selectedCommemorative = ''\"")
     expect(source).toContain('@click="selectedRepeated = false"')
+    // The trade list's link, or the filters' box, shows only those on it.
+    expect(source).toContain('@click="selectedTrade = false"')
+    expect(source.match(/v-model:trade="selectedTrade"/g)).toHaveLength(2)
+  })
+
+  it('selects every coin of the search through the ids of the same filters', () => {
+    const source = fs.readFileSync(collectionPagePath, 'utf8')
+    expect(source).toContain('@select-search="selectSearch"')
+    expect(source).toContain('await getCoinIds(listParams())')
+  })
+
+  it('lets go of the selection when the search or a filter changes, and asks before changing many coins', () => {
+    const source = fs.readFileSync(collectionPagePath, 'utf8')
+    expect(source).toMatch(/watch\(\[search, selectedDenomination,[^\]]*selectedTrade[^\]]*\], \(\) => \{\n {2}if \(selectedCoinIds\.value\.size\) selectedCoinIds\.value = new Set\(\)/)
+    // Not on another page: those of every page can be selected.
+    expect(source).not.toMatch(/watch\(\[[^\]]*\bpage\b[^\]]*\], \(\) => \{\n {2}if \(selectedCoinIds/)
+    expect(source).toContain("if (!await confirmMany(change)) return")
+    expect(source).toContain("const change = t('collection.bulk.changeSet', { name })")
+  })
+
+  it('says each bulk change in a toast with «Anular», one undo key per change', () => {
+    const source = fs.readFileSync(collectionPagePath, 'utf8')
+    expect(source.match(/const undoKey = newBulkUndoKey\(\)/g)).toHaveLength(2)
+    expect(source).toContain("await bulkAction([...selectedCoinIds.value], 'set', { setId, undoKey })")
+    expect(source).toContain("await bulkAction([...selectedCoinIds.value], action, { value, undoKey })")
+    expect(source.match(/announceBulk\([^\n]*, undoable \? undoKey : undefined, loadCoins\)/g)).toHaveLength(2)
   })
 
   it('is named as the banknotes page is: in the title bar, and above the filters on a wider screen', () => {

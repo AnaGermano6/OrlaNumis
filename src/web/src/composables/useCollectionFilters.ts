@@ -60,6 +60,7 @@ export function useCollectionFilters() {
   const selectedCommemorative = ref(store.selectedCommemorative)
   const selectedClassification = ref(store.selectedClassification)
   const selectedRepeated = ref(store.selectedRepeated)
+  const selectedTrade = ref(store.selectedTrade)
   const selectedUngraded = ref(store.selectedUngraded)
   const selectedEra = ref(store.selectedEra)
   const selectedTheme = ref(store.selectedTheme)
@@ -195,6 +196,7 @@ export function useCollectionFilters() {
       commemorative: selectedCommemorative.value || undefined,
       classification: selectedClassification.value || undefined,
       repeated: selectedRepeated.value ? 'true' : undefined,
+      trade: selectedTrade.value ? 'true' : undefined,
       ungraded: selectedUngraded.value ? 'true' : undefined,
       era: selectedEra.value || undefined,
       theme: selectedTheme.value || undefined,
@@ -218,6 +220,7 @@ export function useCollectionFilters() {
     store.selectedCommemorative = selectedCommemorative.value
     store.selectedClassification = selectedClassification.value
     store.selectedRepeated = selectedRepeated.value
+    store.selectedTrade = selectedTrade.value
     store.selectedUngraded = selectedUngraded.value
     store.selectedEra = selectedEra.value
     store.selectedTheme = selectedTheme.value
@@ -235,7 +238,7 @@ export function useCollectionFilters() {
   })
 
   // One reload however many change at once (every filter cleared).
-  watch([selectedDenomination, selectedSet, selectedCountry, selectedPeriod, selectedPresentation, selectedRarity, selectedCirculation, selectedCommemorative, selectedClassification, selectedRepeated, selectedUngraded, selectedEra, selectedTheme], () => {
+  watch([selectedDenomination, selectedSet, selectedCountry, selectedPeriod, selectedPresentation, selectedRarity, selectedCirculation, selectedCommemorative, selectedClassification, selectedRepeated, selectedTrade, selectedUngraded, selectedEra, selectedTheme], () => {
     page.value = 1
     loadCoins()
   })
@@ -252,6 +255,7 @@ export function useCollectionFilters() {
     selectedCommemorative.value = ''
     selectedClassification.value = ''
     selectedRepeated.value = false
+    selectedTrade.value = false
     selectedUngraded.value = false
     selectedEra.value = ''
     selectedTheme.value = ''
@@ -335,6 +339,7 @@ export function useCollectionFilters() {
     selectedCommemorative,
     selectedClassification,
     selectedRepeated,
+    selectedTrade,
     selectedUngraded,
     selectedEra,
     selectedTheme,

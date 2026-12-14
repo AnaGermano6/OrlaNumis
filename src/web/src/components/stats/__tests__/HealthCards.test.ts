@@ -135,4 +135,46 @@ describe('HealthPriorities', () => {
     await flushPromises()
     expect(wrapper.get('[data-testid="health-priorities-empty"]').text()).toBe('Nada a corrigir: todas as moedas têm o que precisam.')
   })
+
+  it('asks for the theme and the mint on the map, and offers «Completar dados» for those without a theme', async () => {
+    mocks.getCoinHealthList.mockResolvedValue({ data: {
+      coins: [item(3, '1 escudo 1986', [['metadata.theme', 'low', 'edit_metadata'], ['metadata.mintLocation', 'low', 'edit_metadata']])],
+      pagination: { page: 1, limit: 10, total: 1 },
+      facets: { countries: [], missing: [{ value: 'metadata.theme', count: 120 }, { value: 'metadata.mintLocation', count: 3 }] },
+    } })
+    const wrapper = mount(HealthPriorities, { props: { dimension: null }, global: { stubs } })
+    await flushPromises()
+
+    const missing = wrapper.get('[data-testid="health-priorities-missing"]')
+    expect(missing.findAll('option').map((option) => option.text())).toEqual(['Tudo o que falta', 'Sem tema (120)', 'Casa da moeda fora do mapa (3)'])
+    expect(wrapper.get('[data-testid="health-priority-action"]').text()).toBe('Escolher tema')
+    expect(wrapper.get('[data-testid="health-priority-action"]').attributes('href')).toBe('/edit/3')
+    expect(wrapper.find('[data-testid="health-theme-suggestions"]').exists()).toBe(false)
+
+    await missing.setValue('metadata.theme')
+    await flushPromises()
+    const suggestions = wrapper.get('[data-testid="health-theme-suggestions"]')
+    expect(suggestions.text()).toContain('no fim desta página')
+    await suggestions.get('button').trigger('click')
+    expect(suggestions.get('button').text()).toBe('Sugerir temas')
+    expect(wrapper.emitted('complete-data')).toEqual([['themes']])
+  })
+
+  it('offers «Completar dados» for those without a monetary system', async () => {
+    mocks.getCoinHealthList.mockResolvedValue({ data: {
+      coins: [item(4, '50 centavos 1968', [['metadata.monetarySystem', 'medium', 'edit_metadata']])],
+      pagination: { page: 1, limit: 10, total: 1 },
+      facets: { countries: [], missing: [{ value: 'metadata.monetarySystem', count: 472 }] },
+    } })
+    const wrapper = mount(HealthPriorities, { props: { dimension: null }, global: { stubs } })
+    await flushPromises()
+    expect(wrapper.find('[data-testid="health-monetary-suggestions"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="health-priorities-missing"]').setValue('metadata.monetarySystem')
+    await flushPromises()
+    const button = wrapper.get('[data-testid="health-monetary-suggestions"] button')
+    expect(button.text()).toBe('Sugerir sistemas monetários')
+    await button.trigger('click')
+    expect(wrapper.emitted('complete-data')).toEqual([['monetarySystems']])
+  })
 })

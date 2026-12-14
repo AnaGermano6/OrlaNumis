@@ -5,15 +5,23 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/briandenicola/ancient-coins-api/models"
 	"github.com/briandenicola/ancient-coins-api/repository"
 	"github.com/briandenicola/ancient-coins-api/services"
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 func setupBulkRouter(t *testing.T) (*gin.Engine, func(id uint) models.Coin, []uint) {
+	t.Helper()
+	router, load, ids, _ := setupBulkRouterDB(t)
+	return router, load, ids
+}
+
+func setupBulkRouterDB(t *testing.T) (*gin.Engine, func(id uint) models.Coin, []uint, *gorm.DB) {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	db := setupCoinHandlerTestDB(t)
@@ -22,11 +30,13 @@ func setupBulkRouter(t *testing.T) (*gin.Engine, func(id uint) models.Coin, []ui
 	coinRepo := repository.NewCoinRepository(db)
 	settingsSvc := services.NewSettingsService(repository.NewSettingsRepository(db))
 	coinSvc := services.NewCoinService(coinRepo).WithSettingsSupport(settingsSvc)
-	handler := NewBulkHandler(coinRepo, repository.NewSetRepository(db)).WithCoinService(coinSvc)
+	setRepo := repository.NewSetRepository(db)
+	handler := NewBulkHandler(coinRepo, setRepo).WithCoinService(coinSvc).WithUndo(services.NewBulkUndoService(coinRepo, setRepo))
 	r := gin.New()
 	protected := r.Group("/api")
 	protected.Use(coinTestAuthMiddleware())
 	protected.POST("/coins/bulk", handler.BulkAction)
+	protected.POST("/coins/bulk/undo", handler.UndoBulkAction)
 
 	var ids []uint
 	for _, coin := range []models.Coin{
@@ -47,7 +57,7 @@ func setupBulkRouter(t *testing.T) (*gin.Engine, func(id uint) models.Coin, []ui
 		}
 		return coin
 	}
-	return r, load, ids
+	return r, load, ids, db
 }
 
 func postBulk(t *testing.T, router *gin.Engine, body map[string]any) (int, map[string]any) {
@@ -134,6 +144,27 @@ func TestBulkAction_RarityAndPresentation(t *testing.T) {
 	}
 }
 
+// One monetary system for the selected items, written as a coin stores it.
+func TestBulkAction_MonetarySystem(t *testing.T) {
+	router, load, ids := setupBulkRouter(t)
+	code, resp := postBulk(t, router, map[string]any{"coinIds": ids, "action": "monetarySystem", "value": "  Escudo   (1911-2001) "})
+	if code != http.StatusOK || resp["affected"] != float64(3) {
+		t.Fatalf("monetary system: %d %v", code, resp)
+	}
+	if got := load(ids[0]).MonetarySystem; got != "Escudo (1911-2001)" {
+		t.Errorf("monetary system %q", got)
+	}
+	if got := load(ids[3]).MonetarySystem; got != "" {
+		t.Errorf("another user's coin got %q", got)
+	}
+	if code, resp = postBulk(t, router, map[string]any{"coinIds": ids[:1], "action": "monetarySystem", "value": ""}); code != http.StatusOK || load(ids[0]).MonetarySystem != "" {
+		t.Fatalf("no monetary system: %d %v", code, resp)
+	}
+	if code, resp = postBulk(t, router, map[string]any{"coinIds": ids, "action": "monetarySystem", "value": strings.Repeat("x", 121)}); code != http.StatusBadRequest {
+		t.Fatalf("too long: %d %v", code, resp)
+	}
+}
+
 // Offering coins to trade, and no longer: the user's own collection coins.
 func TestBulkAction_Trade(t *testing.T) {
 	router, load, ids := setupBulkRouter(t)
@@ -152,5 +183,91 @@ func TestBulkAction_Trade(t *testing.T) {
 	}
 	if code, resp = postBulk(t, router, map[string]any{"coinIds": ids, "action": "trade", "value": "yes"}); code != http.StatusBadRequest {
 		t.Fatalf("a value neither true nor false: %d %v", code, resp)
+	}
+}
+
+func postUndo(t *testing.T, router *gin.Engine, key string) (int, map[string]any) {
+	t.Helper()
+	payload, _ := json.Marshal(map[string]any{"undoKey": key})
+	req := httptest.NewRequest(http.MethodPost, "/api/coins/bulk/undo", bytes.NewReader(payload))
+	req.Header.Set("Authorization", authHeader(1))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	var resp map[string]any
+	_ = json.Unmarshal(w.Body.Bytes(), &resp)
+	return w.Code, resp
+}
+
+// The last bulk change puts back what each coin had, once; one sent in
+// several requests with one key is undone whole.
+func TestBulkUndo_PutsBackWhatTheLastChangeReplaced(t *testing.T) {
+	router, load, ids := setupBulkRouter(t)
+	code, resp := postBulk(t, router, map[string]any{"coinIds": ids[:1], "action": "grade", "value": "XF", "undoKey": "k1"})
+	if code != http.StatusOK || resp["undoable"] != true {
+		t.Fatalf("first request: %d %v", code, resp)
+	}
+	// The same change, its second batch.
+	if code, resp = postBulk(t, router, map[string]any{"coinIds": ids, "action": "grade", "value": "XF", "undoKey": "k1"}); code != http.StatusOK || resp["undoable"] != true {
+		t.Fatalf("second request: %d %v", code, resp)
+	}
+	if load(ids[0]).Grade != "XF" || load(ids[2]).Grade != "XF" || load(ids[3]).Grade != "" {
+		t.Fatal("not graded")
+	}
+	code, resp = postUndo(t, router, "k1")
+	if code != http.StatusOK || resp["affected"] != float64(3) {
+		t.Fatalf("undo: %d %v", code, resp)
+	}
+	if load(ids[0]).Grade != "VF" || load(ids[1]).Grade != "" || load(ids[2]).Grade != "" {
+		t.Errorf("grades %q %q %q", load(ids[0]).Grade, load(ids[1]).Grade, load(ids[2]).Grade)
+	}
+	if code, _ = postUndo(t, router, "k1"); code != http.StatusGone {
+		t.Errorf("a second undo: %d", code)
+	}
+
+	// Only the last change can be undone; one that changed nothing cannot.
+	postBulk(t, router, map[string]any{"coinIds": ids[:2], "action": "trade", "value": "true", "undoKey": "k2"})
+	postBulk(t, router, map[string]any{"coinIds": ids[:2], "action": "monetarySystem", "value": "Euro", "undoKey": "k3"})
+	if code, _ = postUndo(t, router, "k2"); code != http.StatusGone {
+		t.Errorf("an older change undone: %d", code)
+	}
+	if code, resp = postBulk(t, router, map[string]any{"coinIds": ids[:2], "action": "monetarySystem", "value": "Euro", "undoKey": "k4"}); resp["undoable"] != false {
+		t.Errorf("nothing changed, yet undoable: %d %v", code, resp)
+	}
+	if code, _ = postUndo(t, router, "k3"); code != http.StatusOK || load(ids[0]).MonetarySystem != "" || !load(ids[0]).ForTrade {
+		t.Errorf("monetary system undo: %d %q", code, load(ids[0]).MonetarySystem)
+	}
+
+	// The trade list, and no key: nothing kept.
+	postBulk(t, router, map[string]any{"coinIds": ids[:2], "action": "trade", "value": "false", "undoKey": "k5"})
+	if code, _ = postUndo(t, router, "k5"); code != http.StatusOK || !load(ids[0]).ForTrade || !load(ids[1]).ForTrade {
+		t.Errorf("trade undo: %d", code)
+	}
+	if _, resp = postBulk(t, router, map[string]any{"coinIds": ids[:1], "action": "rarity", "value": "rare"}); resp["undoable"] != false {
+		t.Errorf("undoable with no key: %v", resp)
+	}
+}
+
+// Adding to a set is undone by taking out only the coins it added.
+func TestBulkUndo_TakesOutOfTheSetOnlyThoseAdded(t *testing.T) {
+	router, _, ids, db := setupBulkRouterDB(t)
+	set := models.CoinSet{Name: "Euros", UserID: 1, SetType: models.CoinSetTypeStandard}
+	if err := db.Create(&set).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Create(&models.CoinSetMembership{SetID: set.ID, CoinID: ids[0]}).Error; err != nil {
+		t.Fatal(err)
+	}
+	code, resp := postBulk(t, router, map[string]any{"coinIds": ids[:3], "action": "set", "setId": set.ID, "undoKey": "s1"})
+	if code != http.StatusOK || resp["undoable"] != true {
+		t.Fatalf("set: %d %v", code, resp)
+	}
+	if code, resp = postUndo(t, router, "s1"); code != http.StatusOK || resp["affected"] != float64(2) {
+		t.Fatalf("undo: %d %v", code, resp)
+	}
+	var members []uint
+	db.Model(&models.CoinSetMembership{}).Where("set_id = ?", set.ID).Pluck("coin_id", &members)
+	if len(members) != 1 || members[0] != ids[0] {
+		t.Errorf("members %v", members)
 	}
 }

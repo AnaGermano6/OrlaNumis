@@ -36,6 +36,8 @@ The coin form's mint is picked from a list grouped by country (each with its fla
 
 A filter turned on from the collection overview (current or commemorative coins, only the duplicates to trade) shows as a chip above the gallery; its × removes it.
 
+A coin or banknote offered to trade from the selection shows the trade icon beside its quantity. **Only on the trade list**, among the gallery's filters (coins and banknotes), shows every item on the trade list: held more than once, or offered to trade. **See in the gallery**, on the trade list, opens the gallery with that filter on (the banknotes' as `/banknotes?trade=true`).
+
 The country's flag also shows in the titles of the view by country (coins, banknotes and set albums), and in the list layout of coins and banknotes alike. The flags are the system's emoji, so they need no download; Chrome and Edge on Windows show the two letters of the country code instead.
 
 Countries that no longer exist have no emoji. Those that flew a living country's flag show its emoji everywhere: Czechoslovakia the Czech Republic's, the Ottoman Empire Turkey's, and colonies their mother country's (Portuguese India 🇵🇹, Dutch East Indies 🇳🇱, French West Africa 🇫🇷, British India 🇬🇧, British West Indies 🇬🇧, Belgian Congo 🇧🇪…); a part of a country flies its country's (the Azores 🇵🇹, the Galápagos 🇪🇨, Easter Island 🇨🇱). Numista's names count whatever the browser calls the country: República Checa, Myanmar, Trinidade e Tobago, Congo, República Democrática do, Bahrein, Palestina and others have their flag in every browser, and the eurozone the European Union's. For the others (USSR, Yugoslavia, East Germany, Netherlands Antilles, French Indochina, Zaire, Rhodesia, South Vietnam, the German states and more) the app draws the flag, shown in the titles, the list and the galleries' **Country** menu. That menu is the app's own, not the browser's, so its options can show the drawings: it opens with a click or the arrow keys, moves with the arrows, Home and End, jumps to a typed letter, chooses with Enter and closes with Escape.
@@ -75,7 +77,10 @@ POST   /api/coins                 # Create a coin
 GET    /api/coins/:id             # Coin details
 PUT    /api/coins/:id             # Update a coin
 DELETE /api/coins/:id             # Delete a coin
-POST   /api/coins/bulk            # Bulk actions: set, delete, export, grade, theme, rarity, presentation, trade
+POST   /api/coins/bulk            # Bulk actions: set, delete, export, grade, theme, rarity, presentation, monetarySystem, trade
+POST   /api/coins/bulk/undo       # Puts back what the last bulk change (its undoKey) replaced
+GET    /api/coins/ids             # The ids of every coin the list's filters keep (to select a whole search)
+GET    /api/coins/monetary-system-suggestions  # A monetary system for each item with none (nothing saved)
 GET    /api/coins/denominations   # Face values with their counts
 GET    /api/coins/themes          # Themes with their counts
 GET    /api/coins/countries       # Countries with their counts

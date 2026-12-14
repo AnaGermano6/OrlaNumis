@@ -119,7 +119,7 @@ describe('StatsPage', () => {
     expect(wrapper.text()).not.toContain('By Theme')
     // In their place, the themes the app can propose.
     expect(wrapper.get('[data-testid="stats-no-themes"]').text()).toContain('No coin has a theme yet')
-    expect(wrapper.getComponent(RouterLinkStub).props('to')).toBe('/stats/themes')
+    expect(wrapper.getComponent(RouterLinkStub).props('to')).toEqual({ path: '/stats/health', query: { complete: 'themes' } })
     expect(wrapper.text()).not.toContain('By Era')
     expect(wrapper.find('.stub-heatmap').exists()).toBe(false)
     const systems = wrapper.get('[data-testid="stats-monetary-systems"]').text()

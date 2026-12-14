@@ -65,7 +65,6 @@ export const NAV_SECTIONS: NavSection[] = [
       { id: 'stats-map', labelKey: 'nav.map', to: '/stats/mint-map' },
       { id: 'stats-extinct', labelKey: 'nav.extinctCountries', to: '/stats/extinct' },
       { id: 'stats-health', labelKey: 'nav.health', to: '/stats/health' },
-      { id: 'stats-themes', labelKey: 'nav.themeSuggestions', to: '/stats/themes' },
     ],
   },
   {

@@ -414,23 +414,71 @@ export interface ThemeSuggestion {
   match: string
 }
 
+export interface MonetarySystemSuggestion {
+  coinId: number
+  kind: 'coin' | 'banknote'
+  name: string
+  country?: string
+  year?: number | null
+  denomination?: string
+  /** As a coin stores it ("Euro", "Escudo (1911-2001)"). */
+  monetarySystem: string
+  /** Its Numista type, as the app keeps it (sure), or its country and year (a guess to check). */
+  source: 'numista' | 'country'
+}
+
+/** A monetary system for each item of the collection with none; nothing is saved. */
+export const getMonetarySystemSuggestions = () => api.get<{ suggestions: MonetarySystemSuggestion[] }>('/coins/monetary-system-suggestions')
+
 /** A theme for each item of the collection with none, from its words; nothing is saved. */
 export const getThemeSuggestions = () => api.get<{ suggestions: ThemeSuggestion[] }>('/coins/theme-suggestions')
 
 // Bulk Operations
-export const bulkAction = (
+
+/** The most items the server takes in one bulk request. */
+export const BULK_BATCH_SIZE = 200
+
+/** A key for one bulk change that can be undone, sent with each of its requests. */
+export const newBulkUndoKey = (): string =>
+  globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
+
+/**
+ * Runs a bulk action on any number of items, BULK_BATCH_SIZE per request (a
+ * whole search can be selected), and says how many were changed in all. A
+ * request that fails stops it: the batches before it stay done. With an
+ * undoKey (the same for every call of one change), the server keeps what a
+ * set or value action replaces: undoable tells whether undoBulkAction can put
+ * it back.
+ */
+export const bulkAction = async (
   coinIds: number[],
   action: string,
-  opts?: { setId?: number; value?: string }
+  opts?: { setId?: number; value?: string; undoKey?: string }
 ) => {
-  const payload: { coinIds: number[]; action: string; setId?: number; value?: string } = {
-    coinIds,
-    action,
+  let affected = 0
+  let undoable = false
+  for (let start = 0; start < coinIds.length; start += BULK_BATCH_SIZE) {
+    const payload: { coinIds: number[]; action: string; setId?: number; value?: string; undoKey?: string } = {
+      coinIds: coinIds.slice(start, start + BULK_BATCH_SIZE),
+      action,
+    }
+    if (opts?.setId !== undefined) payload.setId = opts.setId
+    if (opts?.value !== undefined) payload.value = opts.value
+    if (opts?.undoKey) payload.undoKey = opts.undoKey
+    const res = await api.post<{ message: string; affected: number; undoable?: boolean }>('/coins/bulk', payload)
+    affected += res.data.affected ?? 0
+    undoable = undoable || res.data.undoable === true
   }
-  if (opts?.setId !== undefined) payload.setId = opts.setId
-  if (opts?.value !== undefined) payload.value = opts.value
-  return api.post<{ message: string; affected: number; coins?: Coin[] }>('/coins/bulk', payload)
+  return { affected, undoable }
 }
+
+/** Puts back what the user's last bulk change, the one of undoKey, replaced (410 when it is no longer there). */
+export const undoBulkAction = (undoKey: string) =>
+  api.post<{ message: string; affected: number }>('/coins/bulk/undo', { undoKey })
+
+/** The ids of every item the list's filters keep (at most 5000), and how many there are. */
+export const getCoinIds = (params: Parameters<typeof getCoins>[0]) =>
+  api.get<{ ids: number[]; total: number }>('/coins/ids', { params })
 
 // Numista
 export const searchNumista = (q: string) => api.get<NumistaSearchResponse>('/numista/search', { params: { q } })

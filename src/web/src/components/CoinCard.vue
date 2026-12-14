@@ -77,7 +77,13 @@
 
     <!-- How many, and what it is worth. -->
     <div class="flex items-center justify-between gap-2 border-t border-border-subtle px-1 pt-2.5 max-md:pt-1.5">
-      <span class="text-body text-text-secondary max-md:text-chip" data-testid="coin-card-quantity">{{ wishlist ? '' : t('coinCard.quantity', { count: coin.quantity || 1 }) }}</span>
+      <span class="inline-flex items-center gap-1.5 text-body text-text-secondary max-md:text-chip" data-testid="coin-card-quantity">
+        {{ wishlist ? '' : t('coinCard.quantity', { count: coin.quantity || 1 }) }}
+        <!-- Offered to trade from the selection: on the trade list with all its copies. -->
+        <span v-if="coin.forTrade && !wishlist" class="inline-flex text-gold" :title="t('coinCard.forTrade')" data-testid="coin-card-for-trade">
+          <ArrowLeftRight :size="14" aria-hidden="true" /><span class="sr-only">{{ t('coinCard.forTrade') }}</span>
+        </span>
+      </span>
       <span v-if="value != null" class="text-base font-semibold text-gold max-md:text-body" data-testid="coin-card-value">{{ formatCurrency(value) }}</span>
       <span v-else class="text-body text-text-muted" aria-hidden="true">—</span>
     </div>
@@ -95,7 +101,7 @@
 import type { Coin, ImageType } from '@/types'
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { Banknote, Check, Coins, ShoppingCart } from 'lucide-vue-next'
+import { ArrowLeftRight, Banknote, Check, Coins, ShoppingCart } from 'lucide-vue-next'
 import { formatCurrency, materialLabel } from '@/utils/format'
 import SafeExternalLink from '@/components/SafeExternalLink.vue'
 import AuthenticatedImage from '@/components/AuthenticatedImage.vue'

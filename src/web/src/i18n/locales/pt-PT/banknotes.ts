@@ -13,6 +13,7 @@ const messages: Messages['banknotes'] = {
   groupCount: { one: '{count} nota', other: '{count} notas' },
   groupNone: 'Todas as notas',
   showResults: { one: 'Ver {count} nota', other: 'Ver {count} notas' },
+  selectSearch: 'Selecionar as {count} notas',
   select: 'Selecionar notas',
   classification: 'Tipo de nota',
   bulk: {
@@ -24,6 +25,8 @@ const messages: Messages['banknotes'] = {
     tradeRemoved: { one: '{count} nota retirada da lista de trocas', other: '{count} notas retiradas da lista de trocas' },
     selected: { one: '{count} nota selecionada', other: '{count} notas selecionadas' },
     confirmDelete: { one: 'Eliminar {count} nota? Esta ação não pode ser anulada.', other: 'Eliminar {count} notas? Esta ação não pode ser anulada.' },
+    confirmMany: 'Vai alterar {count} notas de uma vez ({change}). Pode anular logo a seguir, no aviso que aparece. Continuar?',
+    changed: { one: '1 nota alterada ({change})', other: '{count} notas alteradas ({change})' },
     deleteFailed: 'Não foi possível eliminar as notas',
   },
   empty: {

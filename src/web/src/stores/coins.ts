@@ -30,6 +30,8 @@ export const useCoinsStore = defineStore('coins', () => {
   const selectedClassification = ref('')
   /** Only the coins held more than once (to trade). */
   const selectedRepeated = ref(false)
+  /** Only the coins on the trade list (held more than once, or offered to trade). */
+  const selectedTrade = ref(false)
   /** Only the coins without a grade (from the statistics' condition card). */
   const selectedUngraded = ref(false)
   /** '' or one era (modern, ancient…), from the filters or the statistics' eras. */
@@ -182,6 +184,7 @@ export const useCoinsStore = defineStore('coins', () => {
     selectedCommemorative,
     selectedClassification,
     selectedRepeated,
+    selectedTrade,
     selectedUngraded,
     selectedEra,
     selectedTheme,

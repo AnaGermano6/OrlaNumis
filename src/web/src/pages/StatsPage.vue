@@ -48,7 +48,7 @@
             <h2 class="m-0 text-lg">{{ t('stats.themeSuggestions.noThemesTitle') }}</h2>
             <p class="m-0 mt-1 text-body text-text-secondary">{{ t('stats.themeSuggestions.noThemesBody') }}</p>
           </div>
-          <RouterLink to="/stats/themes" class="btn btn-primary" data-testid="stats-suggest-themes">{{ t('nav.themeSuggestions') }}</RouterLink>
+          <RouterLink :to="{ path: '/stats/health', query: { complete: 'themes' } }" class="btn btn-primary" data-testid="stats-suggest-themes">{{ t('stats.completeData.suggestThemes') }}</RouterLink>
         </section>
 
         <!-- The eras, or each country's periods in their place (Admin › Propriedades). -->

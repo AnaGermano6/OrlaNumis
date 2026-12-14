@@ -146,17 +146,24 @@ func DeriveCoinYear(dateRange string) *int {
 // type's currency: its full name, with its dates ("Escudo (1911-2001)", "Real
 // (decimalizado, 1835-1910)"), so the réis of Portugal and the real of Brazil
 // stay apart; every euro is "Euro", whatever the country (Numista has one
-// euro currency per country). Empty when Numista gives no currency.
+// euro currency per country). A currency still in use ends in "-hoje)", as
+// Numista writes it in Portuguese, also when it was read in English or left
+// untranslated ("Rand (1961-date)" is "Rand (1961-hoje)"). Empty when
+// Numista gives no currency.
 func MonetarySystemFromNumista(name, fullName string) string {
 	name = strings.Join(strings.Fields(name), " ")
 	if strings.EqualFold(name, "euro") {
 		return "Euro"
 	}
 	if full := strings.Join(strings.Fields(fullName), " "); full != "" {
-		return full
+		return numistaToThisDay.ReplaceAllString(full, "${1}-hoje)")
 	}
 	return name
 }
+
+// numistaToThisDay is Numista's English "to this day" ending a currency's
+// dates: "(1961-date)".
+var numistaToThisDay = regexp.MustCompile(`(\d)\s*[-–]\s*date\)$`)
 
 // NormalizeCoinCountry tidies a country name for storage and grouping.
 func NormalizeCoinCountry(value string) string {

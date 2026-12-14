@@ -8,6 +8,11 @@ import type { Coin } from '@/types'
 const mocks = vi.hoisted(() => ({ getCoins: vi.fn(), showToast: vi.fn(), writeText: vi.fn() }))
 vi.mock('@/api/client', () => ({ getCoins: mocks.getCoins, updateCoinQuantity: vi.fn(), downloadShareList: vi.fn() }))
 vi.mock('@/composables/useToast', () => ({ useToast: () => ({ showToast: mocks.showToast }) }))
+vi.mock('@/composables/useOpenGallery', () => ({ useOpenGallery: () => vi.fn() }))
+vi.mock('vue-router', async (importOriginal) => ({
+  ...await importOriginal<typeof import('vue-router')>(),
+  useRouter: () => ({ push: vi.fn() }),
+}))
 vi.mock('@/composables/useLayout', async () => {
   const { ref } = await import('vue')
   return { useLayout: () => ({ isMobile: ref(false) }) }

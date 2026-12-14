@@ -105,6 +105,7 @@ func setupCoinHandlerRouter(t *testing.T) (*gin.Engine, *gorm.DB) {
 	protected := r.Group("/api")
 	protected.Use(coinTestAuthMiddleware())
 	protected.GET("/coins", handler.List)
+	protected.GET("/coins/ids", handler.ListIDs)
 	protected.GET("/coins/:id", handler.Get)
 	protected.POST("/coins", handler.Create)
 	protected.PUT("/coins/:id", handler.Update)
@@ -1593,5 +1594,73 @@ func TestCoinHandler_Create_WishlistWithReferencesStoresReferences(t *testing.T)
 	}
 	if refs[0].Catalog != "RIC" || refs[0].Volume != "II" || refs[0].Number != "162" {
 		t.Fatalf("expected normalized RIC II 162, got %#v", refs[0])
+	}
+}
+
+// Every coin a search finds, not one page: the ids, with the same filters as the list.
+func TestCoinHandler_ListIDs(t *testing.T) {
+	router, db := setupCoinHandlerRouter(t)
+	createTestUser(t, db, 1, "ids-owner")
+	createTestUser(t, db, 2, "ids-other")
+	for i := 0; i < 120; i++ {
+		db.Create(&models.Coin{Name: fmt.Sprintf("Escudo %d", i), Country: "Portugal", UserID: 1})
+	}
+	db.Create(&models.Coin{Name: "Florim", Country: "Países Baixos", UserID: 1})
+	db.Create(&models.Coin{Name: "Escudo de outro", Country: "Portugal", UserID: 2})
+	db.Create(&models.Coin{Name: "Nota", Kind: models.CoinKindBanknote, Country: "Portugal", UserID: 1})
+
+	request := httptest.NewRequest(http.MethodGet, "/api/coins/ids?kind=coin&country=Portugal&wishlist=false", nil)
+	request.Header.Set("Authorization", authHeader(1))
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", response.Code, response.Body.String())
+	}
+	var got CoinIDsResponse
+	if err := json.Unmarshal(response.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Total != 120 || len(got.IDs) != 120 {
+		t.Fatalf("total %d, %d ids", got.Total, len(got.IDs))
+	}
+
+	request = httptest.NewRequest(http.MethodGet, "/api/coins/ids?sort=nope", nil)
+	request.Header.Set("Authorization", authHeader(1))
+	response = httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+	if response.Code != http.StatusBadRequest {
+		t.Fatalf("a sort the list refuses: %d", response.Code)
+	}
+}
+
+// A monetary system for the items with none, from their country and year;
+// the wishlist and another user's items are left out.
+func TestMonetarySystemSuggestionHandler(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	db := setupCoinHandlerTestDB(t)
+	createTestUser(t, db, 1, "systems-owner")
+	createTestUser(t, db, 2, "systems-other")
+	year := func(value int) *int { return &value }
+	db.Create(&models.Coin{Name: "50 centavos 1968", Country: "Portugal", Year: year(1968), UserID: 1})
+	db.Create(&models.Coin{Name: "2 euro 2009", Country: "Portugal", Year: year(2009), UserID: 1, MonetarySystem: "Euro"})
+	db.Create(&models.Coin{Name: "Desejada 1968", Country: "Portugal", Year: year(1968), UserID: 1, IsWishlist: true})
+	db.Create(&models.Coin{Name: "De outro 1968", Country: "Portugal", Year: year(1968), UserID: 2})
+	handler := NewMonetarySystemSuggestionHandler(services.NewMonetarySystemSuggestionService(repository.NewCoinRepository(db), nil), nil)
+	r := gin.New()
+	r.GET("/api/coins/monetary-system-suggestions", coinTestAuthMiddleware(), handler.Suggestions)
+
+	request := httptest.NewRequest(http.MethodGet, "/api/coins/monetary-system-suggestions", nil)
+	request.Header.Set("Authorization", authHeader(1))
+	response := httptest.NewRecorder()
+	r.ServeHTTP(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", response.Code, response.Body.String())
+	}
+	var got MonetarySystemSuggestionsResponse
+	if err := json.Unmarshal(response.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Suggestions) != 1 || got.Suggestions[0].Name != "50 centavos 1968" || got.Suggestions[0].MonetarySystem != "Escudo (1911-2001)" || got.Suggestions[0].Source != "country" {
+		t.Fatalf("suggestions = %+v", got.Suggestions)
 	}
 }

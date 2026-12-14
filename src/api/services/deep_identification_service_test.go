@@ -22,11 +22,9 @@ import (
 	"gorm.io/gorm"
 )
 
-// deepTestDBCounter guarantees a unique in-memory SQLite DSN per test even
-// when tests run back-to-back fast enough that time.Now().UnixNano() would
-// otherwise collide (observed on this Windows runtime's clock resolution).
-// A shared-cache, same-name in-memory DB collision silently mixes state
-// between unrelated tests, producing hard-to-diagnose intermittent failures.
+// deepTestDBCounter keeps the jobs' input fingerprints unique even when
+// tests run back-to-back fast enough that time.Now().UnixNano() would
+// otherwise collide (observed on a Windows runtime's clock resolution).
 var deepTestDBCounter int64
 
 func tinyPNGBytes(t *testing.T) []byte {
@@ -42,10 +40,17 @@ func tinyPNGBytes(t *testing.T) []byte {
 
 func newDeepIdentificationServiceTestDeps(t *testing.T) (*DeepIdentificationService, *gorm.DB, string) {
 	t.Helper()
-	dsn := fmt.Sprintf("file:deep_identification_svc_%d_%d?mode=memory&cache=shared", time.Now().UnixNano(), atomic.AddInt64(&deepTestDBCounter, 1))
+	// A database file opened as the app opens it (database.Connect): a
+	// shared-cache in-memory database locks whole tables and fails a worker's
+	// write at once ("database table is locked: database is deadlocked")
+	// instead of waiting for the other worker, leaving its job running.
+	dsn := filepath.Join(t.TempDir(), "deep_identification.db") + "?" + models.SQLiteConcurrencyDSNParams
 	db, err := gorm.Open(sqlite.Open(dsn), &gorm.Config{})
 	if err != nil {
 		t.Fatalf("failed to open test db: %v", err)
+	}
+	if err := db.Exec("PRAGMA journal_mode=WAL").Error; err != nil {
+		t.Fatalf("failed to set WAL: %v", err)
 	}
 	if err := db.AutoMigrate(
 		&models.User{}, &models.Coin{}, &models.CoinImage{},
@@ -59,6 +64,7 @@ func newDeepIdentificationServiceTestDeps(t *testing.T) (*DeepIdentificationServ
 		t.Fatalf("failed to get sql.DB: %v", err)
 	}
 	sqlDB.SetMaxOpenConns(4)
+	t.Cleanup(func() { _ = sqlDB.Close() })
 
 	uploadDir := t.TempDir()
 	repo := repository.NewDeepIdentificationRepository(db)
@@ -968,6 +974,9 @@ func TestDeepIdentificationService_WorkerPool_BoundsConcurrency(t *testing.T) {
 			db.Find(&jobs)
 			for _, j := range jobs {
 				t.Logf("job %d status=%s worker=%s heartbeat=%v", j.ID, j.Status, j.WorkerID, j.HeartbeatAt)
+			}
+			for _, entry := range svc.logger.GetLogs(100) {
+				t.Logf("log %s %s", entry.Level, entry.Message)
 			}
 			t.Fatalf("jobs did not drain in time, %d remaining", remaining)
 		}

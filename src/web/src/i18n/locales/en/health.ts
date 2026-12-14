@@ -6,6 +6,8 @@ export default {
     country: 'Country',
     monetarySystem: 'Monetary system',
     mint: 'Mint',
+    mintLocation: 'Mint on the map',
+    theme: 'Theme',
     material: 'Material',
     grade: 'Grade',
     anyImage: 'At least one photo',

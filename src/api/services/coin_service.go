@@ -17,6 +17,7 @@ var (
 	ErrCoinInvalidGrade           = errors.New("grade is not one of the grades")
 	ErrCoinInvalidPresentation    = errors.New("presentation is not supported")
 	ErrCoinInvalidRarity          = errors.New("rarity is not supported")
+	ErrCoinInvalidMonetarySystem  = errors.New("monetary system must be at most 120 characters")
 	ErrCoinInvalidCirculation     = errors.New("circulation is not supported")
 	ErrCoinInvalidKind            = errors.New("kind must be coin or banknote")
 	ErrCoinInvalidNoteVariant     = errors.New("note variant must be replacement, specimen or souvenir")
@@ -499,6 +500,17 @@ func (s *CoinService) BulkSetPresentation(coinIDs []uint, userID uint, presentat
 		return 0, ErrCoinInvalidPresentation
 	}
 	return s.repo.BulkSetColumn(coinIDs, userID, "presentation", presentation)
+}
+
+// BulkSetMonetarySystem gives the user's coins among coinIDs one monetary
+// system, written as a coin stores it ("Escudo (1911-2001)"; "" for none),
+// and returns how many changed.
+func (s *CoinService) BulkSetMonetarySystem(coinIDs []uint, userID uint, system string) (int64, error) {
+	system = strings.Join(strings.Fields(system), " ")
+	if len([]rune(system)) > 120 {
+		return 0, ErrCoinInvalidMonetarySystem
+	}
+	return s.repo.BulkSetColumn(coinIDs, userID, "monetary_system", system)
 }
 
 // BulkSetForTrade offers the user's collection coins among coinIDs to trade,

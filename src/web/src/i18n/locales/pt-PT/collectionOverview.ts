@@ -96,6 +96,7 @@ const messages: Messages['collectionOverview'] = {
     stopOffering: 'Retirar «{name}» da lista de trocas',
     stopFailed: 'Não foi possível retirar da lista de trocas. Tente novamente.',
     noMatch: 'Nenhuma peça corresponde à pesquisa.',
+    inGallery: 'Ver na galeria',
     emptyCoins: 'Ainda não tem moedas para troca. Aparecem aqui as que tem mais do que uma vez e as que marcar na Coleção com «Lista de trocas».',
     emptyBanknotes: 'Ainda não tem notas para troca. Aparecem aqui as que tem mais do que uma vez e as que marcar nas Notas com «Lista de trocas».',
     failed: 'Não foi possível carregar a lista de trocas.',

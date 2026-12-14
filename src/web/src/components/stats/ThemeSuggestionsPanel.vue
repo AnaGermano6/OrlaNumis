@@ -1,23 +1,12 @@
 <template>
-  <div class="container flex flex-col gap-6">
-    <DesktopPageContext :title="t('nav.themeSuggestions')">
-      <header class="page-header mb-0">
-        <div>
-          <p class="section-label">{{ t('stats.insights') }}</p>
-          <h1>{{ t('nav.themeSuggestions') }}</h1>
-          <p class="mt-[0.35rem] text-base text-text-secondary">{{ t('stats.themeSuggestions.intro') }}</p>
-        </div>
-      </header>
-      <template #desktop>
-        <p class="text-base text-text-secondary">{{ t('stats.themeSuggestions.intro') }}</p>
-      </template>
-    </DesktopPageContext>
+  <div class="flex flex-col gap-4">
+    <p class="m-0 text-body text-text-secondary">{{ t('stats.themeSuggestions.intro') }}</p>
 
-    <div v-if="loading" class="loading-overlay">
+    <div v-if="loading" class="flex justify-center py-8">
       <div class="spinner"></div>
     </div>
 
-    <div v-else-if="failed" class="card flex flex-wrap items-center justify-between gap-3" role="alert" data-testid="theme-suggestions-failed">
+    <div v-else-if="failed" class="flex flex-wrap rounded-md border border-border-subtle p-4 items-center justify-between gap-3" role="alert" data-testid="theme-suggestions-failed">
       <span class="text-body text-text-secondary">{{ t('stats.themeSuggestions.loadFailed') }}</span>
       <button type="button" class="btn btn-secondary" @click="load">{{ t('common.retry') }}</button>
     </div>
@@ -38,10 +27,10 @@
         </BaseChip>
       </div>
 
-      <section v-for="group in groups" :key="group.source" class="card" :data-testid="`theme-suggestions-${group.source}`">
+      <section v-for="group in groups" :key="group.source" class="rounded-md border border-border-subtle p-4" :data-testid="`theme-suggestions-${group.source}`">
         <header class="mb-3 flex flex-wrap items-start justify-between gap-3">
           <div class="min-w-0">
-            <h2 class="m-0 text-lg">{{ group.title }} <span class="text-text-muted">({{ group.rows.length }})</span></h2>
+            <h3 class="m-0 text-base font-semibold">{{ group.title }} <span class="font-normal text-text-muted">({{ group.rows.length }})</span></h3>
             <p class="m-0 mt-1 text-body text-text-secondary">{{ group.hint }}</p>
           </div>
           <div v-if="group.open && group.rows.length" class="flex flex-wrap gap-2">
@@ -101,13 +90,12 @@
 // can be changed, and the ticked ones are applied at once, one bulk action
 // per theme. Nothing is saved before.
 import { computed, onMounted, ref } from 'vue'
-import { bulkAction, getThemeSuggestions, type ThemeSuggestion } from '@/api/client'
+import { bulkAction, newBulkUndoKey, getThemeSuggestions, type ThemeSuggestion } from '@/api/client'
 import CountryFlag from '@/components/CountryFlag.vue'
-import DesktopPageContext from '@/components/DesktopPageContext.vue'
 import ThemeSelect from '@/components/coin/ThemeSelect.vue'
 import { BaseButton, BaseChip, BaseEmptyState } from '@/components/ui'
-import { useBackFallback } from '@/composables/useBackNavigation'
 import { useToast } from '@/composables/useToast'
+import { useBulkUndo } from '@/composables/useBulkUndo'
 import { t } from '@/i18n'
 import { themeLabel } from '@/i18n/coinVocabulary'
 
@@ -117,10 +105,9 @@ interface Row extends ThemeSuggestion {
   suggested: string
 }
 
-// The top bar's arrow: back to the statistics when opened otherwise than from a page.
-useBackFallback('/stats', () => t('stats.backToStats'))
-
 const { showToast } = useToast()
+// Applied, with «Anular» for a while: undone, the suggestions come back.
+const { announce } = useBulkUndo()
 const rows = ref<Row[]>([])
 const loading = ref(true)
 const failed = ref(false)
@@ -184,9 +171,13 @@ async function apply() {
   for (const row of ticked.value) byTheme.set(row.theme, [...(byTheme.get(row.theme) ?? []), row])
   applying.value = true
   const applied = new Set<number>()
+  // One change, whatever the number of values: undone at once.
+  const undoKey = newBulkUndoKey()
+  let undoable = false
   try {
     for (const [theme, list] of byTheme) {
-      await bulkAction(list.map((row) => row.coinId), 'theme', { value: theme })
+      const result = await bulkAction(list.map((row) => row.coinId), 'theme', { value: theme, undoKey })
+      undoable = undoable || result.undoable
       for (const row of list) applied.add(row.coinId)
     }
   } catch {
@@ -197,10 +188,13 @@ async function apply() {
     if (applied.size) {
       rows.value = rows.value.filter((row) => !applied.has(row.coinId))
       if (filter.value && !rows.value.some((row) => row.suggested === filter.value)) filter.value = ''
-      showToast(t('stats.themeSuggestions.applied', { count: applied.size }), 'success')
+      announce(t('stats.themeSuggestions.applied', { count: applied.size }), undoable ? undoKey : undefined, load)
     }
   }
 }
 
 onMounted(load)
+
+// loading: Saúde waits for the suggestions before going down to them.
+defineExpose({ loading })
 </script>

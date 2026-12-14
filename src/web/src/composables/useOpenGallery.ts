@@ -12,6 +12,8 @@ export interface GalleryFilter {
   period?: string
   /** Only the coins held more than once (to trade). */
   repeated?: boolean
+  /** Only the coins on the trade list (held more than once, or offered to trade). */
+  trade?: boolean
   /** Only the coins without a grade. */
   ungraded?: boolean
   /** Only the coins of one era (modern, ancient…). */
@@ -40,6 +42,7 @@ export function useOpenGallery() {
     store.selectedCountry = filter.country ?? ''
     store.selectedPeriod = filter.country ? filter.period ?? '' : ''
     store.selectedRepeated = filter.repeated ?? false
+    store.selectedTrade = filter.trade ?? false
     store.selectedUngraded = filter.ungraded ?? false
     store.selectedEra = filter.era ?? ''
     store.selectedTheme = filter.theme ?? ''
