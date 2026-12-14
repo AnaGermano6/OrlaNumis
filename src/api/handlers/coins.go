@@ -210,6 +210,35 @@ func (h *CoinHandler) GetCoinOptions(c *gin.Context) {
 	})
 }
 
+// ThemeSuggestionsResponse is a theme proposed for each item with none.
+type ThemeSuggestionsResponse struct {
+	Suggestions []services.ThemeSuggestion `json:"suggestions"`
+}
+
+// ThemeSuggestions proposes a theme for each item of the collection that has
+// none, from the words of its name ("Jogos Olímpicos" → Sport) or, failing
+// that, of its sides' descriptions; nothing is saved.
+//
+//	@Summary		Suggest themes
+//	@Description	Proposes one of Admin › Propriedades' themes for each collection item (coin or banknote, not the wishlist) with none: from the words of what its name celebrates ("Jogos Olímpicos" → Sport, "Castelo" → Architecture), in Portuguese or English, or failing that from its sides' descriptions. Items no theme's words are found in are left out. Nothing is saved: apply them with the theme bulk action.
+//	@Tags			Coins
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Success		200	{object}	ThemeSuggestionsResponse
+//	@Failure		500	{object}	ErrorResponse
+//	@Router			/coins/theme-suggestions [get]
+func (h *CoinHandler) ThemeSuggestions(c *gin.Context) {
+	suggestions, err := h.svc.ThemeSuggestions(c.GetUint("userId"))
+	if err != nil {
+		if h.logger != nil {
+			h.logger.Error("coins", "Theme suggestions failed: %v", err)
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Could not suggest themes"})
+		return
+	}
+	c.JSON(http.StatusOK, ThemeSuggestionsResponse{Suggestions: suggestions})
+}
+
 // eraDisplay is how the app shows the era (the default without settings).
 func (h *CoinHandler) eraDisplay() string {
 	if h.settingsSvc == nil {
@@ -264,6 +293,7 @@ func (h *CoinHandler) listFilters(c *gin.Context) (filters repository.CoinListFi
 		Denomination: c.Query("denomination"),
 		Presentation: strings.TrimSpace(c.Query("presentation")),
 		Repeated:     c.Query("repeated") == "true",
+		Trade:        c.Query("trade") == "true",
 		Ungraded:     c.Query("ungraded") == "true",
 		Rarity:       strings.TrimSpace(c.Query("rarity")),
 		Search:       c.Query("search"),
@@ -380,6 +410,7 @@ func (h *CoinHandler) listFilters(c *gin.Context) (filters repository.CoinListFi
 //	@Param			denomination	query		string	false	"Filter by face value, however each coin writes it (\"2 euro\" keeps \"2 Euros\" too)"
 //	@Param			presentation	query	string	false	"Filter by presentation"	Enums(loose, coincard, capsule, flip, proof_set, blister, slab)
 //	@Param			repeated		query	bool	false	"Only coins held more than once (a quantity above one), the copies there to trade"
+//	@Param			trade			query	bool	false	"Only coins on the trade list: held more than once, or offered to trade (forTrade)"
 //	@Param			ungraded		query	bool	false	"Only coins without a grade"
 //	@Param			year			query	int		false	"Only coins of one year (negative before Christ)"
 //	@Param			extinct			query	string	false	"Only coins of countries that no longer exist (USSR, Yugoslavia, Ottoman Empire…): true for all of them, or one's key (see /coins/extinct-countries)"

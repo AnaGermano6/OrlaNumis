@@ -479,6 +479,32 @@ func (s *CoinService) BulkSetTheme(coinIDs []uint, userID uint, theme string) (i
 	return s.repo.BulkSetColumn(coinIDs, userID, "theme", theme)
 }
 
+// BulkSetRarity gives the user's coins among coinIDs one rarity (one of
+// models.CoinRarities, or none), and returns how many changed.
+func (s *CoinService) BulkSetRarity(coinIDs []uint, userID uint, rarity string) (int64, error) {
+	rarity = strings.TrimSpace(rarity)
+	if !models.ValidCoinRarity(rarity) {
+		return 0, ErrCoinInvalidRarity
+	}
+	return s.repo.BulkSetColumn(coinIDs, userID, "rarity", rarity)
+}
+
+// BulkSetPresentation gives the user's coins among coinIDs one presentation
+// (one of models.CoinPresentations, or none), and returns how many changed.
+func (s *CoinService) BulkSetPresentation(coinIDs []uint, userID uint, presentation string) (int64, error) {
+	presentation = strings.TrimSpace(presentation)
+	if !models.ValidCoinPresentation(presentation) {
+		return 0, ErrCoinInvalidPresentation
+	}
+	return s.repo.BulkSetColumn(coinIDs, userID, "presentation", presentation)
+}
+
+// BulkSetForTrade offers the user's collection coins among coinIDs to trade,
+// or stops offering them, and returns how many changed.
+func (s *CoinService) BulkSetForTrade(coinIDs []uint, userID uint, forTrade bool) (int64, error) {
+	return s.repo.BulkSetForTrade(coinIDs, userID, forTrade)
+}
+
 func (s *CoinService) validateMintLocation(mintLocationID *uint, userID uint) error {
 	if mintLocationID == nil || s.mintLocationRepo == nil {
 		return nil

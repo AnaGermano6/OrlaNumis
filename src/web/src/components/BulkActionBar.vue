@@ -17,6 +17,16 @@
         <button class="btn btn-ghost btn-sm min-w-0 justify-center" data-testid="bulk-theme" @click="$emit('theme')">
           <Tag :size="16" /> {{ t('collection.bulk.setTheme') }}
         </button>
+        <button class="btn btn-ghost btn-sm min-w-0 justify-center" data-testid="bulk-rarity" @click="$emit('rarity')">
+          <Gem :size="16" /> {{ t('collection.bulk.setRarity') }}
+        </button>
+        <!-- Banknotes have no presentation. -->
+        <button v-if="kind === 'coin'" class="btn btn-ghost btn-sm min-w-0 justify-center" data-testid="bulk-presentation" @click="$emit('presentation')">
+          <Package :size="16" /> {{ t('collection.bulk.setPresentation') }}
+        </button>
+        <button class="btn btn-ghost btn-sm min-w-0 justify-center" data-testid="bulk-trade" @click="$emit('trade')">
+          <ArrowLeftRight :size="16" /> {{ t('collection.bulk.trade') }}
+        </button>
         <button class="btn btn-ghost btn-sm min-w-0 justify-center hover:border-loss hover:text-loss" @click="$emit('delete')">
           <Trash2 :size="16" /> {{ t('common.delete') }}
         </button>
@@ -26,7 +36,7 @@
 </template>
 
 <script setup lang="ts">
-import { Award, FolderPlus, Tag, Trash2 } from 'lucide-vue-next'
+import { ArrowLeftRight, Award, FolderPlus, Gem, Package, Tag, Trash2 } from 'lucide-vue-next'
 import { t } from '@/i18n'
 
 withDefaults(defineProps<{
@@ -42,6 +52,12 @@ defineEmits<{
   grade: []
   /** Give every item selected one theme. */
   theme: []
+  /** Give every item selected one rarity. */
+  rarity: []
+  /** Give every coin selected one presentation. */
+  presentation: []
+  /** Offer every item selected to trade, or no longer. */
+  trade: []
   delete: []
 }>()
 </script>

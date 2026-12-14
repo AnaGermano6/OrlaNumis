@@ -14,7 +14,8 @@ type BulkActionRequest struct {
 	CoinIDs []uint `json:"coinIds" binding:"required"`
 	Action  string `json:"action" binding:"required"`
 	SetID   *uint  `json:"setId"`
-	// Value is the grade or the theme of the grade and theme actions ("" takes it away).
+	// Value is the grade, theme, rarity or presentation of those actions (""
+	// takes it away), and "true" or "false" for the trade action.
 	Value *string `json:"value"`
 }
 
@@ -38,7 +39,7 @@ func NewBulkHandler(coinRepo *repository.CoinRepository, setRepo *repository.Set
 // BulkAction performs a bulk operation on the selected coins.
 //
 //	@Summary		Bulk coin action
-//	@Description	Performs a bulk action on selected coins: set (add them to a set), delete, export, grade (give them one grade: UNC, AU, XF, VF, F, VG, G, BNC, PRF or P, "" for none) or theme (one of Admin › Propriedades' themes, "" for none).
+//	@Description	Performs a bulk action on selected coins: set (add them to a set), delete, export, grade (give them one grade: UNC, AU, XF, VF, F, VG, G, BNC, PRF or P, "" for none), theme (one of Admin › Propriedades' themes, "" for none), rarity (common, uncommon, scarce, rare, very_rare or extremely_rare, "" for none), presentation (loose, coincard, capsule, flip, proof_set, blister or slab, "" for none) or trade ("true" offers the collection's ones to trade, all their copies on the trade list; "false" stops offering them).
 //	@Tags			Coins
 //	@Accept			json
 //	@Produce		json
@@ -100,7 +101,7 @@ func (h *BulkHandler) BulkAction(c *gin.Context) {
 		}
 		c.JSON(http.StatusOK, gin.H{"coins": coins, "total": len(coins)})
 
-	case "grade", "theme":
+	case "grade", "theme", "rarity", "presentation", "trade":
 		if req.Value == nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "value is required for the " + req.Action + " action"})
 			return
@@ -109,13 +110,29 @@ func (h *BulkHandler) BulkAction(c *gin.Context) {
 			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Bulk edits are not available"})
 			return
 		}
-		update := h.coinService.BulkSetGrade
-		if req.Action == "theme" {
+		var update func([]uint, uint, string) (int64, error)
+		switch req.Action {
+		case "grade":
+			update = h.coinService.BulkSetGrade
+		case "theme":
 			update = h.coinService.BulkSetTheme
+		case "rarity":
+			update = h.coinService.BulkSetRarity
+		case "presentation":
+			update = h.coinService.BulkSetPresentation
+		default:
+			if *req.Value != "true" && *req.Value != "false" {
+				c.JSON(http.StatusBadRequest, gin.H{"error": "value must be true or false for the trade action"})
+				return
+			}
+			update = func(ids []uint, user uint, value string) (int64, error) {
+				return h.coinService.BulkSetForTrade(ids, user, value == "true")
+			}
 		}
 		affected, err := update(req.CoinIDs, userID, *req.Value)
 		switch {
-		case errors.Is(err, services.ErrCoinInvalidGrade), errors.Is(err, services.ErrCoinInvalidTheme):
+		case errors.Is(err, services.ErrCoinInvalidGrade), errors.Is(err, services.ErrCoinInvalidTheme),
+			errors.Is(err, services.ErrCoinInvalidRarity), errors.Is(err, services.ErrCoinInvalidPresentation):
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		case err != nil:
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update coins"})
@@ -124,6 +141,6 @@ func (h *BulkHandler) BulkAction(c *gin.Context) {
 		}
 
 	default:
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid action. Must be: set, delete, export, grade or theme"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid action. Must be: set, delete, export, grade, theme, rarity, presentation or trade"})
 	}
 }

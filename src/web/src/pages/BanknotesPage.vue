@@ -190,10 +190,11 @@
       </div>
     </div>
 
-    <BulkActionBar kind="banknote" :visible="selectMode && selectedIds.size > 0" :selected-count="selectedIds.size" @set="showSetPicker = true" @grade="bulkPicking = 'grade'" @theme="bulkPicking = 'theme'" @delete="deleteSelected" />
+    <BulkActionBar kind="banknote" :visible="selectMode && selectedIds.size > 0" :selected-count="selectedIds.size" @set="showSetPicker = true" @grade="bulkPicking = 'grade'" @theme="bulkPicking = 'theme'" @rarity="bulkPicking = 'rarity'" @trade="bulkPicking = 'trade'" @delete="deleteSelected" />
     <BulkValuePickerModal
       :open="bulkPicking !== null"
       :title="bulkPickerTitle"
+      :hint="bulkPickerHint"
       :options="bulkPickerOptions"
       :unset-label="bulkPickerUnset"
       @select="setSelectedValue"
@@ -219,7 +220,7 @@ import { CheckSquare, FileSpreadsheet, LayoutGrid, List, X } from 'lucide-vue-ne
 import BulkActionBar from '@/components/BulkActionBar.vue'
 import BulkSetPickerModal from '@/components/BulkSetPickerModal.vue'
 import BulkValuePickerModal from '@/components/BulkValuePickerModal.vue'
-import { useBulkValuePicker } from '@/composables/useBulkValuePicker'
+import { bulkTradeToast, useBulkValuePicker } from '@/composables/useBulkValuePicker'
 import CoinCard from '@/components/CoinCard.vue'
 import DesktopPageContext from '@/components/DesktopPageContext.vue'
 import AppIconButton from '@/components/ui/AppIconButton.vue'
@@ -232,6 +233,7 @@ import ViewToggle from '@/components/collection/ViewToggle.vue'
 import { t } from '@/i18n'
 import { useBulkSelect } from '@/composables/useBulkSelect'
 import { useDialog } from '@/composables/useDialog'
+import { useToast } from '@/composables/useToast'
 import { useLayout } from '@/composables/useLayout'
 import { BANKNOTE_GROUPINGS, groupCoins, type BanknoteGrouping } from '@/utils/coinAttributes'
 import CountryFlag from '@/components/CountryFlag.vue'
@@ -312,6 +314,7 @@ watch(groups, (value) => {
 // together. The app's flag keeps the floating assistant out of the way.
 const { bulkSelectActive } = useBulkSelect()
 const { showAlert, showConfirm } = useDialog()
+const { showToast } = useToast()
 const selectMode = ref(false)
 const selectedIds = ref(new Set<number>())
 const showSetPicker = ref(false)
@@ -386,6 +389,7 @@ const {
   picking: bulkPicking,
   options: bulkPickerOptions,
   title: bulkPickerTitle,
+  hint: bulkPickerHint,
   unsetLabel: bulkPickerUnset,
 } = useBulkValuePicker('banknote', () => selectedIds.value.size)
 
@@ -395,6 +399,8 @@ async function setSelectedValue(value: string) {
   bulkPicking.value = null
   try {
     await bulkAction([...selectedIds.value], action, { value })
+    // Offered to trade, or no longer: said in a toast, the gallery shows it nowhere.
+    if (action === 'trade') showToast(bulkTradeToast('banknote', value === 'true', selectedIds.value.size), 'success')
     leaveSelectMode()
     void load()
     if (action === 'theme') void loadEras()

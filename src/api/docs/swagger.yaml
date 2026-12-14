@@ -109,8 +109,9 @@ definitions:
       setId:
         type: integer
       value:
-        description: Value is the grade or the theme of the grade and theme actions
-          ("" takes it away).
+        description: |-
+          Value is the grade, theme, rarity or presentation of those actions (""
+          takes it away), and "true" or "false" for the trade action.
         type: string
     required:
     - action
@@ -1835,6 +1836,13 @@ definitions:
       values:
         $ref: '#/definitions/handlers.ValueSummary'
     type: object
+  handlers.ThemeSuggestionsResponse:
+    properties:
+      suggestions:
+        items:
+          $ref: '#/definitions/services.ThemeSuggestion'
+        type: array
+    type: object
   handlers.TopCoinsByValueRequest:
     properties:
       limit:
@@ -2545,6 +2553,13 @@ definitions:
         allOf:
         - $ref: '#/definitions/models.Era'
         maxLength: 64
+      forTrade:
+        description: |-
+          ForTrade says the collector offers it to trade, held once or more: all
+          its copies are on the trade list (a coin held more than once is there
+          anyway, with its copies beyond the first). Set from the galleries'
+          selection; never on the wishlist.
+        type: boolean
       grade:
         maxLength: 100
         type: string
@@ -5149,6 +5164,44 @@ definitions:
         - other_year
         type: string
       year:
+        type: integer
+    type: object
+  services.ThemeSuggestion:
+    properties:
+      coinId:
+        example: 1488
+        type: integer
+      country:
+        example: Portugal
+        type: string
+      kind:
+        enum:
+        - coin
+        - banknote
+        example: coin
+        type: string
+      match:
+        description: Match is the words that gave the theme, as written ("Futebol").
+        example: Futebol
+        type: string
+      name:
+        example: 2 euro 2016 – Campeonato Europeu de Futebol, França 2016
+        type: string
+      source:
+        description: |-
+          Source is where its words were found: its name (what it celebrates,
+          after the dash) or its sides' descriptions, a weaker clue.
+        enum:
+        - name
+        - description
+        example: name
+        type: string
+      theme:
+        description: Theme is one of Admin › Propriedades' themes, as stored ("Sport").
+        example: Sport
+        type: string
+      year:
+        example: 2016
         type: integer
     type: object
   services.UpdateStatus:
@@ -8132,6 +8185,11 @@ paths:
         in: query
         name: repeated
         type: boolean
+      - description: 'Only coins on the trade list: held more than once, or offered
+          to trade (forTrade)'
+        in: query
+        name: trade
+        type: boolean
       - description: Only coins without a grade
         in: query
         name: ungraded
@@ -9373,8 +9431,11 @@ paths:
       - application/json
       description: 'Performs a bulk action on selected coins: set (add them to a set),
         delete, export, grade (give them one grade: UNC, AU, XF, VF, F, VG, G, BNC,
-        PRF or P, "" for none) or theme (one of Admin › Propriedades'' themes, ""
-        for none).'
+        PRF or P, "" for none), theme (one of Admin › Propriedades'' themes, "" for
+        none), rarity (common, uncommon, scarce, rare, very_rare or extremely_rare,
+        "" for none), presentation (loose, coincard, capsule, flip, proof_set, blister
+        or slab, "" for none) or trade ("true" offers the collection''s ones to trade,
+        all their copies on the trade list; "false" stops offering them).'
       parameters:
       - description: Bulk action request
         in: body
@@ -10086,10 +10147,11 @@ paths:
       consumes:
       - application/json
       description: Makes, as a PDF (with a photo of each item) or a CSV, the user's
-        duplicates to trade (coins and banknotes held more than once, with how many
-        there are to spare), the wishlist, or both; sorted by country, year and name,
-        in Portuguese or English. Values are included only when asked for, and the
-        contact, when given, is printed at the top and not stored.
+        trade list (coins and banknotes held more than once, with how many there are
+        to spare, and those offered to trade, all of their copies), the wishlist,
+        or both; sorted by country, year and name, in Portuguese or English. Values
+        are included only when asked for, and the contact, when given, is printed
+        at the top and not stored.
       parameters:
       - description: Which list and how
         in: body
@@ -10254,6 +10316,30 @@ paths:
       security:
       - BearerAuth: []
       summary: Get collection summary
+      tags:
+      - Coins
+  /coins/theme-suggestions:
+    get:
+      description: 'Proposes one of Admin › Propriedades'' themes for each collection
+        item (coin or banknote, not the wishlist) with none: from the words of what
+        its name celebrates ("Jogos Olímpicos" → Sport, "Castelo" → Architecture),
+        in Portuguese or English, or failing that from its sides'' descriptions. Items
+        no theme''s words are found in are left out. Nothing is saved: apply them
+        with the theme bulk action.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handlers.ThemeSuggestionsResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Suggest themes
       tags:
       - Coins
   /coins/themes:

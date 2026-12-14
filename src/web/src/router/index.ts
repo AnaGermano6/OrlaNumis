@@ -167,6 +167,12 @@ const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: '/stats/themes',
+      name: 'stats-themes',
+      component: () => import('@/pages/ThemeSuggestionsPage.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
       path: '/stats/extinct',
       name: 'stats-extinct',
       component: () => import('@/pages/StatsExtinctPage.vue'),

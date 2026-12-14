@@ -40,6 +40,7 @@ func TestShareListService_BuildsTradesAndWanted(t *testing.T) {
 		{Name: "100 Escudos 1972", UserID: 1, Kind: models.CoinKindBanknote, Country: "Angola", Year: year(1972), Quantity: 2, CertifiedGrade: "PMG 64"},
 		{Name: "200 Escudos 1991", UserID: 1, Country: "Portugal", DateRange: "1991-2001", IsWishlist: true, Quantity: 1},
 		{Name: "Other user's", UserID: 2, Country: "Portugal", Quantity: 5},
+		{Name: "5 Escudos 1981", UserID: 1, Country: "Portugal", Year: year(1981), Quantity: 1, ForTrade: true},
 	}
 	for _, coin := range coins {
 		if err := db.Create(coin).Error; err != nil {
@@ -69,9 +70,12 @@ func TestShareListService_BuildsTradesAndWanted(t *testing.T) {
 	for _, item := range trades.Items {
 		names = append(names, item.Name)
 	}
-	// Held more than once, by country (accents ignored), year and name.
-	if strings.Join(names, " | ") != "100 Escudos 1972 | 2 Euro 2007 | 50 Centavos 1968" {
+	// Held more than once or offered to trade, by country (accents ignored), year and name.
+	if strings.Join(names, " | ") != "100 Escudos 1972 | 2 Euro 2007 | 50 Centavos 1968 | 5 Escudos 1981" {
 		t.Fatalf("trades = %v", names)
+	}
+	if offered := trades.Items[3]; offered.Available != 1 {
+		t.Fatalf("one held once and offered to trade = %+v", offered)
 	}
 	centavos := trades.Items[2]
 	if centavos.Available != 2 || centavos.References != "KM 596 · Numista 1234" || centavos.NumistaURL != "https://en.numista.com/catalogue/pieces1234.html" ||
@@ -98,13 +102,13 @@ func TestShareListService_BuildsTradesAndWanted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Join(rows[0], "|") != "Lista|Tipo|País|Peça|Ano|Valor facial|Grau|Disponíveis|Referências|Numista|Valor" || len(rows) != 5 {
+	if strings.Join(rows[0], "|") != "Lista|Tipo|País|Peça|Ano|Valor facial|Grau|Disponíveis|Referências|Numista|Valor" || len(rows) != 6 {
 		t.Fatalf("rows = %q", rows)
 	}
 	if got := strings.Join(rows[3], "|"); got != "Lista de trocas|Moeda|Portugal|50 Centavos 1968|1968|50 Centavos|VF|2|KM 596 · Numista 1234|https://en.numista.com/catalogue/pieces1234.html|12,50 €" {
 		t.Fatalf("row = %s", got)
 	}
-	if got := strings.Join(rows[4], "|"); got != "Procuro|Moeda|Portugal|200 Escudos 1991|1991-2001||||||" {
+	if got := strings.Join(rows[5], "|"); got != "Procuro|Moeda|Portugal|200 Escudos 1991|1991-2001||||||" {
 		t.Fatalf("wanted row = %s", got)
 	}
 
@@ -122,6 +126,20 @@ func TestShareListCSV_KeepsCellsFromBeingFormulas(t *testing.T) {
 	body, err := list.CSV()
 	if err != nil || !strings.Contains(string(body), `"'=HYPERLINK(""x"")"`) || !strings.Contains(string(body), "'+Portugal") {
 		t.Fatalf("csv = %s (%v)", body, err)
+	}
+}
+
+// What there is to trade: the copies beyond the first, or all of them when
+// the coin is offered to trade.
+func TestTradeAvailable(t *testing.T) {
+	for _, tc := range []struct {
+		quantity int
+		forTrade bool
+		want     int
+	}{{1, false, 0}, {3, false, 2}, {1, true, 1}, {3, true, 3}, {0, true, 1}} {
+		if got := TradeAvailable(&models.Coin{Quantity: tc.quantity, ForTrade: tc.forTrade}); got != tc.want {
+			t.Errorf("quantity %d, for trade %v: %d, want %d", tc.quantity, tc.forTrade, got, tc.want)
+		}
 	}
 }
 

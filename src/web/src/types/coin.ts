@@ -57,6 +57,8 @@ export interface Coin {
   period?: string
   /** How many of this coin or note the collector has (1 or more). */
   quantity: number
+  /** Offered to trade, held once or more: all its copies are on the trade list. */
+  forTrade?: boolean
   /** How the coin is kept or was issued, e.g. "coincard" (see COIN_PRESENTATIONS). */
   presentation?: string
   /** Fixed rarity scale (see COIN_RARITIES); rarityRating is a legacy free-text field. */

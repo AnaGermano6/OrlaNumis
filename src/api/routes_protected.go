@@ -42,6 +42,8 @@ func registerProtectedRoutes(api *gin.RouterGroup, d *appDeps) {
 		// Before adding an item: the user's like it, and the Numista types held.
 		protected.GET("/coins/similar", coinHandler.Similar)
 		protected.GET("/coins/numista-types", coinHandler.NumistaTypes)
+		// A theme for each item with none, from its name's words (nothing saved).
+		protected.GET("/coins/theme-suggestions", coinHandler.ThemeSuggestions)
 		protected.GET("/coins/:id", coinHandler.Get)
 		protected.POST("/coins", coinHandler.Create)
 		protected.POST("/coins/match-category-era", coinHandler.MatchCategoryEra)

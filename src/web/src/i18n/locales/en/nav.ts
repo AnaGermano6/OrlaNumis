@@ -12,6 +12,7 @@ export default {
   timeline: 'Timeline',
   map: 'Map',
   health: 'Health',
+  themeSuggestions: 'Suggest themes',
   extinctCountries: 'Extinct countries',
   sets: 'Sets',
   mySets: 'My Sets',

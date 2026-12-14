@@ -24,8 +24,10 @@ var (
 	// The face value: "2 euro", "2 Euros" and "2 EURO" are "2 Euro".
 	denominationSpelling = spellingRule{"Denomination", "denomination", denominationSpellingKey, capitalizeDenomination}
 	// The mint: "Imprensa Nacional - Casa da Moeda (INCM)" and "(incm)" are
-	// "Imprensa Nacional - Casa da Moeda" when most coins write that.
-	mintSpelling = spellingRule{"Mint", "mint", mintSpellingKey, func(mint string) string { return mint }}
+	// "Imprensa Nacional - Casa da Moeda" when most coins write that, and a
+	// mint everyone has is written by its Portuguese name ("Austrian Mint"
+	// is "Casa da Moeda da Áustria").
+	mintSpelling = spellingRule{"Mint", "mint", mintSpellingKey, portugueseMintName}
 
 	spellingRules = []spellingRule{denominationSpelling, mintSpelling}
 )

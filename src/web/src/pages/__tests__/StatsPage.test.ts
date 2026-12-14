@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { mount, RouterLinkStub } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import StatsPage from '@/pages/StatsPage.vue'
 import type { StatsResponse } from '@/types'
@@ -58,6 +58,7 @@ describe('StatsPage', () => {
       global: {
         stubs: {
           PullToRefresh: { template: '<div><slot /></div>' },
+          RouterLink: RouterLinkStub,
           StatsHeatMap: { template: '<div class="stub-heatmap" />', methods: { fetchDistribution: () => {} } },
           CollectionOverviewTabs: { template: '<section class="stub-overview" />', methods: { load: () => {} } },
           StatsProgress: { template: '<section class="stub-progress" />' },
@@ -108,6 +109,7 @@ describe('StatsPage', () => {
       global: {
         stubs: {
           PullToRefresh: { template: '<div><slot /></div>' },
+          RouterLink: RouterLinkStub,
           StatsHeatMap: { template: '<div class="stub-heatmap" />', methods: { fetchDistribution: () => {} } },
           CollectionOverviewTabs: { template: '<section class="stub-overview" />', methods: { load: () => {} } },
         },
@@ -115,6 +117,9 @@ describe('StatsPage', () => {
     })
 
     expect(wrapper.text()).not.toContain('By Theme')
+    // In their place, the themes the app can propose.
+    expect(wrapper.get('[data-testid="stats-no-themes"]').text()).toContain('No coin has a theme yet')
+    expect(wrapper.getComponent(RouterLinkStub).props('to')).toBe('/stats/themes')
     expect(wrapper.text()).not.toContain('By Era')
     expect(wrapper.find('.stub-heatmap').exists()).toBe(false)
     const systems = wrapper.get('[data-testid="stats-monetary-systems"]').text()
@@ -137,6 +142,7 @@ describe('StatsPage', () => {
       global: {
         stubs: {
           PullToRefresh: { template: '<div><slot /></div>' },
+          RouterLink: RouterLinkStub,
           StatsHeatMap: { props: ['by'], template: '<div class="stub-heatmap" :data-by="by" />', methods: { fetchDistribution: () => {} } },
           CollectionOverviewTabs: { template: '<section class="stub-overview" />', methods: { load: () => {} } },
           StatsProgress: { template: '<section />' },
@@ -147,6 +153,8 @@ describe('StatsPage', () => {
     expect(wrapper.text()).not.toContain('By Era')
     expect(wrapper.get('[data-testid="stats-periods"]').text()).toContain('União Europeia (Euro)')
     expect(wrapper.get('.stub-heatmap').attributes('data-by')).toBe('period')
+    // The rulers' regimes would repeat the periods.
+    expect(wrapper.text()).not.toContain('Top Rulers')
   })
 
   it('hides both the eras and the periods when the era is hidden', () => {
@@ -157,6 +165,7 @@ describe('StatsPage', () => {
       global: {
         stubs: {
           PullToRefresh: { template: '<div><slot /></div>' },
+          RouterLink: RouterLinkStub,
           StatsHeatMap: { template: '<div class="stub-heatmap" />', methods: { fetchDistribution: () => {} } },
           CollectionOverviewTabs: { template: '<section />', methods: { load: () => {} } },
           StatsProgress: { template: '<section />' },
@@ -176,6 +185,7 @@ describe('StatsPage', () => {
       global: {
         stubs: {
           PullToRefresh: { template: '<div><slot /></div>' },
+          RouterLink: RouterLinkStub,
           StatsHeatMap: { template: '<div />', methods: { fetchDistribution: () => {} } },
           CollectionOverviewTabs: { template: '<section />', methods: { load: () => {} } },
         },

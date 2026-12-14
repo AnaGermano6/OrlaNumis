@@ -33,6 +33,9 @@ type CoinListFilters struct {
 	IDs []uint
 	// Repeated keeps the coins held more than once (a quantity above one).
 	Repeated bool
+	// Trade keeps the coins on the trade list: held more than once, or
+	// offered to trade (ForTrade).
+	Trade bool
 	// Ungraded keeps the coins without a grade.
 	Ungraded bool
 	// Year, when not nil, keeps the coins of that year.
@@ -243,7 +246,9 @@ var ownedMissingFieldConditions = map[string]string{
 	"denomination":  "denomination = ''",
 	"ruler":         "ruler = ''",
 	"era":           "era = ''",
+	"theme":         "theme = ''",
 	"mint":          "mint = ''",
+	"mintLocation":  "mint_location_id IS NULL",
 	"material":      "material = '' OR material = 'Other'",
 	"weightGrams":   "weight_grams IS NULL OR weight_grams <= 0",
 	"diameterMm":    "diameter_mm IS NULL OR diameter_mm <= 0",
@@ -314,6 +319,9 @@ func (r *CoinRepository) List(userID uint, filters CoinListFilters) ([]models.Co
 	}
 	if filters.Repeated {
 		query = query.Where("quantity > 1")
+	}
+	if filters.Trade {
+		query = query.Where(tradeListSQL)
 	}
 	if filters.Ungraded {
 		query = query.Where("TRIM(COALESCE(grade, '')) = ''")
@@ -472,6 +480,20 @@ func (r *CoinRepository) TopOwnedByCurrentValue(userID uint, limit int) ([]model
 		Where("current_value IS NOT NULL").
 		Order(clause.OrderByColumn{Column: clause.Column{Name: "current_value"}, Desc: true}).
 		Limit(limit).
+		Find(&coins).Error
+	return coins, err
+}
+
+// ListWithoutTheme lists userID's collection items (coins and banknotes, not
+// the wishlist) that have no theme, with what tells one: the name, face
+// value and sides' descriptions; oldest first.
+func (r *CoinRepository) ListWithoutTheme(userID uint) ([]models.Coin, error) {
+	var coins []models.Coin
+	err := r.db.Model(&models.Coin{}).
+		Scopes(ActiveCollection(userID)).
+		Select("id", "kind", "name", "denomination", "country", "year", "theme", "obverse_description", "reverse_description").
+		Where("TRIM(COALESCE(theme, '')) = ''").
+		Order("id").
 		Find(&coins).Error
 	return coins, err
 }
@@ -784,9 +806,9 @@ func (r *CoinRepository) GetPeriodDistribution(userID uint) ([]DistributionCell,
 }
 
 // bulkColumns are the columns BulkSetColumn may set.
-var bulkColumns = map[string]bool{"grade": true, "theme": true}
+var bulkColumns = map[string]bool{"grade": true, "theme": true, "rarity": true, "presentation": true}
 
-// BulkSetColumn sets one column (the grade or the theme) of the user's coins
+// BulkSetColumn sets one column (the grade, theme, rarity or presentation) of the user's coins
 // among coinIDs to value, and returns how many changed: a coin that has it
 // already, or is another user's, is left alone.
 func (r *CoinRepository) BulkSetColumn(coinIDs []uint, userID uint, column, value string) (int64, error) {
@@ -796,6 +818,16 @@ func (r *CoinRepository) BulkSetColumn(coinIDs []uint, userID uint, column, valu
 	result := r.db.Model(&models.Coin{}).
 		Where("id IN ? AND user_id = ? AND COALESCE("+column+", '') <> ?", coinIDs, userID, value).
 		Update(column, value)
+	return result.RowsAffected, result.Error
+}
+
+// BulkSetForTrade offers the user's collection coins among coinIDs to trade
+// (or stops offering them), and returns how many changed: a coin already so,
+// another user's, or on the wishlist is left alone.
+func (r *CoinRepository) BulkSetForTrade(coinIDs []uint, userID uint, forTrade bool) (int64, error) {
+	result := r.db.Model(&models.Coin{}).
+		Where("id IN ? AND user_id = ? AND is_wishlist = ? AND for_trade <> ?", coinIDs, userID, false, forTrade).
+		Update("for_trade", forTrade)
 	return result.RowsAffected, result.Error
 }
 
@@ -930,13 +962,18 @@ func (r *CoinRepository) FindMissingCountryWithNumista(userID, coinID uint, limi
 	return coins, total, err
 }
 
+// tradeListSQL keeps the coins on the trade list: held more than once, or
+// offered to trade.
+const tradeListSQL = "(quantity > 1 OR for_trade = 1)"
+
 // ShareListCoins lists, with their photos and references, a user's coins
-// and banknotes held more than once (to trade), or those on the wishlist.
+// and banknotes on the trade list (held more than once, or offered to
+// trade), or those on the wishlist.
 func (r *CoinRepository) ShareListCoins(userID uint, wishlist bool) ([]models.Coin, error) {
 	coins := []models.Coin{}
 	query := r.db.Scopes(OwnedBy(userID)).Where("is_wishlist = ?", wishlist)
 	if !wishlist {
-		query = query.Where("quantity > 1")
+		query = query.Where(tradeListSQL)
 	}
 	err := query.Preload("Images").Preload("References").Order("id").Find(&coins).Error
 	return coins, err

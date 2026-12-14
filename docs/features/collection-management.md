@@ -30,7 +30,9 @@ The search takes the first row; below it, every field has the same size, in equa
 
 Search covers the name, denomination, ruler, era, mint, inscriptions, notes and country.
 
-The mint is kept in one spelling too, the way most of the collection's coins write it: "Imprensa Nacional - Casa da Moeda (INCM)" and "(incm)" are saved as "Imprensa Nacional - Casa da Moeda" (case, accents, punctuation and a mint mark in brackets at the end do not count; "Royal Mint (Tower Hill)" is another mint). A coin saved with its mint written and no map location is linked to the mint location it names (see [Statistics](statistics.md)).
+The mint is kept in one spelling too, the way most of the collection's coins write it: "Imprensa Nacional - Casa da Moeda (INCM)" and "(incm)" are saved as "Imprensa Nacional - Casa da Moeda" (case, accents, punctuation and a mint mark in brackets at the end do not count; "Royal Mint (Tower Hill)" is another mint). A coin saved with its mint written and no map location is linked to the mint location it names (see [Statistics](statistics.md)). The mints everyone has are written by their Portuguese names: a coin saved with "Austrian Mint" (as Numista writes it) is saved with "Casa da Moeda da Áustria".
+
+The coin form's mint is picked from a list grouped by country (each with its flag; your own mints first, «Desconhecida» at the top, «Criar nova casa da moeda…» at the end), with a box that finds one by its name, another name it goes by, its city or its country ("Lisboa", "Royal Mint", "Áustria").
 
 A filter turned on from the collection overview (current or commemorative coins, only the duplicates to trade) shows as a chip above the gallery; its × removes it.
 
@@ -73,7 +75,7 @@ POST   /api/coins                 # Create a coin
 GET    /api/coins/:id             # Coin details
 PUT    /api/coins/:id             # Update a coin
 DELETE /api/coins/:id             # Delete a coin
-POST   /api/coins/bulk            # Bulk actions: set, delete, export, grade, theme
+POST   /api/coins/bulk            # Bulk actions: set, delete, export, grade, theme, rarity, presentation, trade
 GET    /api/coins/denominations   # Face values with their counts
 GET    /api/coins/themes          # Themes with their counts
 GET    /api/coins/countries       # Countries with their counts
@@ -88,6 +90,7 @@ GET    /api/coins/countries       # Countries with their counts
 - `theme`, `era` (and `category`, no longer shown)
 - `set` — a set ID
 - `repeated` — only coins held more than once
+- `trade` — only coins on the trade list: held more than once, or offered to trade (`forTrade`)
 - `wishlist` — `true` for the wish list, `false` for the collection
 - `sort`, `order`, `seed` — sorting
 - `page`, `limit` — pagination (up to 100 per page)

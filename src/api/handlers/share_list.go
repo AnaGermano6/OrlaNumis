@@ -14,7 +14,7 @@ import (
 )
 
 // ShareListHandler makes the lists a collector sends to others: the
-// duplicates to trade and the coins wanted, as a PDF or a CSV.
+// coins to trade and the coins wanted, as a PDF or a CSV.
 type ShareListHandler struct {
 	svc       *services.ShareListService
 	uploadDir string
@@ -29,7 +29,7 @@ func NewShareListHandler(svc *services.ShareListService, uploadDir string, logge
 // Download makes a trade list, a wanted list, or both, to send to other collectors.
 //
 //	@Summary		Download a list to share
-//	@Description	Makes, as a PDF (with a photo of each item) or a CSV, the user's duplicates to trade (coins and banknotes held more than once, with how many there are to spare), the wishlist, or both; sorted by country, year and name, in Portuguese or English. Values are included only when asked for, and the contact, when given, is printed at the top and not stored.
+//	@Description	Makes, as a PDF (with a photo of each item) or a CSV, the user's trade list (coins and banknotes held more than once, with how many there are to spare, and those offered to trade, all of their copies), the wishlist, or both; sorted by country, year and name, in Portuguese or English. Values are included only when asked for, and the contact, when given, is printed at the top and not stored.
 //	@Tags			Coins
 //	@Accept			json
 //	@Produce		application/pdf

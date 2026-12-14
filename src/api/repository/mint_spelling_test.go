@@ -53,15 +53,16 @@ func TestUnifyMintSpellings(t *testing.T) {
 	incm := add(1, "Imprensa Nacional - Casa da Moeda (INCM)")
 	lower := add(1, "Imprensa Nacional - Casa da Moeda (incm)")
 	tower := add(1, "Royal Mint (Tower Hill)")
-	add(1, "Royal Mint")
+	royal := add(1, "Royal Mint")
+	mexico := add(1, "Mexican Mint (Mo)")
 	other := add(2, "Imprensa Nacional - Casa da Moeda (INCM)")
 
 	changed, err := NewCoinRepository(db).UnifyMintSpellings()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if changed != 2 {
-		t.Fatalf("changed %d coins, want 2", changed)
+	if changed != 5 {
+		t.Fatalf("changed %d coins, want 5", changed)
 	}
 	written := func(id uint) string {
 		var coin models.Coin
@@ -72,13 +73,58 @@ func TestUnifyMintSpellings(t *testing.T) {
 		return coin.Mint
 	}
 	for id, want := range map[uint]string{
-		incm:  "Imprensa Nacional - Casa da Moeda",
-		lower: "Imprensa Nacional - Casa da Moeda",
-		tower: "Royal Mint (Tower Hill)",
-		other: "Imprensa Nacional - Casa da Moeda (INCM)",
+		incm:   "Imprensa Nacional - Casa da Moeda",
+		lower:  "Imprensa Nacional - Casa da Moeda",
+		tower:  "Casa da Moeda de Londres (Tower Hill)",
+		royal:  "Casa da Moeda Real do Reino Unido",
+		mexico: "Casa da Moeda do México (Mo)",
+		other:  "Imprensa Nacional - Casa da Moeda (INCM)",
 	} {
 		if got := written(id); got != want {
 			t.Errorf("coin %d: %q, want %q", id, got, want)
+		}
+	}
+}
+
+// A country's mint marks are its own: a word of its name, not a part of
+// another's.
+func TestCountryIs(t *testing.T) {
+	for _, c := range []struct {
+		folded string
+		words  []string
+		want   bool
+	}{
+		{"alemanha", []string{"alemanha"}, true},
+		{"republica federal da alemanha", []string{"alemanha"}, true},
+		{"estados unidos da america", []string{"estados unidos"}, true},
+		{"russia", []string{"russia"}, true},
+		{"bielorrussia", []string{"russia"}, false},
+		{"guiana francesa", []string{"franca", "france"}, false},
+		{"", []string{"franca"}, false},
+	} {
+		if got := countryIs(c.folded, c.words); got != c.want {
+			t.Errorf("countryIs(%q, %v) = %v, want %v", c.folded, c.words, got, c.want)
+		}
+	}
+}
+
+// The mints everyone has are written by their Portuguese names, a mint mark
+// in brackets kept; any other mint as written.
+func TestPortugueseMintName(t *testing.T) {
+	for written, want := range map[string]string{
+		"Austrian Mint":                     "Casa da Moeda da Áustria",
+		"austrian mint":                     "Casa da Moeda da Áustria",
+		"Mexican Mint (Mo)":                 "Casa da Moeda do México (Mo)",
+		"Lithuanian Mint (LMK)":             "Casa da Moeda da Lituânia (LMK)",
+		"Royal Mint":                        "Casa da Moeda Real do Reino Unido",
+		"Royal Mint (Tower Hill)":           "Casa da Moeda de Londres (Tower Hill)",
+		"Casa de Moneda de Chile (So)":      "Casa da Moeda do Chile (So)",
+		"Imprensa Nacional - Casa da Moeda": "Imprensa Nacional - Casa da Moeda",
+		"Royal Mint of Malaysia":            "Royal Mint of Malaysia",
+		"D":                                 "D",
+	} {
+		if got := portugueseMintName(written); got != want {
+			t.Errorf("portugueseMintName(%q) = %q, want %q", written, got, want)
 		}
 	}
 }
@@ -136,9 +182,34 @@ func TestSavedCoinsAreLinkedToTheirMint(t *testing.T) {
 	is("without accents", created(1, "Pretoria", "África do Sul", nil), pretoria)
 	is("a German D", created(1, "D", "Alemanha", nil), munich)
 	is("an American D", created(1, "D", "Estados Unidos da América", nil), denver)
-	is("a letter elsewhere", created(1, "B", "França", nil), 0)
+	is("a letter elsewhere", created(1, "B", "Portugal", nil), 0)
 	bern := addMintLocation(t, repo, "Berna", nil, "Bern")
 	is("a Swiss B", created(1, "B", "Suíça", nil), bern)
+	beaumont := addMintLocation(t, repo, "Beaumont-le-Roger (B)", nil, "Beaumont-le-Roger")
+	is("a French B", created(1, "B", "França", nil), beaumont)
+	birmingham := addMintLocation(t, repo, "Birmingham (Heaton)", nil, "Birmingham")
+	is("an Italian BI", created(1, "BI", "Itália", nil), birmingham)
+	leningrad := addMintLocation(t, repo, "Casa da Moeda de São Petersburgo", nil, "Leningrad")
+	is("a Russian L", created(1, "L", "Rússia", nil), leningrad)
+	is("a Russian Л", created(1, "Л", "Rússia", nil), leningrad)
+	is("an L of Belarus", created(1, "L", "Bielorrússia", nil), 0)
+	bucharest := addMintLocation(t, repo, "Casa da Moeda da Roménia", nil, "Bucharest")
+	is("a Romanian State Mint", created(1, "State Mint", "Roménia", nil), bucharest)
+	is("a State Mint elsewhere", created(1, "State Mint", "Bulgária", nil), 0)
+	royal := addMintLocation(t, repo, "Casa da Moeda Real do Reino Unido", nil, "Royal Mint", "Llantrisant")
+	is("an Argentine B", created(1, "B", "Argentina", nil), royal)
+
+	// A mint everyone has written by its old English name is saved by its
+	// Portuguese one, and linked.
+	austrian := addMintLocation(t, repo, "Casa da Moeda da Áustria", nil, "Austrian Mint")
+	english := &models.Coin{Name: "Austrian", UserID: 1, Mint: "Austrian Mint", Country: "Áustria"}
+	if err := repo.Create(english); err != nil {
+		t.Fatal(err)
+	}
+	is("by its old name", english.MintLocationID, austrian)
+	if english.Mint != "Casa da Moeda da Áustria" {
+		t.Errorf("by its old name: mint written %q", english.Mint)
+	}
 	is("the user's own first", created(2, "Lisboa", "Portugal", nil), ownLisbon)
 	is("never another user's", created(1, "Kremnica", "Eslováquia", nil), 0)
 	is("a mint location picked", created(1, "INCM", "Portugal", &denver), denver)

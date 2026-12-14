@@ -78,15 +78,11 @@ describe('CoinForm', () => {
     expect(source).not.toContain('romanImperialFigureId')
   })
 
-  it('replaces the free-text mint input with a managed dropdown offering Unknown, My Mints, Mints, and Create new', () => {
+  it('replaces the free-text mint input with a picker of the mint locations, grouped by country, with a search box', () => {
     const source = fs.readFileSync(coinFormPath, 'utf8')
 
     expect(source).not.toContain('<input v-model="form.mint" class="form-input" placeholder="e.g. Rome" />')
-    expect(source).toContain('v-model="mintLocationIdModel"')
-    expect(source).toContain(`<option value="">{{ t('coinForm.mintUnknown') }}</option>`)
-    expect(source).toContain(`:label="t('coinForm.myMints')"`)
-    expect(source).toContain(`:label="t('coinForm.mints')"`)
-    expect(source).toContain(`<option value="__create__">{{ t('coinForm.createMint') }}</option>`)
+    expect(source).toContain('<MintLocationSelect v-model="mintLocationIdModel" :locations="mintLocations"')
     expect(source).toContain("import CreateMintModal from '@/components/CreateMintModal.vue'")
   })
 

@@ -18,7 +18,7 @@ func setupCollectionToolsServiceTest(t *testing.T) (*CollectionToolsService, uin
 	if err != nil {
 		t.Fatalf("failed to open test db: %v", err)
 	}
-	if err := db.AutoMigrate(&models.User{}, &models.Coin{}, &models.CoinImage{}, &models.CoinReference{}, &models.AppSetting{}); err != nil {
+	if err := db.AutoMigrate(&models.User{}, &models.Coin{}, &models.CoinImage{}, &models.CoinReference{}, &models.AppSetting{}, &models.MintLocation{}); err != nil {
 		t.Fatalf("failed to migrate test db: %v", err)
 	}
 
@@ -85,6 +85,43 @@ func TestSearchMyCollectionFindsCoinsMissingSize(t *testing.T) {
 		if !containsMissingField(coin.MissingFields, "diameterMm") {
 			t.Fatalf("expected %s to report missing diameterMm, got %#v", coin.Name, coin.MissingFields)
 		}
+	}
+}
+
+// The agent's cleanup starters: coins with no theme, and coins whose mint is
+// written but not on the map (no mint location), asked in English or
+// Portuguese.
+func TestSearchMyCollectionFindsCoinsMissingThemeOrMintLocation(t *testing.T) {
+	service, userID := setupCollectionToolsServiceTest(t)
+	location := uint(7)
+	coins := []models.Coin{
+		{Name: "Themed", UserID: userID, Category: models.CategoryModern, Theme: "Sport", Mint: "INCM", MintLocationID: &location},
+		{Name: "No theme", UserID: userID, Category: models.CategoryModern, Mint: "Fabrika Suvenir"},
+	}
+	for i := range coins {
+		if err := service.coinRepo.Create(&coins[i]); err != nil {
+			t.Fatalf("failed to create coin: %v", err)
+		}
+	}
+	names := func(query string) []string {
+		t.Helper()
+		results, err := service.SearchMyCollection(userID, query, nil)
+		if err != nil {
+			t.Fatalf("search %q failed: %v", query, err)
+		}
+		found := make([]string, 0, len(results))
+		for _, coin := range results {
+			found = append(found, coin.Name)
+		}
+		return found
+	}
+	for _, query := range []string{"coins missing a theme", "Que moedas da minha coleção não têm tema?", "coins whose mint is not on the map", "moedas sem casa da moeda no mapa"} {
+		if got := names(query); len(got) != 1 || got[0] != "No theme" {
+			t.Errorf("%q: %v, want [No theme]", query, got)
+		}
+	}
+	if got := requestedMissingFields("coins missing a mint"); len(got) != 1 || got[0] != "mint" {
+		t.Errorf("missing a mint: %v", got)
 	}
 }
 

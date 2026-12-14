@@ -16,6 +16,10 @@ export default {
   bulk: {
     gradeTitle: { one: 'Grade of {count} banknote', other: 'Grade of {count} banknotes' },
     themeTitle: { one: 'Theme of {count} banknote', other: 'Theme of {count} banknotes' },
+    rarityTitle: { one: 'Rarity of {count} banknote', other: 'Rarity of {count} banknotes' },
+    tradeTitle: { one: 'Trade list: {count} banknote', other: 'Trade list: {count} banknotes' },
+    tradeAdded: { one: '{count} banknote added to the trade list', other: '{count} banknotes added to the trade list' },
+    tradeRemoved: { one: '{count} banknote taken off the trade list', other: '{count} banknotes taken off the trade list' },
     selected: { one: '{count} banknote selected', other: '{count} banknotes selected' },
     confirmDelete: { one: 'Delete {count} banknote? This cannot be undone.', other: 'Delete {count} banknotes? This cannot be undone.' },
     deleteFailed: 'The banknotes could not be deleted',

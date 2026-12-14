@@ -105,3 +105,52 @@ func TestBulkAction_Theme(t *testing.T) {
 		t.Fatalf("a theme not configured: %d %v", code, resp)
 	}
 }
+
+// The rarity and the presentation are the forms' own; "" takes them away.
+func TestBulkAction_RarityAndPresentation(t *testing.T) {
+	router, load, ids := setupBulkRouter(t)
+	code, resp := postBulk(t, router, map[string]any{"coinIds": ids, "action": "rarity", "value": "scarce"})
+	if code != http.StatusOK || resp["affected"] != float64(3) {
+		t.Fatalf("rarity: %d %v", code, resp)
+	}
+	if got := load(ids[2]).Rarity; got != "scarce" {
+		t.Errorf("the banknote's rarity %q", got)
+	}
+	if got := load(ids[3]).Rarity; got != "" {
+		t.Errorf("another user's coin got rarity %q", got)
+	}
+	code, resp = postBulk(t, router, map[string]any{"coinIds": ids[:2], "action": "presentation", "value": "coincard"})
+	if code != http.StatusOK || resp["affected"] != float64(2) || load(ids[0]).Presentation != "coincard" {
+		t.Fatalf("presentation: %d %v", code, resp)
+	}
+	if code, resp = postBulk(t, router, map[string]any{"coinIds": ids[:1], "action": "presentation", "value": ""}); code != http.StatusOK || load(ids[0]).Presentation != "" {
+		t.Fatalf("no presentation: %d %v", code, resp)
+	}
+	if code, resp = postBulk(t, router, map[string]any{"coinIds": ids, "action": "rarity", "value": "legendary"}); code != http.StatusBadRequest {
+		t.Fatalf("a rarity the app does not know: %d %v", code, resp)
+	}
+	if code, resp = postBulk(t, router, map[string]any{"coinIds": ids, "action": "presentation", "value": "box"}); code != http.StatusBadRequest {
+		t.Fatalf("a presentation the app does not know: %d %v", code, resp)
+	}
+}
+
+// Offering coins to trade, and no longer: the user's own collection coins.
+func TestBulkAction_Trade(t *testing.T) {
+	router, load, ids := setupBulkRouter(t)
+	code, resp := postBulk(t, router, map[string]any{"coinIds": ids, "action": "trade", "value": "true"})
+	if code != http.StatusOK || resp["affected"] != float64(3) {
+		t.Fatalf("trade: %d %v", code, resp)
+	}
+	if !load(ids[0]).ForTrade || !load(ids[2]).ForTrade {
+		t.Error("not offered to trade")
+	}
+	if load(ids[3]).ForTrade {
+		t.Error("another user's coin offered to trade")
+	}
+	if code, resp = postBulk(t, router, map[string]any{"coinIds": ids[:1], "action": "trade", "value": "false"}); code != http.StatusOK || resp["affected"] != float64(1) || load(ids[0]).ForTrade {
+		t.Fatalf("no longer to trade: %d %v", code, resp)
+	}
+	if code, resp = postBulk(t, router, map[string]any{"coinIds": ids, "action": "trade", "value": "yes"}); code != http.StatusBadRequest {
+		t.Fatalf("a value neither true nor false: %d %v", code, resp)
+	}
+}

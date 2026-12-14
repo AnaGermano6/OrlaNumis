@@ -80,6 +80,11 @@ type Coin struct {
 	Period string `gorm:"type:varchar(120);default:''" json:"period"`
 	// Quantity is how many of this coin or note the collector has (1 or more).
 	Quantity int `gorm:"not null;default:1" json:"quantity" minimum:"1" maximum:"9999"`
+	// ForTrade says the collector offers it to trade, held once or more: all
+	// its copies are on the trade list (a coin held more than once is there
+	// anyway, with its copies beyond the first). Set from the galleries'
+	// selection; never on the wishlist.
+	ForTrade bool `gorm:"not null;default:false" json:"forTrade"`
 	// Presentation is how the coin is kept or was issued (see CoinPresentations).
 	Presentation string `gorm:"type:varchar(20);default:''" json:"presentation"`
 	// Rarity is a fixed scale (see CoinRarities). RarityRating is a legacy free-text field.

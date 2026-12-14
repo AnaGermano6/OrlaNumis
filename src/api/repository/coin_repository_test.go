@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"reflect"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -1079,5 +1080,46 @@ func TestCoinRepository_BulkSetColumnRefusesOtherColumns(t *testing.T) {
 	repo := NewCoinRepository(setupTestDB(t))
 	if _, err := repo.BulkSetColumn([]uint{1}, 1, "user_id", "2"); err == nil {
 		t.Fatal("user_id was set in bulk")
+	}
+}
+
+// The trade list keeps the coins held more than once and those offered to
+// trade; a wishlist coin is never offered.
+func TestCoinRepository_TradeList(t *testing.T) {
+	db := setupTestDB(t)
+	repo := NewCoinRepository(db)
+	coins := []*models.Coin{
+		{Name: "held twice", UserID: 1, Quantity: 2},
+		{Name: "held once", UserID: 1, Quantity: 1},
+		{Name: "offered", UserID: 1, Quantity: 1},
+		{Name: "wanted", UserID: 1, Quantity: 1, IsWishlist: true},
+	}
+	for _, coin := range coins {
+		if err := db.Create(coin).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	ids := []uint{coins[2].ID, coins[3].ID}
+	if affected, err := repo.BulkSetForTrade(ids, 1, true); err != nil || affected != 1 {
+		t.Fatalf("offered %d, %v", affected, err)
+	}
+	if affected, _ := repo.BulkSetForTrade(ids, 1, true); affected != 0 {
+		t.Errorf("offered again: %d changed", affected)
+	}
+	collection := false
+	listed, _, err := repo.List(1, CoinListFilters{Trade: true, Wishlist: &collection, SortField: "name", SortOrder: "asc", Page: 1, Limit: 50})
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := []string{}
+	for _, coin := range listed {
+		names = append(names, coin.Name)
+	}
+	if strings.Join(names, ",") != "held twice,offered" {
+		t.Errorf("trade list = %v", names)
+	}
+	shared, err := repo.ShareListCoins(1, false)
+	if err != nil || len(shared) != 2 {
+		t.Errorf("shared trade list = %d, %v", len(shared), err)
 	}
 }

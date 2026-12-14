@@ -89,7 +89,7 @@ Example prompts:
 - `Find current dealer listings and upcoming auctions online for Julius Caesar denarii.`
 - `Find current dealer listings for Byzantine gold solidi under $1,000.`
 - `What is the completed-sale price trend for Athenian owl tetradrachms?`
-- `Which coins in my collection are missing an era?`
+- `Which coins in my collection have no theme?`
 
 ## Disconnect, cancellation, and resume
 

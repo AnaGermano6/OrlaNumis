@@ -18,6 +18,10 @@ const messages: Messages['banknotes'] = {
   bulk: {
     gradeTitle: { one: 'Grau de {count} nota', other: 'Grau de {count} notas' },
     themeTitle: { one: 'Tema de {count} nota', other: 'Tema de {count} notas' },
+    rarityTitle: { one: 'Raridade de {count} nota', other: 'Raridade de {count} notas' },
+    tradeTitle: { one: 'Lista de trocas: {count} nota', other: 'Lista de trocas: {count} notas' },
+    tradeAdded: { one: '{count} nota adicionada à lista de trocas', other: '{count} notas adicionadas à lista de trocas' },
+    tradeRemoved: { one: '{count} nota retirada da lista de trocas', other: '{count} notas retiradas da lista de trocas' },
     selected: { one: '{count} nota selecionada', other: '{count} notas selecionadas' },
     confirmDelete: { one: 'Eliminar {count} nota? Esta ação não pode ser anulada.', other: 'Eliminar {count} notas? Esta ação não pode ser anulada.' },
     deleteFailed: 'Não foi possível eliminar as notas',

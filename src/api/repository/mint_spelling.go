@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/briandenicola/ancient-coins-api/models"
 	"gorm.io/gorm"
@@ -35,8 +36,11 @@ func mintSpellingKey(mint string) string {
 // mintMarkCities are the mints a country's coins name by their letter
 // alone: a German coin's "D" is struck in Munich, an American one's in
 // Denver. Each city is a name or alias of a mint location; each country is
-// known by the words of its names (Portuguese and English, folded). The
-// collection map reads the same marks (src/web/src/utils/modernMints.ts).
+// known by the words of its names (Portuguese and English, folded), whole
+// words of the country's name ("Rússia" is not "Bielorrússia"). A few are a
+// mint's name that means one only in its country ("State Mint" on a
+// Romanian coin). The collection map reads the same marks
+// (src/web/src/utils/modernMints.ts).
 var mintMarkCities = []struct {
 	countries []string
 	marks     map[string]string
@@ -46,16 +50,87 @@ var mintMarkCities = []struct {
 	{[]string{"suica", "switzerland"}, map[string]string{"B": "Bern"}},
 	{[]string{"espanha", "spain"}, map[string]string{"M": "Madrid"}},
 	{[]string{"mexico"}, map[string]string{"MO": "Mexico City"}},
-	{[]string{"italia", "italy"}, map[string]string{"R": "Rome"}},
+	{[]string{"italia", "italy"}, map[string]string{"R": "Rome", "BI": "Birmingham"}},
+	{[]string{"franca", "france"}, map[string]string{"A": "Paris", "B": "Beaumont-le-Roger"}},
+	{[]string{"argentina"}, map[string]string{"B": "Llantrisant"}},
+	{[]string{"russia", "urss", "ussr", "uniao sovietica", "soviet union"}, map[string]string{
+		"L": "Leningrad", "Л": "Leningrad", "ЛМД": "Leningrad", "СПМД": "Leningrad", "LMD": "Leningrad", "SPMD": "Leningrad",
+		"M": "Moscow", "М": "Moscow", "ММД": "Moscow", "MMD": "Moscow",
+	}},
+	{[]string{"romenia", "romania"}, map[string]string{"STATE MINT": "Bucharest"}},
 }
 
+// countryIs tells whether a country's folded name holds one of words as
+// whole words: "republica federal da alemanha" is "alemanha",
+// "bielorrussia" is not "russia", "guiana francesa" not "france".
 func countryIs(folded string, words []string) bool {
 	for _, word := range words {
-		if strings.Contains(folded, word) {
-			return true
+		for from := 0; ; {
+			at := strings.Index(folded[from:], word)
+			if at < 0 {
+				break
+			}
+			at += from
+			end := at + len(word)
+			before, _ := utf8.DecodeLastRuneInString(folded[:at])
+			after, _ := utf8.DecodeRuneInString(folded[end:])
+			if (at == 0 || !unicode.IsLetter(before)) && (end == len(folded) || !unicode.IsLetter(after)) {
+				return true
+			}
+			from = at + 1
 		}
 	}
 	return false
+}
+
+// TranslatedSeedMints are the mints everyone has that seed version 3 named
+// in English or Spanish, by the Portuguese names they have since version 4
+// ("Austrian Mint" is "Casa da Moeda da Áustria"). Numista still writes
+// them the old way: the old name stays among the mint's aliases, and a coin
+// saved with it is written with the new one (see portugueseMintName).
+var TranslatedSeedMints = map[string]string{
+	"Royal Mint":                      "Casa da Moeda Real do Reino Unido",
+	"Royal Mint (Tower Hill)":         "Casa da Moeda de Londres (Tower Hill)",
+	"Royal Dutch Mint":                "Casa da Moeda Real dos Países Baixos",
+	"Austrian Mint":                   "Casa da Moeda da Áustria",
+	"Royal Mint of Madrid":            "Casa da Moeda de Espanha",
+	"Croatian Mint":                   "Casa da Moeda da Croácia",
+	"Lithuanian Mint":                 "Casa da Moeda da Lituânia",
+	"Bulgarian Mint":                  "Casa da Moeda da Bulgária",
+	"Mexican Mint":                    "Casa da Moeda do México",
+	"Casa de Moneda de Chile":         "Casa da Moeda do Chile",
+	"Fábrica de Moneda de Ibagué":     "Casa da Moeda da Colômbia",
+	"Royal Canadian Mint of Winnipeg": "Casa da Moeda Real do Canadá (Winnipeg)",
+	"Royal Canadian Mint":             "Casa da Moeda Real do Canadá (Ottawa)",
+	"Royal Australian Mint":           "Casa da Moeda Real da Austrália",
+	"Japan Mint":                      "Casa da Moeda do Japão",
+	"Perum Peruri":                    "Casa da Moeda da Indonésia",
+	"BSP Security Plant Complex":      "Casa da Moeda das Filipinas",
+	"Egyptian Mint Authority":         "Casa da Moeda do Egito",
+	"Irish Mint":                      "Casa da Moeda da Irlanda",
+}
+
+var translatedMintKeys = func() map[string]string {
+	keys := make(map[string]string, len(TranslatedSeedMints))
+	for old, name := range TranslatedSeedMints {
+		keys[mintSpellingKey(old)] = name
+	}
+	return keys
+}()
+
+// portugueseMintName is a mint as it is saved: a mint everyone has that a
+// coin writes by its old English or Spanish name in Portuguese, with the
+// mint mark in brackets it had ("Mexican Mint (Mo)" is "Casa da Moeda do
+// México (Mo)"); any other as written.
+func portugueseMintName(mint string) string {
+	name, ok := translatedMintKeys[mintSpellingKey(mint)]
+	if !ok {
+		return mint
+	}
+	if mark := strings.TrimSpace(mintMarkInBrackets.FindString(mint)); mark != "" && mark != strings.TrimSpace(mint) {
+		return name + " " + mark
+	}
+	return name
 }
 
 // mintLocationIndex finds the mint location a coin's mint text names, by

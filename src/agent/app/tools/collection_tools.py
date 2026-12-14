@@ -101,8 +101,10 @@ def build_collection_tools(tools_base_url: str, internal_token: str) -> list[Str
         Use this to find coins the user already owns. Searches across name,
         ruler, era, denomination, category, material, and notes. Also use
         this for data-quality questions like "missing size", "missing diameter",
-        "missing weight", "missing grade", "missing value", or "missing
-        metadata"; size means diameter_mm / diameterMm.
+        "missing weight", "missing grade", "missing value", "missing theme",
+        "mint not on the map", or "missing metadata"; size means diameter_mm /
+        diameterMm, and a mint not on the map is a mint written with no mint
+        location (missingFields "mintLocation").
 
         Args:
             query: Search query (e.g., "escudos", "2 euro Portugal", "silver")
@@ -110,7 +112,7 @@ def build_collection_tools(tools_base_url: str, internal_token: str) -> list[Str
 
         Returns:
             JSON string with array of matching coins, each with: id, name, category,
-            era, ruler, denomination, material, grade, weightGrams, diameterMm,
+            era, theme, ruler, denomination, material, grade, weightGrams, diameterMm,
             purchasePrice, currentValue, missingFields.
         """
         result = await _http_post("search_my_collection", {"query": query, "limit": limit})
@@ -128,7 +130,7 @@ def build_collection_tools(tools_base_url: str, internal_token: str) -> list[Str
             coin_id: Numeric coin ID
 
         Returns:
-            JSON string with coin details: id, name, category, era, ruler,
+            JSON string with coin details: id, name, category, era, theme, ruler,
             denomination, material, grade, weightGrams, diameterMm, purchasePrice,
             currentValue, missingFields.
         """
@@ -147,8 +149,8 @@ def build_collection_tools(tools_base_url: str, internal_token: str) -> list[Str
             JSON string with summary: total_coins, total_value, total_invested,
             roi_percent, categories (dict of counts), materials (dict of counts),
             eras (list of {name, count}), rulers (list of {name, count}), and
-            missingFields counts for data-quality gaps such as diameterMm and
-            weightGrams.
+            missingFields counts for data-quality gaps such as diameterMm,
+            weightGrams, theme and mintLocation.
         """
         result = await _http_post("collection_summary", {})
         if "error" in result:

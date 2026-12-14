@@ -38,20 +38,8 @@
           </div>
           <div class="form-group min-w-0">
             <label class="form-label">{{ t('coinFields.mint') }}</label>
-            <select v-model="mintLocationIdModel" class="form-select" :disabled="mintLocationsLoading">
-              <option value="">{{ t('coinForm.mintUnknown') }}</option>
-              <optgroup v-if="myMintLocations.length" :label="t('coinForm.myMints')">
-                <option v-for="location in myMintLocations" :key="location.id" :value="String(location.id)">
-                  {{ location.displayName }}
-                </option>
-              </optgroup>
-              <optgroup v-if="globalMintLocations.length" :label="t('coinForm.mints')">
-                <option v-for="location in globalMintLocations" :key="location.id" :value="String(location.id)">
-                  {{ location.displayName }}
-                </option>
-              </optgroup>
-              <option value="__create__">{{ t('coinForm.createMint') }}</option>
-            </select>
+            <!-- The mints grouped by country, with a box that finds one by name, city or country. -->
+            <MintLocationSelect v-model="mintLocationIdModel" :locations="mintLocations" :label="t('coinFields.mint')" :disabled="mintLocationsLoading" />
             <p v-if="mintLocationError" class="mt-2 text-body text-text-secondary">{{ mintLocationError }}</p>
             <p v-else-if="form.mint && !form.mintLocationId" class="mt-2 text-body text-text-secondary">
               {{ t('coinForm.unlinkedMint', { mint: form.mint }) }}
@@ -325,6 +313,7 @@ import type { Coin, CoinKind, MintLocation } from '@/types'
 import AutocompleteInput from '@/components/AutocompleteInput.vue'
 import QuantityInput from '@/components/ui/QuantityInput.vue'
 import CreateMintModal from '@/components/CreateMintModal.vue'
+import MintLocationSelect from '@/components/MintLocationSelect.vue'
 import { X, Camera } from 'lucide-vue-next'
 import { useLayout } from '@/composables/useLayout'
 import { useCoinOptions } from '@/composables/useCoinOptions'
@@ -422,8 +411,6 @@ const mintLocationError = ref('')
 const showCreateMintModal = ref(false)
 const pendingMintName = ref('')
 
-const myMintLocations = computed(() => mintLocations.value.filter((m) => m.userId != null))
-const globalMintLocations = computed(() => mintLocations.value.filter((m) => m.userId == null))
 
 const mintLocationIdModel = computed({
   get: () => props.form.mintLocationId == null ? '' : String(props.form.mintLocationId),

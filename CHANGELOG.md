@@ -57,6 +57,41 @@ Versions follow [Semantic Versioning](https://semver.org).
 - Admin › Registos keeps the warnings and errors (the last 500) in the
   database, so they are still there after the app restarts; an entry of
   another day shows its date.
+- **Estatísticas › Sugerir temas** proposes a theme for each coin and
+  banknote of the collection that has none, among Admin › Propriedades'
+  themes: from the words of what its name celebrates («Jogos Olímpicos» →
+  Desporto, «Castelo de Schwerin» → Arquitetura, «Tratado de Roma» →
+  Europa, «Nascimento de…» → Personalidades), in Portuguese or English,
+  ticked; failing that from its sides' descriptions, weaker clues folded
+  away and unticked. Each shows the words that gave it, its theme can be
+  changed, a chip shows one theme at a time, and «Aplicar» gives the ticked
+  ones their themes at once. Nothing is saved before. Until a coin has a
+  theme, the statistics show a card that opens it.
+  `GET /api/coins/theme-suggestions`.
+- Mints for the marks of a few more countries, and the coins already saved
+  linked to them once: Beaumont-le-Roger (a French «B»; «A» is Paris),
+  Birmingham (an Italian «BI», struck by Heaton), São Petersburgo and
+  Moscovo (a Russian or Soviet «L», «Л», «ЛМД» and «M», «М», «ММД»), the
+  Romanian mint in Bucharest («State Mint» on a Romanian coin) and North
+  Macedonia's in Samokov («Fabrika Suvenir»); an Argentine «B» is the
+  Royal Mint.
+- The Agent finds the coins with no theme and the coins whose mint is not
+  on the map («moedas sem tema», «sem casa da moeda no mapa»); its coins
+  carry their theme.
+- The galleries' selection (Coleção and Notas) gives every coin or banknote
+  selected one rarity at once, and every coin one presentation: «Definir
+  raridade» and «Definir apresentação» beside «Definir grau», with «Sem
+  raridade» / «Sem apresentação» to take it away (banknotes have no
+  presentation).
+- «Lista de trocas» in the same selection puts coins and banknotes on the
+  trade list even when they are held only once, with all their copies
+  («Adicionar à lista de trocas»), or takes them off it («Retirar da lista
+  de trocas»); a toast says how many. On the trade list they show «Marcada
+  para troca», whose × takes the mark away, and the shared file (PDF or
+  CSV) lists them too. A coin held more than once is there anyway, with its
+  copies beyond the first. `POST /api/coins/bulk` takes the actions
+  `rarity`, `presentation` and `trade` (`value` `"true"` or `"false"`);
+  `GET /api/coins?trade=true` lists the trade list; coins have `forTrade`.
 
 ### Changed
 
@@ -151,6 +186,22 @@ Versions follow [Semantic Versioning](https://semver.org).
   Backups hold `database/orlanumis.db`; those made before are still
   restored. Going back to an older version afterwards needs
   `DB_PATH=/app/data/orlanumis.db`.
+- The mints everyone has are named in Portuguese: «Casa da Moeda da
+  Áustria», «Casa da Moeda Real do Reino Unido», «Casa da Moeda de
+  Espanha», «Casa da Moeda do México»… (19 that had English or Spanish
+  names). The old name stays among its aliases, so a coin that writes it
+  still finds it, and the coins' mint is written the new way, its mint mark
+  in brackets kept («Casa da Moeda do México (Mo)»), once for the coins
+  already saved and whenever one is saved. Mints you made are not touched.
+- The coin form's mint is picked from a list grouped by country, each with
+  its flag (your own mints first), with a box that finds one by its name,
+  another name it goes by, its city or its country.
+- While the statistics show the periods in the era's place, «Principais
+  governantes» is not shown: its regimes repeated the periods.
+- The Agent's cleanup starter and the Help speak of coins with no theme,
+  not of coins with no era.
+- A mint mark is read by a whole word of the coin's country: a
+  Belarusian coin's «L» is not Russian.
 
 ### Removed
 

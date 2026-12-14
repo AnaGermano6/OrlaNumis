@@ -117,8 +117,8 @@
 
         <h4>Coin Agent</h4>
         <ul>
-          <li><strong>Coin Agent</strong> — When Coin Copilot is off, open the chat from <strong>Agent</strong> in the menu (or the draggable launcher in PWA mode) to search listings, find shows, ask portfolio questions, or ask collection cleanup questions such as which coins are missing an era.</li>
-          <li><strong>Starter prompts</strong> — The drawer includes acquisition examples plus a collection cleanup starter for missing era metadata.</li>
+          <li><strong>Coin Agent</strong> — When Coin Copilot is off, open the chat from <strong>Agent</strong> in the menu (or the draggable launcher in PWA mode) to search listings, find shows, ask portfolio questions, or ask collection cleanup questions such as which coins have no theme or no mint on the map.</li>
+          <li><strong>Starter prompts</strong> — The drawer includes acquisition examples plus a collection cleanup starter for coins without a theme.</li>
         </ul>
 
         <h4>Sets</h4>
@@ -147,8 +147,8 @@
 
         <h4>Organizing</h4>
         <ul>
-          <li><strong>Bulk operations</strong> — Enter select mode from the collection toolbar to add several coins (or banknotes) to a set, give them one grade or theme, or delete them, at once instead of opening each one.</li>
-          <li><strong>Trade list</strong> — Coins and banknotes with a quantity above 1 appear in the <strong>Trade list</strong> in the menu, ready to share with other collectors.</li>
+          <li><strong>Bulk operations</strong> — Enter select mode from the collection toolbar to add several coins (or banknotes) to a set, give them one grade, theme, rarity or presentation (coins only), put them on the trade list, or delete them, at once instead of opening each one.</li>
+          <li><strong>Trade list</strong> — Coins and banknotes with a quantity above 1 appear in the <strong>Trade list</strong> in the menu, ready to share with other collectors. To trade one you have only once, select it in the gallery and choose <strong>Trade list</strong>: it stays there with all its copies until you take the mark away.</li>
         </ul>
 
         <h4>Backups and Export</h4>

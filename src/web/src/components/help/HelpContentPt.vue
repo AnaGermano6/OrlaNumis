@@ -117,8 +117,8 @@
 
         <h4>Agente de moedas</h4>
         <ul>
-          <li><strong>Agente de moedas</strong> — Quando o Coin Copilot está desligado, abra a conversa em <strong>Agente</strong> no menu (ou no botão arrastável no modo PWA) para pesquisar anúncios, encontrar feiras, fazer perguntas sobre o portefólio ou pedir ajuda a arrumar a coleção, por exemplo que moedas não têm época.</li>
-          <li><strong>Sugestões iniciais</strong> — O painel inclui exemplos de aquisição e uma sugestão de arrumação para moedas sem época.</li>
+          <li><strong>Agente de moedas</strong> — Quando o Coin Copilot está desligado, abra a conversa em <strong>Agente</strong> no menu (ou no botão arrastável no modo PWA) para pesquisar anúncios, encontrar feiras, fazer perguntas sobre o portefólio ou pedir ajuda a arrumar a coleção, por exemplo que moedas não têm tema ou não têm a casa da moeda no mapa.</li>
+          <li><strong>Sugestões iniciais</strong> — O painel inclui exemplos de aquisição e uma sugestão de arrumação para moedas sem tema.</li>
         </ul>
 
         <h4>Conjuntos</h4>
@@ -147,8 +147,8 @@
 
         <h4>Organizar</h4>
         <ul>
-          <li><strong>Operações em lote</strong> — Entre no modo de seleção na barra da coleção para juntar várias moedas (ou notas) a um conjunto, dar-lhes o mesmo grau ou tema, ou eliminá-las, de uma vez, sem abrir cada uma.</li>
-          <li><strong>Lista de Trocas</strong> — As moedas e notas com quantidade acima de 1 aparecem na <strong>Lista de Trocas</strong> do menu, prontas a partilhar com outros colecionadores.</li>
+          <li><strong>Operações em lote</strong> — Entre no modo de seleção na barra da coleção para juntar várias moedas (ou notas) a um conjunto, dar-lhes o mesmo grau, tema, raridade ou apresentação (só as moedas), pô-las na lista de trocas ou eliminá-las, de uma vez, sem abrir cada uma.</li>
+          <li><strong>Lista de Trocas</strong> — As moedas e notas com quantidade acima de 1 aparecem na <strong>Lista de Trocas</strong> do menu, prontas a partilhar com outros colecionadores. Para trocar uma que tem uma só vez, selecione-a na galeria e escolha <strong>Lista de trocas</strong>: fica lá com todos os exemplares, até lhe tirar a marca.</li>
         </ul>
 
         <h4>Cópias de segurança e exportação</h4>

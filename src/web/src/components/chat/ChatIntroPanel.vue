@@ -23,9 +23,9 @@
         </button>
         <button
           class="w-full rounded-sm border border-border-subtle bg-card px-3 py-2 text-left text-chip text-text-secondary transition-colors hover:border-border-accent hover:text-gold"
-          @click="$emit('send', t('chat.intro.missingEraPrompt'))"
+          @click="$emit('send', t('chat.intro.missingThemePrompt'))"
         >
-          {{ t('chat.intro.missingEra') }}
+          {{ t('chat.intro.missingTheme') }}
         </button>
         <button
           class="w-full rounded-sm border border-border-subtle bg-card px-3 py-2 text-left text-chip text-text-secondary transition-colors hover:border-border-accent hover:text-gold"

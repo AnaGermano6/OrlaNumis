@@ -31,6 +31,7 @@ type CollectionCoinSummary struct {
 	Category      string   `json:"category,omitempty"`
 	Denomination  string   `json:"denomination,omitempty"`
 	Era           string   `json:"era,omitempty"`
+	Theme         string   `json:"theme,omitempty"`
 	Ruler         string   `json:"ruler,omitempty"`
 	Mint          string   `json:"mint,omitempty"`
 	Material      string   `json:"material,omitempty"`
@@ -610,6 +611,7 @@ func toCoinSummary(coin models.Coin) CollectionCoinSummary {
 		Category:      string(coin.Category),
 		Denomination:  coin.Denomination,
 		Era:           string(coin.Era),
+		Theme:         coin.Theme,
 		Ruler:         coin.Ruler,
 		Mint:          coin.Mint,
 		Material:      string(coin.Material),
@@ -626,7 +628,9 @@ var missingFieldNames = []string{
 	"denomination",
 	"ruler",
 	"era",
+	"theme",
 	"mint",
+	"mintLocation",
 	"material",
 	"weightGrams",
 	"diameterMm",
@@ -642,7 +646,9 @@ var missingFieldNames = []string{
 }
 
 func requestedMissingFields(query string) []string {
-	if !strings.Contains(query, "missing") && !strings.Contains(query, "without") && !strings.Contains(query, "no ") {
+	if !strings.Contains(query, "missing") && !strings.Contains(query, "without") && !strings.Contains(query, "no ") &&
+		!strings.Contains(query, "not on the map") && !strings.Contains(query, "sem ") &&
+		!strings.Contains(query, "não têm") && !strings.Contains(query, "nao tem") {
 		return nil
 	}
 
@@ -666,8 +672,16 @@ func requestedMissingFields(query string) []string {
 	if strings.Contains(query, "era") {
 		add("era")
 	}
-	if strings.Contains(query, "mint") {
-		add("mint")
+	if strings.Contains(query, "theme") || strings.Contains(query, "tema") {
+		add("theme")
+	}
+	// A mint not on the map is one written with no mint location.
+	if strings.Contains(query, "mint") || strings.Contains(query, "casa da moeda") {
+		if strings.Contains(query, "map") || strings.Contains(query, "location") || strings.Contains(query, "localiza") {
+			add("mintLocation")
+		} else {
+			add("mint")
+		}
 	}
 	if strings.Contains(query, "material") || strings.Contains(query, "metal") {
 		add("material")
@@ -723,8 +737,14 @@ func missingFieldsForCoin(coin models.Coin) []string {
 	if strings.TrimSpace(string(coin.Era)) == "" {
 		missing = append(missing, "era")
 	}
+	if strings.TrimSpace(coin.Theme) == "" {
+		missing = append(missing, "theme")
+	}
 	if strings.TrimSpace(coin.Mint) == "" {
 		missing = append(missing, "mint")
+	}
+	if coin.MintLocationID == nil {
+		missing = append(missing, "mintLocation")
 	}
 	if strings.TrimSpace(string(coin.Material)) == "" || coin.Material == models.MaterialOther {
 		missing = append(missing, "material")

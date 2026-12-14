@@ -237,12 +237,16 @@
       @set="showSetPicker = true"
       @grade="bulkPicking = 'grade'"
       @theme="bulkPicking = 'theme'"
+      @rarity="bulkPicking = 'rarity'"
+      @presentation="bulkPicking = 'presentation'"
+      @trade="bulkPicking = 'trade'"
       @delete="bulkDelete"
     />
 
     <BulkValuePickerModal
       :open="bulkPicking !== null"
       :title="bulkPickerTitle"
+      :hint="bulkPickerHint"
       :options="bulkPickerOptions"
       :unset-label="bulkPickerUnset"
       @select="bulkSetValue"
@@ -279,7 +283,8 @@ import CollectionPagination from '@/components/CollectionPagination.vue'
 import BulkActionBar from '@/components/BulkActionBar.vue'
 import BulkSetPickerModal from '@/components/BulkSetPickerModal.vue'
 import BulkValuePickerModal from '@/components/BulkValuePickerModal.vue'
-import { useBulkValuePicker } from '@/composables/useBulkValuePicker'
+import { bulkTradeToast, useBulkValuePicker } from '@/composables/useBulkValuePicker'
+import { useToast } from '@/composables/useToast'
 import NeedsAttentionQueue from '@/components/collection/NeedsAttentionQueue.vue'
 import ExportDialog from '@/components/collection/ExportDialog.vue'
 import AppIconButton from '@/components/ui/AppIconButton.vue'
@@ -492,11 +497,15 @@ async function bulkAddToSet(setId: number) {
   }
 }
 
-// One grade or theme for every coin selected.
+const { showToast } = useToast()
+
+// One grade, theme, rarity or presentation for every coin selected, or
+// whether they are offered to trade (said in a toast: the gallery shows it nowhere).
 const {
   picking: bulkPicking,
   options: bulkPickerOptions,
   title: bulkPickerTitle,
+  hint: bulkPickerHint,
   unsetLabel: bulkPickerUnset,
 } = useBulkValuePicker('coin', () => selectedCoinIds.value.size)
 
@@ -506,6 +515,7 @@ async function bulkSetValue(value: string) {
   bulkPicking.value = null
   try {
     await bulkAction([...selectedCoinIds.value], action, { value })
+    if (action === 'trade') showToast(bulkTradeToast('coin', value === 'true', selectedCoinIds.value.size), 'success')
     selectedCoinIds.value = new Set()
     selectMode.value = false
     bulkSelectActive.value = false

@@ -61,6 +61,8 @@ export const getCoins = (params?: {
   presentation?: string
   /** "true": only coins held more than once (to trade). */
   repeated?: string
+  /** "true": only coins on the trade list (held more than once, or offered to trade). */
+  trade?: string
   /** "true": only coins without a grade. */
   ungraded?: string
   /** Only coins of one year (negative before Christ). */
@@ -396,6 +398,24 @@ export const listCatalogs = async () => {
   const res = await api.get<{ catalogs: CatalogRegistry[] }>('/catalogs')
   return res.data.catalogs ?? []
 }
+
+/** A theme proposed for an item with none (GET /coins/theme-suggestions). */
+export interface ThemeSuggestion {
+  coinId: number
+  kind: 'coin' | 'banknote'
+  name: string
+  country?: string
+  year?: number | null
+  /** One of Admin › Propriedades' themes, as stored ("Sport"). */
+  theme: string
+  /** Its name (what it celebrates) or, a weaker clue, its sides' descriptions. */
+  source: 'name' | 'description'
+  /** The words that gave the theme, as written ("Jogos Olímpicos"). */
+  match: string
+}
+
+/** A theme for each item of the collection with none, from its words; nothing is saved. */
+export const getThemeSuggestions = () => api.get<{ suggestions: ThemeSuggestion[] }>('/coins/theme-suggestions')
 
 // Bulk Operations
 export const bulkAction = (
