@@ -50,7 +50,7 @@
       </div>
     </div>
 
-    <!-- Those without a theme or a monetary system: «Completar dados», at the end of the page, suggests one for many at once. -->
+    <!-- Those without a theme, a monetary system or a mint: «Completar dados», at the end of the page, suggests one for many at once. -->
     <p v-if="missing === 'metadata.theme'" class="mb-4 flex flex-wrap items-center gap-2 text-body text-text-secondary" data-testid="health-theme-suggestions">
       {{ t('stats.health.themeHint') }}
       <button type="button" class="btn btn-secondary btn-sm" @click="emit('complete-data', 'themes')">{{ t('stats.completeData.suggestThemes') }}</button>
@@ -58,6 +58,10 @@
     <p v-else-if="missing === 'metadata.monetarySystem'" class="mb-4 flex flex-wrap items-center gap-2 text-body text-text-secondary" data-testid="health-monetary-suggestions">
       {{ t('stats.health.monetarySystemHint') }}
       <button type="button" class="btn btn-secondary btn-sm" @click="emit('complete-data', 'monetarySystems')">{{ t('stats.completeData.suggestMonetarySystems') }}</button>
+    </p>
+    <p v-else-if="missing === 'metadata.mint'" class="mb-4 flex flex-wrap items-center gap-2 text-body text-text-secondary" data-testid="health-mint-suggestions">
+      {{ t('stats.health.mintHint') }}
+      <button type="button" class="btn btn-secondary btn-sm" @click="emit('complete-data', 'mints')">{{ t('stats.completeData.suggestMints') }}</button>
     </p>
 
     <p v-if="failed" class="m-0 text-body text-text-secondary" role="alert">{{ t('stats.health.prioritiesFailed') }}</p>
@@ -125,12 +129,14 @@ import { computed, defineComponent, h, ref, watch } from 'vue'
 import { Coins, X } from 'lucide-vue-next'
 import { getCoinHealthList } from '@/api/client'
 import AuthenticatedImage from '@/components/AuthenticatedImage.vue'
+import type { CompleteDataTab } from '@/components/stats/HealthCompleteData.vue'
 import type { CoinHealthItem, HealthChecklistDimension, HealthQuickAction, MissingChecklistItem } from '@/types'
 import { intlLocale, t, type MessageKey } from '@/i18n'
 import { withCountryFlag } from '@/utils/countryFlags'
+import { healthActionPath } from '@/utils/healthItems'
 
 const props = defineProps<{ dimension: HealthChecklistDimension | null }>()
-const emit = defineEmits<{ 'clear-dimension': []; 'complete-data': [tab: 'themes' | 'monetarySystems'] }>()
+const emit = defineEmits<{ 'clear-dimension': []; 'complete-data': [tab: CompleteDataTab] }>()
 
 /** Coins loaded at a time. */
 const PAGE = 10
@@ -228,12 +234,7 @@ function actionLabel(item: MissingChecklistItem): string {
 }
 
 function actionRoute(coinId: number, action: HealthQuickAction): string {
-  switch (action) {
-    // The value is set by hand on the coin's edit page.
-    case 'run_valuation': return `/edit/${coinId}`
-    case 'run_ai_analysis': return `/coin/${coinId}/analysis`
-    default: return `/edit/${coinId}`
-  }
+  return healthActionPath(coinId, action)
 }
 
 async function load(nextPage: number) {

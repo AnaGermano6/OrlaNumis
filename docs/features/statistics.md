@@ -8,18 +8,27 @@
 
 | View | Route | Purpose |
 |---|---|---|
-| Summary | `/stats` | Summary cards, distributions, top coins and overview charts |
-| Distribution | `/stats/distribution` | The collection by period (or era) and theme, as a heat map |
+| Summary | `/stats` | The whole collection, its coins and its banknotes, each in a tab: their numbers, highlights, condition and what they are made of; the coins' tab also their gold, silver and other materials, and how much of the euro coins the collection has (the old `/stats/distribution` address opens it) |
 | Timeline | `/stats/timeline` | When each coin joined the collection |
 | Map | `/stats/mint-map` | Mint geography for coins with a mapped mint |
-| Health | `/stats/health` | Collection health score, what to fix, and **Complete data** (themes and monetary systems proposed for many at once) |
+| Health | `/stats/health` | Collection health score, what to fix, and **Complete data** (themes, monetary systems and mints proposed for many at once) |
 
 ## Summary
 
-- **Summary cards** — coins owned, coins on the wish list, total value, total invested and ROI
-- **Distributions** — by monetary system, theme, period (or era), material and grade, plus the top rulers. How the era is shown is chosen in Admin › Coin Properties: by default each country's period stands in its place («União Europeia (Euro) · Portugal»), the first 12 and then all, each opening its coins in the gallery; with *Show the era* it is the eras, and with *Hide the era* neither. While the periods are shown the top rulers are not: their regimes («Segunda República») would repeat them. Until a coin has a theme, a card in place of the themes opens Health › **Complete data** at its themes.
-- **Price ranges** — how many coins fall in each value band, in the collection currency
-- **Top coins** — the most valuable coins
+Three tabs (all of it, its coins, its banknotes), the one chosen kept for the next visit. Each starts with shortcuts to the parts further down (Completion, Decades, Themes…; not the distribution, highlights and condition, just under them), each scrolling to its chart; a tab of two parts or fewer has none:
+
+- **At a glance** — the pieces, value, money invested and countries; for the coins and the banknotes their distribution and highlights; then their condition
+- **Precious metals and materials** — on the coins' tab, right after their condition: the fine gold and silver (from the Numista types' composition), the whole weight of those coins, and under them the coins' other materials, most first
+- **What it is made of** — after the condition (on the coins' tab, after their metals and materials), every chart counting what the tab shows:
+  - **Countries** — on the coins' tab only: how much of each country's catalogue the coins fill (the banknotes have none), the **decades** under it and, beside them, the **completion progress**: how much of the euro coins the collection has, the €2 commemoratives (whose ring opens their catalogue) and the circulation coins, year by year, of every country or of one. Of every country, the circulation coins count only those of the countries the collection has some of
+  - **Decades** — the pieces by decade, as wide as their card (on the coins' tab, under the countries; on the banknotes', right under their condition)
+  - **Monetary systems** — the most common, the others added up
+  - **Themes** — until an item has one, a card in their place opens Health › **Complete data** at its themes (not on the banknotes' tab)
+  - **Periods** (or eras) — how the era is shown is chosen in Admin › Coin Properties: by default each country's period stands in its place («União Europeia (Euro) · Portugal»), the first 8 and then all; with *Show the era* it is the eras, and with *Hide the era* neither
+  - **Rulers** — the top rulers, every one on asking; not while the periods are shown, as their regimes («Segunda República») would repeat them
+  - **Heat map** — the periods (or eras) by theme
+
+  Each opens its pieces in their gallery: the banknotes' charts the banknote gallery (a period with its country, a ruler as a search).
 
 ## Health
 
@@ -45,12 +54,13 @@ The checklist also asks, as low items listed last, for the theme («Sem
 tema») and, for a coin whose mint is written, for the mint's place on the
 map («Casa da moeda fora do mapa»); neither changes the score, so a score
 does not drop with an update, and a few mints are not on the map. Choosing
-«Sem tema» or «Sistema monetário em falta» among what is missing offers
-**Complete data**, at the end of the page, at that tab.
+«Sem tema», «Sistema monetário em falta» or «Casa da moeda em falta» among
+what is missing offers **Complete data**, at the end of the page, at that
+tab.
 
 Below the score, a list of what needs attention, with quick actions (edit metadata, upload images, run a valuation, run an AI analysis). Administrators see the health of every collection in **Administration → Health**.
 
-Last, **Complete data** («Completar dados») proposes what many coins and banknotes lack, to confirm at once: one tab for the themes and one for the monetary systems (below). A tab's suggestions are asked for when it is shown. `/stats/health?complete=monetarySystems` opens it at that tab; the addresses of the pages they had before, `/stats/themes` and `/stats/monetary-systems`, lead there.
+Last, **Complete data** («Completar dados») proposes what many coins and banknotes lack, to confirm at once: one tab for the themes, one for the monetary systems and one for the mints (below). A tab's suggestions are asked for when it is shown. `/stats/health?complete=monetarySystems` (or `themes`, `mints`) opens it at that tab; the addresses of the pages they had before, `/stats/themes` and `/stats/monetary-systems`, lead there.
 
 ## Map
 
@@ -76,6 +86,15 @@ A coin or banknote added later with no theme gets the one its name tells when it
 
 A list chooses one suggested system at a time, and **Apply** gives the ticked ones their systems at once (one bulk `monetarySystem` action per system). Nothing is saved before. Each tab's **Apply** can be undone from its toast, for 10 seconds (the suggestions come back).
 
+## Complete data: mints
+
+**Stats › Health › Complete data › Mints** proposes a mint for each coin of the collection that has none (not the banknotes, nor the wishlist), from what the app keeps of the Numista type it is linked to (no Numista request is made). Only what Numista tells for sure:
+
+- **By the year's mint mark** — every Numista issue of the coin's year names the same mint: by its mark, a mint's name or alias on the map ("INCM") or a country's mark alone, as the map reads them ("B" on a Swiss coin, Berne), or the initials of one of the type's mints ("FM", the Franklin Mint); or in Numista's note on the issue ("Proof; Paris"), when it names one of the type's mints only. A year with an issue that names no mint, or another, gives nothing: a Maltese cent of 1977 may be the Franklin Mint's proof ("FM") or the Royal Mint's coin for circulation, with no mark; a German coin's year has its five mints.
+- **By the Numista type** — failing that, the type's only mint.
+
+Both come ticked. The mint is written the way the collection writes it (or by its Portuguese name, as the mints everyone has), with the mark the issues show, and «Fora do mapa» when the map does not have it. A list chooses one suggested mint at a time, and **Apply** gives the ticked ones their mints at once (one bulk `mint` action per mint, each coin linked to the mint location it names in its country), to undo from its toast for 10 seconds.
+
 A monetary system from Numista is always written by its Portuguese name: Numista names a currency in the language a type is read in ("Dollar (1858-date)" in English, "Dólar (1858-hoje)" in Portuguese), so the app learns each currency's Portuguese name from the types it keeps in Portuguese and uses it whatever the language a type was read in. A currency never read in Portuguese keeps its name, with "-hoje)" for "-date)" ("Rand (1961-hoje)"; Numista's Portuguese pages leave some names untranslated, "New Shekel (1986-hoje)"). The same holds in the forms' prefill from Numista and Admin › Complete from Numista.
 
 ## API Endpoints
@@ -86,6 +105,7 @@ GET    /api/stats/distribution        # Distribution by era and theme (?by=perio
 GET    /api/stats/health              # Collection health
 GET    /api/coins/theme-suggestions   # A theme for each item with none (nothing saved)
 GET    /api/coins/monetary-system-suggestions  # A monetary system for each item with none (nothing saved)
+GET    /api/coins/mint-suggestions    # A mint for each coin with none, from its Numista type and issues (nothing saved)
 ```
 
 ## Related Features

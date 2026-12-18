@@ -24,8 +24,10 @@ import (
 const (
 	ecbBaseURL               = "https://www.ecb.europa.eu"
 	ecbCommemorativePagePath = "/euro/coins/comm/html/comm_%d.en.html"
-	ecbPageLimit             = 3 << 20
-	ecbPageTimeout           = 15 * time.Second
+	// The same page in another language ("pt"): the same coins and images.
+	ecbTranslatedPagePath = "/euro/coins/comm/html/comm_%d.%s.html"
+	ecbPageLimit          = 3 << 20
+	ecbPageTimeout        = 15 * time.Second
 	// Past years do not change; the current year's page grows as coins are issued.
 	ecbPastYearCacheTTL    = 90 * 24 * time.Hour
 	ecbCurrentYearCacheTTL = 7 * 24 * time.Hour
@@ -35,10 +37,13 @@ const (
 
 // EcbCoinPhoto is a €2 commemorative coin on the ECB site.
 type EcbCoinPhoto struct {
-	Year     int    `json:"year"`
-	Country  string `json:"country"`
-	Feature  string `json:"feature"`
-	ImageURL string `json:"imageUrl"`
+	Year    int    `json:"year"`
+	Country string `json:"country"`
+	Feature string `json:"feature"`
+	// FeaturePT is the feature as the ECB's Portuguese page writes it; "" when
+	// that page could not be read.
+	FeaturePT string `json:"featurePt,omitempty"`
+	ImageURL  string `json:"imageUrl"`
 	// IssueDate is when the coin is issued, as the ECB writes it ("June
 	// 2025", "Fourth quarter of 2025"); Volume how many are struck.
 	IssueDate string `json:"issueDate,omitempty"`
@@ -48,6 +53,12 @@ type EcbCoinPhoto struct {
 // ECBCoinsClient fetches ECB coin pages.
 type ECBCoinsClient interface {
 	CommemorativePage(ctx context.Context, year int) ([]byte, error)
+}
+
+// ECBTranslatedCoinsClient also fetches a year's page in another language,
+// for the features in it.
+type ECBTranslatedCoinsClient interface {
+	TranslatedCommemorativePage(ctx context.Context, year int, lang string) ([]byte, error)
 }
 
 // HTTPECBCoinsClient reads the ECB website.
@@ -66,7 +77,16 @@ func NewHTTPECBCoinsClient(client *http.Client) *HTTPECBCoinsClient {
 
 // CommemorativePage returns the HTML of a year's €2 commemorative coins page.
 func (c *HTTPECBCoinsClient) CommemorativePage(ctx context.Context, year int) ([]byte, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+fmt.Sprintf(ecbCommemorativePagePath, year), nil)
+	return c.page(ctx, year, fmt.Sprintf(ecbCommemorativePagePath, year))
+}
+
+// TranslatedCommemorativePage returns the same page in another language ("pt").
+func (c *HTTPECBCoinsClient) TranslatedCommemorativePage(ctx context.Context, year int, lang string) ([]byte, error) {
+	return c.page(ctx, year, fmt.Sprintf(ecbTranslatedPagePath, year, lang))
+}
+
+func (c *HTTPECBCoinsClient) page(ctx context.Context, year int, path string) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+path, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -104,12 +124,23 @@ func (s *EcbCoinPhotoService) Commemoratives(ctx context.Context, year int) ([]E
 	if year == s.now().Year() {
 		ttl = ecbCurrentYearCacheTTL
 	}
-	body, _, _, err := s.cache.Get(ctx, "ecb:comm:v3:"+strconv.Itoa(year), ttl, func(ctx context.Context) ([]byte, error) {
+	body, _, _, err := s.cache.Get(ctx, "ecb:comm:v4:"+strconv.Itoa(year), ttl, func(ctx context.Context) ([]byte, error) {
 		page, err := s.client.CommemorativePage(ctx, year)
 		if err != nil {
 			return nil, err
 		}
-		return json.Marshal(ParseEcbCommemoratives(page, year))
+		photos := ParseEcbCommemoratives(page, year)
+		// The features in Portuguese, from the same page in Portuguese: the
+		// same images name the same coins. Without it they stay in English.
+		if translated, ok := s.client.(ECBTranslatedCoinsClient); ok {
+			if page, err := translated.TranslatedCommemorativePage(ctx, year, "pt"); err == nil {
+				features := ParseEcbFeatures(page, year, "pt")
+				for i := range photos {
+					photos[i].FeaturePT = features[photos[i].ImageURL]
+				}
+			}
+		}
+		return json.Marshal(photos)
 	})
 	if err != nil {
 		return nil, err
@@ -122,10 +153,14 @@ func (s *EcbCoinPhotoService) Commemoratives(ctx context.Context, year int) ([]E
 }
 
 var (
-	ecbBoxSplit    = regexp.MustCompile(`<div class="box"[^>]*>`)
-	ecbImage       = regexp.MustCompile(`(?i)<img src="([^"]+\.(?:jpg|jpeg|png))"`)
-	ecbCountry     = regexp.MustCompile(`(?s)<h3>(.*?)</h3>`)
-	ecbFeature     = regexp.MustCompile(`(?is)<strong>\s*Feature\s*:?(?:\s|&nbsp;)*</strong>\s*:?(.*?)</p>`)
+	ecbBoxSplit = regexp.MustCompile(`<div class="box"[^>]*>`)
+	ecbImage    = regexp.MustCompile(`(?i)<img src="([^"]+\.(?:jpg|jpeg|png))"`)
+	ecbCountry  = regexp.MustCompile(`(?s)<h3>(.*?)</h3>`)
+	ecbFeature  = regexp.MustCompile(`(?is)<strong>\s*Feature\s*:?(?:\s|&nbsp;)*</strong>\s*:?(.*?)</p>`)
+	// The feature's label in the other languages read.
+	ecbTranslatedFeature = map[string]*regexp.Regexp{
+		"pt": regexp.MustCompile(`(?is)<strong>\s*Desenho\s*:?(?:\s|&nbsp;)*</strong>\s*:?(.*?)</p>`),
+	}
 	ecbIssueDate   = regexp.MustCompile(`(?is)Issuing date\s*:?(.*?)</p>`)
 	ecbVolume      = regexp.MustCompile(`(?is)Issuing volume\s*:?(.*?)</p>`)
 	ecbNumber      = regexp.MustCompile(`\d[\d\s.,]*`)
@@ -140,17 +175,7 @@ var (
 // file does not name its country is kept with no country, so a coin of that
 // joint issue is never taken for another coin of its country.
 func ParseEcbCommemoratives(page []byte, year int) []EcbCoinPhoto {
-	pageURL := ecbBaseURL + fmt.Sprintf(ecbCommemorativePagePath, year)
-	base := pageURL[:strings.LastIndex(pageURL, "/")+1]
-	imageURL := func(src string) string {
-		switch {
-		case strings.HasPrefix(src, "https://"):
-			return src
-		case strings.HasPrefix(src, "/"):
-			return ecbBaseURL + src
-		}
-		return base + src
-	}
+	imageURL := func(src string) string { return ecbImageURL(year, src) }
 	var photos []EcbCoinPhoto
 	for _, box := range ecbBoxSplit.Split(string(page), -1)[1:] {
 		heading := ecbCountry.FindStringSubmatch(box)
@@ -189,6 +214,40 @@ func ParseEcbCommemoratives(page []byte, year int) []EcbCoinPhoto {
 		}
 	}
 	return photos
+}
+
+// ParseEcbFeatures reads the features of a year page in another language
+// ("pt"), by the address of each image of their box.
+func ParseEcbFeatures(page []byte, year int, lang string) map[string]string {
+	label := ecbTranslatedFeature[lang]
+	features := map[string]string{}
+	if label == nil {
+		return features
+	}
+	for _, box := range ecbBoxSplit.Split(string(page), -1)[1:] {
+		feature := label.FindStringSubmatch(box)
+		if feature == nil {
+			continue
+		}
+		text := cleanECBText(feature[1])
+		for _, image := range ecbImage.FindAllStringSubmatch(box, -1) {
+			features[ecbImageURL(year, image[1])] = text
+		}
+	}
+	return features
+}
+
+// ecbImageURL is the address of an image of a year page: its pages in every
+// language are in the same folder.
+func ecbImageURL(year int, src string) string {
+	switch {
+	case strings.HasPrefix(src, "https://"):
+		return src
+	case strings.HasPrefix(src, "/"):
+		return ecbBaseURL + src
+	}
+	pageURL := ecbBaseURL + fmt.Sprintf(ecbCommemorativePagePath, year)
+	return pageURL[:strings.LastIndex(pageURL, "/")+1] + src
 }
 
 // ecbCoinCount reads an issuing volume: "20 000 000 coins", "1.5 million

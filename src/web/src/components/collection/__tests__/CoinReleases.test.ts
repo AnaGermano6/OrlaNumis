@@ -249,8 +249,9 @@ describe('CoinReleases', () => {
     await flushPromises()
     const titles = () => wrapper.findAll('[data-testid="release"]').map((card) => card.find('.line-clamp-3').text())
 
-    // Both lists have the metal filter, with the metals each has: the €2 coins are all of a base metal.
-    expect(wrapper.get('[data-testid="releases-metal"]').findAll('option').map((option) => text(option))).toEqual(['Metal: Todos', 'Metal: Metal comum'])
+    // The metal filter is there when the list has more than one: the €2
+    // coins, all of a base metal, have none, as it would choose nothing.
+    expect(wrapper.find('[data-testid="releases-metal"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="releases-editions"]').exists()).toBe(false)
 
     await wrapper.get('[data-testid="releases-tab-mints"]').trigger('click')
@@ -313,10 +314,10 @@ describe('CoinReleases', () => {
     await button.trigger('click')
     const sheet = () => wrapper.get('[data-testid="gallery-filters"]')
     expect(sheet().get('h2').text()).toBe('Filtros')
-    // Each with its name above it, its choices plain.
-    expect(sheet().findAll('.section-label').map((label) => label.text())).toEqual(['País', 'Estado', 'Metal'])
+    // Each with its name above it, its choices plain; no metal for the €2
+    // coins, all of a base metal.
+    expect(sheet().findAll('.section-label').map((label) => label.text())).toEqual(['País', 'Estado'])
     expect(sheet().get('[data-testid="releases-status"]').findAll('option').map((option) => text(option))).toEqual(['Todas', 'Em breve', 'Ainda não tenho'])
-    expect(sheet().get('[data-testid="releases-metal"]').findAll('option').map((option) => text(option))).toEqual(['Todos', 'Metal comum'])
     expect(sheet().get('[data-testid="gallery-filters-done"]').text()).toBe('Ver 3 moedas')
 
     await sheet().get('[data-testid="releases-status"]').setValue('missing')
@@ -333,6 +334,91 @@ describe('CoinReleases', () => {
     expect(titles()).toHaveLength(3)
     expect(wrapper.find('[data-testid="gallery-filters-count"]').exists()).toBe(false)
     wrapper.unmount()
+  })
+
+  it("shows the ECB's feature in Portuguese when it gives one, in English otherwise", async () => {
+    mocks.getCoinReleases.mockResolvedValue({ data: { groups: [{ source: 'ecb', year: 2026, releases: [
+      release({ country: 'FR', title: '400 years of the French Navy', titlePt: '400 anos da Marinha Francesa', imageUrl: 'https://www.ecb.europa.eu/fr.jpg' }),
+      release({ country: 'MT', title: 'Il-kelb tal-fenek', imageUrl: 'https://www.ecb.europa.eu/mt.jpg' }),
+    ] }] } })
+    const titles = (wrapper: ReturnType<typeof mount>) => wrapper.findAll('[data-testid="release"]').map((card) => card.find('.line-clamp-3').text())
+    const portuguese = mount(CoinReleases, { global: { stubs: { RouterLink: RouterLinkStub } } })
+    await flushPromises()
+    expect(titles(portuguese)).toEqual(['400 anos da Marinha Francesa', 'Il-kelb tal-fenek'])
+    portuguese.unmount()
+
+    setLocale('en')
+    const english = mount(CoinReleases, { global: { stubs: { RouterLink: RouterLinkStub } } })
+    await flushPromises()
+    expect(titles(english)).toEqual(['400 years of the French Navy', 'Il-kelb tal-fenek'])
+    english.unmount()
+  })
+
+  it("shows a country's coins of one series as one card, that opens to show them", async () => {
+    mocks.getCoinReleases.mockResolvedValue({ data: { groups: [{ source: 'mints', year: 2026, releases: [
+      release({ source: 'mdp', country: 'FR', title: 'Astrological Signs - Pisces', faceValue: 5, from: '2027-01', to: '2027-12', upcoming: true, imageUrl: 'https://mdp/pisces.jpg' }),
+      release({ source: 'mdp', country: 'FR', title: 'Astrological Signs - Aries', faceValue: 5, from: '2026-12', to: '2026-12', owned: true, imageUrl: 'https://mdp/aries.jpg' }),
+      release({ source: 'incm', country: 'PT', title: 'Berlinde - Jogos de Infância', faceValue: 5, from: '2026-12', to: '2026-12', imageUrl: 'https://incm/berlinde.jpg' }),
+      release({ source: 'mdp', country: 'FR', title: 'Astrological signs - Aquarius', faceValue: 250, from: '2026-12', to: '2026-12', imageUrl: 'https://mdp/aquarius.jpg' }),
+      // Another country's coin of a series of the same name is not of this one.
+      release({ source: 'moe', country: 'AT', title: 'Astrological Signs - Leo', faceValue: 20, from: '2026-11', to: '2026-11', imageUrl: 'https://moe/leo.jpg' }),
+    ] }] } })
+    const wrapper = mount(CoinReleases, { global: { stubs: { RouterLink: RouterLinkStub } } })
+    await flushPromises()
+    const coins = () => wrapper.findAll('[data-testid="release"]').map((card) => card.find('.line-clamp-3').text())
+
+    // The series where its latest coin comes, the others in their places.
+    const series = wrapper.get('[data-testid="release-series"]')
+    expect(text(series)).toContain('França · 5 € · 250 €')
+    expect(text(series)).toContain('Astrological Signs')
+    expect(series.get('[data-testid="release-series-count"]').text()).toBe('3 moedas')
+    expect(series.get('[data-testid="release-series-owned"]').text()).toBe('1 na coleção')
+    expect(series.get('[data-testid="release-series-image"]').attributes('src')).toBe('https://mdp/pisces.jpg')
+    expect(coins()).toEqual(['Berlinde - Jogos de Infância', 'Astrological Signs - Leo'])
+    const list = wrapper.get('[data-testid="coin-releases"] ul')
+    expect(list.element.children[0]!.getAttribute('data-testid')).toBe('release-series')
+
+    await series.get('[data-testid="release-series-open"]').trigger('click')
+    expect(wrapper.find('[data-testid="release-series"]').exists()).toBe(false)
+    const open = wrapper.get('[data-testid="release-series-coins"]')
+    expect(text(open.get('h3'))).toContain('Astrological Signs · 3 moedas')
+    expect(open.findAll('[data-testid="release"]').map((card) => card.find('.line-clamp-3').text())).toEqual(['Astrological Signs - Pisces', 'Astrological Signs - Aries', 'Astrological signs - Aquarius'])
+
+    await open.get('[data-testid="release-series-close"]').trigger('click')
+    expect(wrapper.find('[data-testid="release-series-coins"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="release-series"]').exists()).toBe(true)
+  })
+
+  it("shows the picture of a series' next coin when its latest's does not load", async () => {
+    mocks.getCoinReleases.mockResolvedValue({ data: { groups: [{ source: 'mints', year: 2026, releases: [
+      release({ source: 'numista', country: 'SI', title: 'Srečko Kosovel', faceValue: 100, from: '2026-06', imageUrl: 'https://en.numista.com/100.jpg' }),
+      release({ source: 'numista', country: 'SI', title: 'Srečko Kosovel', faceValue: 30, from: '2026-06', imageUrl: 'https://en.numista.com/30.jpg' }),
+      release({ source: 'numista', country: 'SI', title: 'Srečko Kosovel', faceValue: 3, from: '2026-06', imageUrl: 'https://www.bsi.si/img/kosovel.png' }),
+    ] }] } })
+    const wrapper = mount(CoinReleases, { global: { stubs: { RouterLink: RouterLinkStub } } })
+    await flushPromises()
+    const image = () => wrapper.find('[data-testid="release-series-image"]')
+    expect(image().attributes('src')).toBe('https://en.numista.com/100.jpg')
+    await image().trigger('error')
+    expect(image().attributes('src')).toBe('https://en.numista.com/30.jpg')
+    await image().trigger('error')
+    expect(image().attributes('src')).toBe('https://www.bsi.si/img/kosovel.png')
+    await image().trigger('error')
+    expect(image().exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('shows 30 cards at first, and more on asking', async () => {
+    mocks.getCoinReleases.mockResolvedValue({ data: { groups: [{ source: 'ecb', year: 2026, releases: Array.from({ length: 36 }, (_, i) =>
+      release({ title: `Coin ${i}`, country: i % 2 ? 'PT' : 'FR', imageUrl: `https://www.ecb.europa.eu/${i}.jpg` })) }] } })
+    const wrapper = mount(CoinReleases, { global: { stubs: { RouterLink: RouterLinkStub } } })
+    await flushPromises()
+    expect(wrapper.findAll('[data-testid="release"]')).toHaveLength(30)
+    const more = wrapper.get('[data-testid="releases-more"]')
+    expect(more.text()).toBe('Mostrar mais (6)')
+    await more.trigger('click')
+    expect(wrapper.findAll('[data-testid="release"]')).toHaveLength(36)
+    expect(wrapper.find('[data-testid="releases-more"]').exists()).toBe(false)
   })
 
   it('says so when the lists cannot be loaded', async () => {

@@ -48,6 +48,8 @@ export const getCoins = (params?: {
   theme?: string
   era?: string
   country?: string
+  /** Only the items of one period of the country (with country). */
+  period?: string
   /** Only coins of one face value, as written ("2 euro"). */
   denomination?: string
   /** "true": only coins of countries that no longer exist. */
@@ -429,6 +431,25 @@ export interface MonetarySystemSuggestion {
 
 /** A monetary system for each item of the collection with none; nothing is saved. */
 export const getMonetarySystemSuggestions = () => api.get<{ suggestions: MonetarySystemSuggestion[] }>('/coins/monetary-system-suggestions')
+
+export interface MintSuggestion {
+  coinId: number
+  name: string
+  country?: string
+  year?: number | null
+  denomination?: string
+  /** As the coin will store it: the way the collection writes it ("Imprensa Nacional - Casa da Moeda"). */
+  mint: string
+  /** The mint mark the year's Numista issues show ("INCM", "B"), when they show one. */
+  mark?: string
+  /** Whether the mint is on the map of mints. */
+  onMap: boolean
+  /** Every Numista issue of the coin's year names it (by its mark or in a note), or its Numista type was struck there only. */
+  source: 'issues' | 'type'
+}
+
+/** A mint for each coin of the collection with none, from its Numista type and issues as the app keeps them; nothing is saved. */
+export const getMintSuggestions = () => api.get<{ suggestions: MintSuggestion[] }>('/coins/mint-suggestions')
 
 /** A theme for each item of the collection with none, from its words; nothing is saved. */
 export const getThemeSuggestions = () => api.get<{ suggestions: ThemeSuggestion[] }>('/coins/theme-suggestions')
@@ -884,6 +905,8 @@ export interface CoinRelease {
   country: string
   /** The ECB's feature (in English) or the mint's name for the design. */
   title: string
+  /** The ECB's feature in Portuguese, when its Portuguese page gives it. */
+  titlePt?: string
   /** Finishes and metals the mint sells the design in. */
   variants?: string[]
   /** The lowest face value; faceValues lists them all when the design has several. */

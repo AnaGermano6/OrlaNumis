@@ -55,6 +55,9 @@ func TestCurrencyCatalogue_Release(t *testing.T) {
 		{"PLN", "2 Zlotys (Polish Olympic Team)", "", 1998, 1998, "Polish Olympic Team", 2},
 		{"PLN", "2 Zlote 1924 (Obverse of The Knight; Trial strike Ag)", "", 1924, 1924, "", 0},
 		{"CAD", "25 Cents - Elizabeth II (Remembrance Day)", "Circulating commemorative coins", 2004, 2004, "Remembrance Day", 0.25},
+		// Australia's titles start with the King's portrait: not what they mark.
+		{"AUD", "2 Dollars - Charles III (1st Portrait - Matildas)", "Circulating commemorative", 2026, 2026, "Matildas", 2},
+		{"AUD", "2 Dollars - Charles III (1st Portrait - Bluey; Bingo Hooray - Coloured)", "Circulating commemorative", 2026, 2026, "Bluey; Bingo Hooray - Coloured", 2},
 		{"RUB", "10 Rubles (Yaroslavl)", "Moedas circulantes comemorativas", 2010, 2010, "Yaroslavl", 10},
 		{"HUF", "50 Forint (Hungarian Presidency of the EU)", "Circulating commemorative coins", 2011, 2011, "Hungarian Presidency of the EU", 50},
 		{"RON", "50 Bani (Romanian Aviation)", "Circulating commemorative coins", 2010, 2010, "Romanian Aviation", 0.5},
@@ -95,6 +98,33 @@ func TestCurrencyCatalogue_Release(t *testing.T) {
 		}
 		if ok && (coin.Kind != CoinReleaseKindCommemorative || coin.Currency != c.currency || coin.Country != catalogue.country || coin.From != fmt.Sprint(c.min)+"-01" || coin.Keys[0] != "numista:7" || coin.PageURL != "https://en.numista.com/catalogue/pieces7.html") {
 			t.Errorf("%s %q = %+v", c.currency, c.title, coin)
+		}
+	}
+}
+
+// Only a country that no longer puts its commemoratives into circulation
+// has its non-circulating ones of base metal among the new releases.
+func TestCurrencyCatalogue_NewReleaseInBaseMetal(t *testing.T) {
+	year := func(y int) *int { return &y }
+	for _, c := range []struct {
+		currency, title, classification, composition, name string
+		value                                              float64
+	}{
+		{"GBP", "50 Pence - Charles III (The Snowman)", "Non-circulating coins", "Copper-nickel", "The Snowman", 0.5},
+		{"GBP", "50 Pence - Charles III (Cluedo; Strike Your Own)", "Non-circulating coins", "Copper-nickel", "Cluedo", 0.5},
+		{"GBP", "2 Pounds - Charles III (Copper-Nickel - Off-Metal Error)", "Non-circulating coins", "Copper-nickel", "", 0},
+		{"GBP", "2 Pounds - Charles III (HMS Beagle)", "Moedas não circulantes", "Bimetálica: núcleo de cuproníquel, anel de níquel-latão", "HMS Beagle", 2},
+		{"GBP", "1 Penny - Charles III (Maundy Money)", "Non-circulating coins", "Silver (.925)", "", 0},
+		{"GBP", "50 Pence - Charles III (The Snowman; Silver Proof)", "Non-circulating coins", "Silver", "", 0},
+		{"GBP", "5 Pounds - Charles III (Coronation)", "Non-circulating coins", "Copper-nickel", "", 0},
+		{"GBP", "50 Pence - Charles III (Coronation)", "Circulating commemorative coins", "Copper-nickel", "", 0},
+		{"GBP", "50 Pence - Charles III (The Snowman)", "Non-circulating coins", "", "", 0},
+		{"CAD", "25 Cents - Charles III (Remembrance)", "Non-circulating coins", "Nickel plated steel", "", 0},
+	} {
+		catalogue := currencyCatalogueOf(t, c.currency)
+		coin, ok := catalogue.newReleaseInBaseMetal(7, c.title, year(2026), year(2026), NumistaTypeFacts{Classification: c.classification, Composition: c.composition})
+		if ok != (c.name != "") || ok && (coin.Title != c.name || coin.FaceValue != c.value || coin.Kind != CoinReleaseKindCollector || coin.Keys[0] != "numista:7") {
+			t.Errorf("%s %q = %+v, %v", c.currency, c.title, coin, ok)
 		}
 	}
 }
@@ -340,6 +370,61 @@ func TestCoinReleases_CountriesOutsideTheEuro(t *testing.T) {
 	if images := []string{groups[2].Releases[0].ImageURL, groups[2].Releases[1].ImageURL}; images[0] != "https://en.numista.com/catalogue/photos/etats-unis/701-r-180.jpg" ||
 		images[1] != "https://en.numista.com/catalogue/photos/suisse/801-o-180.jpg" {
 		t.Fatalf("images = %v", images)
+	}
+}
+
+// The United Kingdom no longer puts its commemoratives into circulation:
+// its new 50 pence and 2 pounds of base metal, sold uncirculated, are among
+// the new releases (as collector coins), not those of silver nor its errors;
+// a design's coloured version, and the one visitors strike, are the same
+// release; the catalogue keeps those struck for circulation.
+func TestCoinReleases_TheUnitedKingdomsNewCommemorativesOfBaseMetal(t *testing.T) {
+	client := &currencyNumista{issuers: map[string]int{}, bodies: map[string]string{
+		"royaume-uni|2026": `{"count": 7, "types": [
+			{"id": 611, "title": "50 Pence - Charles III (The Snowman)", "issuer": {"code": "royaume-uni"}, "min_year": 2026, "max_year": 2026},
+			{"id": 615, "title": "50 Pence - Charles III (The Snowman)", "issuer": {"code": "royaume-uni"}, "min_year": 2026, "max_year": 2026},
+			{"id": 616, "title": "50 Pence - Charles III (The Snowman; Strike Your Own)", "issuer": {"code": "royaume-uni"}, "min_year": 2026, "max_year": 2026},
+			{"id": 617, "title": "2 Pounds - Charles III (Copper-Nickel - Off-Metal Error)", "issuer": {"code": "royaume-uni"}, "min_year": 2026, "max_year": 2026},
+			{"id": 612, "title": "2 Pounds - Charles III (HMS Beagle)", "issuer": {"code": "royaume-uni"}, "min_year": 2026, "max_year": 2026},
+			{"id": 613, "title": "1 Penny - Charles III (Maundy Money)", "issuer": {"code": "royaume-uni"}, "min_year": 2026, "max_year": 2026},
+			{"id": 614, "title": "50 Pence - Charles III (The Snowman; Silver Proof)", "issuer": {"code": "royaume-uni"}, "min_year": 2026, "max_year": 2026}
+		]}`,
+	}, details: map[int]string{
+		611: `{"id": 611, "title": "50 Pence - Charles III (The Snowman)", "category": "coin", "issuer": {"code": "royaume-uni", "name": "United Kingdom"}, "min_year": 2026, "max_year": 2026, "type": "Non-circulating coins", "composition": {"text": "Copper-nickel"}}`,
+		612: `{"id": 612, "title": "2 Pounds - Charles III (HMS Beagle)", "category": "coin", "issuer": {"code": "royaume-uni", "name": "United Kingdom"}, "min_year": 2026, "max_year": 2026, "type": "Non-circulating coins", "composition": {"text": "Bimetallic: copper-nickel centre in nickel brass ring"}}`,
+		615: `{"id": 615, "title": "50 Pence - Charles III (The Snowman)", "category": "coin", "issuer": {"code": "royaume-uni", "name": "United Kingdom"}, "min_year": 2026, "max_year": 2026, "type": "Non-circulating coins", "composition": {"text": "Copper-nickel"}}`,
+		616: `{"id": 616, "title": "50 Pence - Charles III (The Snowman; Strike Your Own)", "category": "coin", "issuer": {"code": "royaume-uni", "name": "United Kingdom"}, "min_year": 2026, "max_year": 2026, "type": "Non-circulating coins", "composition": {"text": "Copper-nickel"}}`,
+		613: `{"id": 613, "title": "1 Penny - Charles III (Maundy Money)", "category": "coin", "issuer": {"code": "royaume-uni", "name": "United Kingdom"}, "min_year": 2026, "max_year": 2026, "type": "Non-circulating coins", "composition": {"text": "Silver (.925)"}}`,
+	}}
+	service := newCurrencyCatalogue(t, client, time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC))
+	service.Releases(context.Background())
+	service.currencyLoads.Wait()
+
+	groups := service.Releases(context.Background())
+	if len(groups) != 3 || groups[2].Source != CoinReleaseGroupOthers {
+		t.Fatalf("groups = %+v", groups)
+	}
+	titles := []string{}
+	for _, release := range groups[2].Releases {
+		if release.Country != "GB" {
+			continue
+		}
+		titles = append(titles, release.Title)
+		if release.Title == "The Snowman" && strings.Join(release.Keys, ",") != "numista:611,numista:615,numista:616" {
+			t.Fatalf("the Snowman's keys = %v", release.Keys)
+		}
+		if release.Kind != CoinReleaseKindCollector || release.Currency != "GBP" || release.Upcoming {
+			t.Fatalf("release = %+v", release)
+		}
+	}
+	if strings.Join(titles, ", ") != "HMS Beagle, The Snowman" && strings.Join(titles, ", ") != "The Snowman, HMS Beagle" {
+		t.Fatalf("the United Kingdom's new releases = %v", titles)
+	}
+	coins, _, _ := service.currencyCoins(context.Background(), false)
+	for _, coin := range coins {
+		if coin.Country == "GB" {
+			t.Fatalf("in the catalogue: %+v", coin)
+		}
 	}
 }
 

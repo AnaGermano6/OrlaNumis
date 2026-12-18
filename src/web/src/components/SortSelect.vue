@@ -1,6 +1,6 @@
 <template>
   <select
-    class="form-select h-10 w-full bg-card py-0 text-body transition-colors hover:border-border-accent"
+    class="form-select h-10 w-full bg-card !py-0 text-body transition-colors hover:border-border-accent"
     :value="modelValue"
     @change="$emit('update:modelValue', ($event.target as HTMLSelectElement).value)"
   >
@@ -10,7 +10,6 @@
     <option value="current_value_desc">{{ t('collection.sort.priceHighLow') }}</option>
     <option value="current_value_asc">{{ t('collection.sort.priceLowHigh') }}</option>
     <option value="random_desc">{{ t('collection.sort.random') }}</option>
-    <option value="needs_attention">{{ t('collection.sort.needsAttention') }}</option>
   </select>
 </template>
 

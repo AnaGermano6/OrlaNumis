@@ -175,12 +175,8 @@ const router = createRouter({
       component: () => import('@/pages/StatsExtinctPage.vue'),
       meta: { requiresAuth: true },
     },
-    {
-      path: '/stats/distribution',
-      name: 'stats-distribution',
-      component: () => import('@/pages/CollectionDistributionPage.vue'),
-      meta: { requiresAuth: true },
-    },
+    // The old statistics page: its charts are in the statistics' tabs now.
+    { path: '/stats/distribution', redirect: '/stats' },
     {
       path: '/mint-map',
       name: 'mint-map',

@@ -33,17 +33,20 @@
         </span>
       </component>
 
-      <!-- Every year side by side, scrolled to the latest: a bar's height is what there is of it, its gold what the collection has. -->
+      <!-- Every year side by side, scrolled to the latest: a bar's height is what there is of it (written over
+           it; the top keeps room for the tallest one's), its gold what the collection has. -->
       <div v-if="progress.bars.length > 1" ref="scroller" class="min-w-0 flex-1 overflow-x-auto pb-2" data-testid="progress-scroller">
-        <ul class="m-0 flex h-28 w-max list-none items-end gap-2 p-0" :aria-label="t('stats.progress.byYear')">
+        <ul class="m-0 flex h-32 w-max list-none items-end gap-2 p-0" :aria-label="t('stats.progress.byYear')">
           <li
             v-for="bar in progress.bars"
             :key="bar.year"
-            class="flex h-full w-9 shrink-0 flex-col justify-end"
+            class="flex h-full w-9 shrink-0 flex-col items-center justify-end gap-1"
+            :style="{ '--share': Math.max(0.04, bar.total / maxBar).toFixed(4) }"
             :title="bar.hint"
             :data-testid="`progress-bar-${bar.year}`"
           >
-            <span class="relative block w-full overflow-hidden rounded-t-sm bg-input" :style="{ height: `${Math.max(4, (bar.total / maxBar) * 100)}%` }">
+            <span class="shrink-0 whitespace-nowrap text-micro font-semibold text-text-secondary" aria-hidden="true" data-testid="progress-bar-total">{{ formatCount(bar.total) }}</span>
+            <span class="relative block h-[calc((100%_-_1.25rem)_*_var(--share))] w-full shrink-0 overflow-hidden rounded-t-sm bg-input">
               <span class="absolute inset-x-0 bottom-0 bg-gold" :style="{ height: `${bar.total ? (bar.owned / bar.total) * 100 : 0}%` }" />
             </span>
             <span class="sr-only">{{ bar.hint }}</span>
@@ -66,8 +69,8 @@
 // How much of a kind of coin the collection has, of every country or of the
 // one the card shows:
 // a ring, and every year side by side (scrolled to the latest, the earlier
-// ones a scroll away), a bar's height how many coins there are of the year,
-// its gold how many of them the collection has.
+// ones a scroll away), a bar's height how many coins there are of the year
+// (written over it), its gold how many of them the collection has.
 import { computed, ref } from 'vue'
 import { useScrollToEnd } from '@/composables/useScrollToEnd'
 import { t } from '@/i18n'

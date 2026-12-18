@@ -288,7 +288,7 @@ func (s *CollectionToolsService) GetCoin(userID uint, coinID uint) (*CollectionC
 
 // CollectionSummary returns aggregate statistics for the user's collection.
 func (s *CollectionToolsService) CollectionSummary(userID uint) (*CollectionAggregateSummary, error) {
-	stats, err := s.coinRepo.GetStats(userID)
+	stats, err := s.coinRepo.GetStats(userID, "")
 	if err != nil {
 		return nil, err
 	}

@@ -138,19 +138,6 @@
       </DesktopCollectionHeader>
 
       <div class="min-w-0">
-        <!-- Needs Attention Queue (when filter is active) -->
-        <div v-if="showNeedsAttention && !selectMode" class="mb-6">
-          <NeedsAttentionQueue
-            :coins="store.coinHealthList"
-            :loading="store.healthLoading"
-            :total="healthTotal"
-            :page="healthPage"
-            :limit="healthLimit"
-            @quick-action="handleHealthQuickAction"
-            @page-change="handleHealthPageChange"
-          />
-        </div>
-
         <!-- Filters the Collection page's cards (or the trade list) turn on, shown above the coins. -->
         <div v-if="selectedCirculation || selectedCommemorative || selectedRepeated || selectedTrade || selectedUngraded" class="mb-3 flex flex-wrap items-center gap-2" data-testid="gallery-active-filters">
           <button
@@ -220,6 +207,7 @@
           :page="page"
           :per-page="COINS_PER_PAGE"
           :group-by="groupBy"
+          :groups-follow-order="groupsFollowSort(sortKey)"
           :layout="layout"
           :truncated="store.truncated"
           :selecting-search="selectingSearch"
@@ -280,9 +268,8 @@
 
 <script setup lang="ts">
 import { ref, watch, onMounted, onUnmounted, computed } from 'vue'
-import { useRouter } from 'vue-router'
 import { useCoinsStore } from '@/stores/coins'
-import type { ImageType, HealthQuickAction } from '@/types'
+import type { ImageType } from '@/types'
 import { bulkAction, getCoinIds, getCollectionSummary, newBulkUndoKey, type CollectionSummary } from '@/api/client'
 import { usePullToRefresh } from '@/composables/usePullToRefresh'
 import { useBulkSelect } from '@/composables/useBulkSelect'
@@ -292,6 +279,7 @@ import CollectionViewControls, { type CollectionLayout } from '@/components/coll
 import MobileCollectionHeader from '@/components/collection/MobileCollectionHeader.vue'
 import DesktopCollectionHeader from '@/components/collection/DesktopCollectionHeader.vue'
 import CollectionContent from '@/components/collection/CollectionContent.vue'
+import { groupsFollowSort } from '@/utils/coinAttributes'
 import DesktopPageContext from '@/components/DesktopPageContext.vue'
 import CollectionPagination from '@/components/CollectionPagination.vue'
 import BulkActionBar from '@/components/BulkActionBar.vue'
@@ -301,14 +289,12 @@ import { bulkChangeQuestion, bulkTradeToast, useBulkValuePicker } from '@/compos
 import { useDialog } from '@/composables/useDialog'
 import { useToast } from '@/composables/useToast'
 import { useBulkUndo } from '@/composables/useBulkUndo'
-import NeedsAttentionQueue from '@/components/collection/NeedsAttentionQueue.vue'
 import ExportDialog from '@/components/collection/ExportDialog.vue'
 import AppIconButton from '@/components/ui/AppIconButton.vue'
 import { t } from '@/i18n'
 import { CheckSquare, FileSpreadsheet, X } from 'lucide-vue-next'
 
 const store = useCoinsStore()
-const router = useRouter()
 
 const {
   search, page, sortKey, selectedSet, userSets,
@@ -380,49 +366,6 @@ onMounted(() => {
   // Reset bulkSelectActive on mount to prevent stale state from previous navigation
   bulkSelectActive.value = false
 })
-
-// Health queue state
-const showNeedsAttention = computed(() => sortKey.value === 'needs_attention')
-const healthPage = ref(1)
-const healthLimit = ref(25)
-const healthTotal = ref(0)
-
-watch(showNeedsAttention, (show) => {
-  if (show) {
-    fetchHealthQueue()
-  }
-})
-
-async function fetchHealthQueue() {
-  try {
-    const res = await store.fetchCoinHealthList('needs_attention', healthPage.value, healthLimit.value)
-    healthTotal.value = res.pagination.total
-  } catch (err) {
-    console.error('Failed to fetch health queue:', err)
-  }
-}
-
-function handleHealthPageChange(newPage: number) {
-  healthPage.value = newPage
-  fetchHealthQueue()
-}
-
-function handleHealthQuickAction(coinId: number, action: HealthQuickAction) {
-  switch (action) {
-    case 'edit_metadata':
-      router.push(`/coins/${coinId}/edit`)
-      break
-    case 'upload_images':
-      router.push(`/coins/${coinId}/edit?tab=images`)
-      break
-    case 'run_valuation':
-      router.push(`/coins/${coinId}?action=valuation`)
-      break
-    case 'run_ai_analysis':
-      router.push(`/coins/${coinId}?action=analysis`)
-      break
-  }
-}
 
 const savedView = localStorage.getItem('defaultView') as 'grid' | 'swipe' | null
 const { isMobile } = useLayout()

@@ -13,20 +13,20 @@
       class="flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-full bg-input max-sm:h-20 max-sm:w-20"
       :title="t('collectionOverview.releases.open')"
     >
-      <img v-if="image" :src="image" :alt="release.title" loading="lazy" class="h-full w-full object-cover" data-testid="release-image" @error="imageFailed = true" />
+      <img v-if="image" :src="image" :alt="title" loading="lazy" class="h-full w-full object-cover" data-testid="release-image" @error="imageFailed = true" />
       <span v-else class="flex h-full w-full items-center justify-center text-text-primary/30" data-testid="release-no-image">
         <Coins :size="36" :stroke-width="1" />
       </span>
     </a>
     <div class="flex min-w-0 flex-1 flex-col gap-1.5 self-stretch">
       <div class="flex items-start justify-between gap-2">
-        <span class="line-clamp-3 font-sans text-md font-bold leading-snug text-text-primary max-sm:text-base" :title="release.title">{{ release.title }}</span>
+        <span class="line-clamp-3 font-sans text-md font-bold leading-snug text-text-primary max-sm:text-base" :title="title">{{ title }}</span>
         <button
           v-if="manageable"
           type="button"
           class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-text-muted transition-colors hover:text-gold focus-visible:outline-2 focus-visible:outline-gold focus-visible:outline-offset-2"
-          :aria-label="t('sets.catalogue.manage.open', { title: release.title })"
-          :title="t('sets.catalogue.manage.open', { title: release.title })"
+          :aria-label="t('sets.catalogue.manage.open', { title })"
+          :title="t('sets.catalogue.manage.open', { title })"
           data-testid="release-manage"
           @click="emit('manage')"
         >
@@ -82,7 +82,7 @@
         :class="image ? 'aspect-square' : 'aspect-[2/1]'"
         :title="t('collectionOverview.releases.open')"
       >
-        <img v-if="image" :src="image" :alt="release.title" loading="lazy" class="h-full w-full object-contain p-2" data-testid="release-image" @error="imageFailed = true" />
+        <img v-if="image" :src="image" :alt="title" loading="lazy" class="h-full w-full object-contain p-2" data-testid="release-image" @error="imageFailed = true" />
         <span v-else class="flex h-full w-full items-center justify-center text-text-primary/30" data-testid="release-no-image">
           <Coins :size="40" :stroke-width="1" />
         </span>
@@ -101,8 +101,8 @@
         v-if="manageable"
         type="button"
         class="absolute right-1.5 top-1.5 inline-flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle bg-card text-text-secondary transition-colors hover:border-gold hover:text-gold focus-visible:outline-2 focus-visible:outline-gold focus-visible:outline-offset-2"
-        :aria-label="t('sets.catalogue.manage.open', { title: release.title })"
-        :title="t('sets.catalogue.manage.open', { title: release.title })"
+        :aria-label="t('sets.catalogue.manage.open', { title })"
+        :title="t('sets.catalogue.manage.open', { title })"
         data-testid="release-manage"
         @click="emit('manage')"
       >
@@ -113,7 +113,7 @@
       <span class="text-label font-semibold uppercase tracking-[0.08em] text-text-muted">
         <template v-if="showCountry"><span v-if="flag" class="mr-1" aria-hidden="true" data-testid="release-flag">{{ flag }}</span>{{ releaseCountryName(release.country) }} · </template>{{ releaseFaceValues(release) }}<template v-if="preciousMetals"> · {{ preciousMetals }}</template>
       </span>
-      <span class="line-clamp-3 text-body font-medium leading-snug text-text-primary" :title="release.title">{{ release.title }}</span>
+      <span class="line-clamp-3 text-body font-medium leading-snug text-text-primary" :title="title">{{ title }}</span>
       <span class="text-chip text-gold">{{ releasePeriod(release) }}</span>
       <span v-if="release.variants?.length" class="text-chip text-text-muted">{{ release.variants.join(' · ') }}</span>
       <span v-if="release.volume" class="text-chip text-text-muted">{{ t('collectionOverview.releases.volume', { volume: formatCount(release.volume) }) }}</span>
@@ -129,8 +129,9 @@
           :title="t('collectionOverview.releases.add')"
           data-testid="release-add"
         >
-          <!-- Beside the heart, a phone's card has room for a word. -->
-          <Plus :size="14" /><span class="sm:hidden">{{ t('collectionOverview.releases.addShort') }}</span><span class="hidden sm:inline">{{ t('collectionOverview.releases.add') }}</span>
+          <!-- Beside the heart, a card has room for a word (five to a row on
+               a wide screen); the whole label is its title. -->
+          <Plus :size="14" /><span>{{ t('collectionOverview.releases.addShort') }}</span>
         </RouterLink>
         <button
           v-if="canWish"
@@ -163,7 +164,7 @@ import { RouterLink } from 'vue-router'
 import { Check, Coins, Heart, MoreHorizontal, Plus } from 'lucide-vue-next'
 import type { CoinRelease } from '@/api/client'
 import { t } from '@/i18n'
-import { formatCount, JOINT_ISSUE, releaseCountryName, releaseFaceValues, releasePeriod } from '@/utils/coinReleases'
+import { formatCount, JOINT_ISSUE, releaseCountryName, releaseFaceValues, releasePeriod, releaseTitle } from '@/utils/coinReleases'
 import { flagOfCode } from '@/utils/countryFlags'
 import { releaseAddRoute } from '@/utils/releasePrefill'
 import { useReleaseWishlist } from '@/composables/useReleaseWishlist'
@@ -195,6 +196,8 @@ const { saveToWishlist, removeFromWishlist } = useReleaseWishlist()
 const { showToast } = useToast()
 const saving = ref(false)
 // On the wishlist, and its coin (to take it off with a second press).
+// What the coin shows, in Portuguese when the ECB gives it so.
+const title = computed(() => releaseTitle(props.release))
 const wishlisted = ref(props.release.wishlist === true)
 const wishlistCoinId = ref<number | null>(props.release.wishlistCoinId ?? null)
 // A list loaded again says what the server knows.
@@ -230,7 +233,7 @@ async function save() {
     wishlisted.value = true
     wishlistCoinId.value = coinId ?? null
     showToast(result === 'saved'
-      ? t('collectionOverview.releases.savedWishlist', { title: props.release.title })
+      ? t('collectionOverview.releases.savedWishlist', { title: title.value })
       : t('collectionOverview.releases.alreadyWishlist'), result === 'saved' ? 'success' : 'info')
   } catch {
     showToast(t('collectionOverview.releases.wishlistFailed'), 'error')
@@ -246,7 +249,7 @@ async function remove() {
     await removeFromWishlist(wishlistCoinId.value)
     wishlisted.value = false
     wishlistCoinId.value = null
-    showToast(t('collectionOverview.releases.removedWishlist', { title: props.release.title }), 'success')
+    showToast(t('collectionOverview.releases.removedWishlist', { title: title.value }), 'success')
   } catch {
     showToast(t('collectionOverview.releases.removeWishlistFailed'), 'error')
   } finally {

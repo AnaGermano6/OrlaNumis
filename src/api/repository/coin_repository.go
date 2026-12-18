@@ -270,6 +270,9 @@ var allowedSortFields = map[string]string{
 	"quantity":      "quantity",
 }
 
+// nullableSortFields are the sort fields a coin may lack.
+var nullableSortFields = map[string]bool{"current_value": true, "purchase_date": true}
+
 var searchFields = []string{
 	"name", "denomination", "ruler", "era", "mint",
 	"obverse_inscription", "reverse_inscription", "notes", "rarity_rating", "country",
@@ -405,11 +408,18 @@ func (r *CoinRepository) List(userID uint, filters CoinListFilters) ([]models.Co
 		order = "desc"
 	}
 
+	// The coins without a value (or a purchase date) come last either way,
+	// not first from the cheapest; coins alike keep one order from page to
+	// page.
+	if nullableSortFields[col] {
+		query = query.Order(col + " IS NULL")
+	}
 	if err := query.
 		Order(clause.OrderByColumn{
 			Column: clause.Column{Name: col},
 			Desc:   order != "asc",
 		}).
+		Order(clause.OrderByColumn{Column: clause.Column{Name: "id"}, Desc: order != "asc"}).
 		Offset(offset).
 		Limit(limit).
 		Find(&coins).Error; err != nil {
@@ -720,20 +730,22 @@ func (r *CoinRepository) GetByIDs(coinIDs []uint, userID uint) ([]models.Coin, e
 	return coins, err
 }
 
-// GetStats returns aggregate collection statistics for a user.
-func (r *CoinRepository) GetStats(userID uint) (*CollectionStats, error) {
+// GetStats returns aggregate collection statistics for a user: of every
+// item, or only of the coins or the banknotes (kind, see models.CoinKind…).
+func (r *CoinRepository) GetStats(userID uint, kind string) (*CollectionStats, error) {
 	stats := &CollectionStats{}
 	active := ActiveCollection(userID)
+	ofKind := OfKind(kind)
 
-	r.db.Model(&models.Coin{}).Scopes(active).Count(&stats.TotalCoins)
-	r.db.Model(&models.Coin{}).Where("user_id = ? AND is_wishlist = ?", userID, true).Count(&stats.TotalWishlist)
+	r.db.Model(&models.Coin{}).Scopes(ofKind).Scopes(active).Count(&stats.TotalCoins)
+	r.db.Model(&models.Coin{}).Scopes(ofKind).Where("user_id = ? AND is_wishlist = ?", userID, true).Count(&stats.TotalWishlist)
 
-	r.db.Model(&models.Coin{}).
+	r.db.Model(&models.Coin{}).Scopes(ofKind).
 		Select("category, count(*) as count").
 		Scopes(active).Group("category").
 		Scan(&stats.ByCategory)
 
-	r.db.Model(&models.Coin{}).
+	r.db.Model(&models.Coin{}).Scopes(ofKind).
 		Select("theme, count(*) as count, "+
 			"SUM(CASE WHEN kind = ? THEN 1 ELSE 0 END) AS banknotes, "+
 			"SUM(CASE WHEN kind = ? THEN 0 ELSE 1 END) AS coins", models.CoinKindBanknote, models.CoinKindBanknote).
@@ -741,18 +753,18 @@ func (r *CoinRepository) GetStats(userID uint) (*CollectionStats, error) {
 		Group("theme").Order("count DESC, theme").
 		Scan(&stats.ByTheme)
 
-	r.db.Model(&models.Coin{}).
+	r.db.Model(&models.Coin{}).Scopes(ofKind).
 		Select("material, count(*) as count").
 		Scopes(active).Group("material").
 		Scan(&stats.ByMaterial)
 
-	r.db.Model(&models.Coin{}).
+	r.db.Model(&models.Coin{}).Scopes(ofKind).
 		Select("grade, count(*) as count").
 		Where("user_id = ? AND is_wishlist = ? AND grade != ''", userID, false).
 		Group("grade").Order("count DESC").
 		Scan(&stats.ByGrade)
 
-	r.db.Model(&models.Coin{}).
+	r.db.Model(&models.Coin{}).Scopes(ofKind).
 		Select("era, count(*) as count, "+
 			"SUM(CASE WHEN kind = ? THEN 1 ELSE 0 END) AS banknotes, "+
 			"SUM(CASE WHEN kind = ? THEN 0 ELSE 1 END) AS coins", models.CoinKindBanknote, models.CoinKindBanknote).
@@ -760,31 +772,31 @@ func (r *CoinRepository) GetStats(userID uint) (*CollectionStats, error) {
 		Group("era").Order("count DESC").
 		Scan(&stats.ByEra)
 
-	r.db.Model(&models.Coin{}).
+	r.db.Model(&models.Coin{}).Scopes(ofKind).
 		Select("country, period, count(*) as count").
 		Where("user_id = ? AND is_wishlist = ? AND period != ''", userID, false).
 		Group("country, period").Order("count DESC, country, period").
 		Scan(&stats.ByPeriod)
 
-	r.db.Model(&models.Coin{}).
+	r.db.Model(&models.Coin{}).Scopes(ofKind).
 		Select("monetary_system, count(*) as count").
 		Where("user_id = ? AND is_wishlist = ? AND monetary_system != ''", userID, false).
 		Group("monetary_system").Order("count DESC, monetary_system").
 		Scan(&stats.ByMonetarySystem)
 
-	r.db.Model(&models.Coin{}).
+	r.db.Model(&models.Coin{}).Scopes(ofKind).
 		Select("ruler, count(*) as count").
 		Where("user_id = ? AND is_wishlist = ? AND ruler != ''", userID, false).
 		Group("ruler").Order("count DESC").Limit(10).
 		Scan(&stats.ByRuler)
 
-	r.db.Model(&models.Coin{}).
+	r.db.Model(&models.Coin{}).Scopes(ofKind).
 		Select("ruler, COALESCE(TRIM(country), '') AS country, count(*) AS count").
 		Where("user_id = ? AND is_wishlist = ? AND ruler != ''", userID, false).
 		Group("ruler, COALESCE(TRIM(country), '')").Order("count DESC, ruler, country").
 		Scan(&stats.Rulers)
 
-	r.db.Model(&models.Coin{}).
+	r.db.Model(&models.Coin{}).Scopes(ofKind).
 		Select(`CASE
 			WHEN purchase_price < 50 THEN 'Under $50'
 			WHEN purchase_price >= 50 AND purchase_price < 200 THEN '$50 - $200'
@@ -796,13 +808,13 @@ func (r *CoinRepository) GetStats(userID uint) (*CollectionStats, error) {
 		Group("`range`").
 		Scan(&stats.ByPriceRange)
 
-	r.db.Model(&models.Coin{}).
+	r.db.Model(&models.Coin{}).Scopes(ofKind).
 		Select("COALESCE(SUM(purchase_price), 0) as total_purchase_price, COALESCE(SUM(current_value), 0) as total_current_value, COALESCE(AVG(purchase_price), 0) as avg_purchase_price, COALESCE(AVG(current_value), 0) as avg_current_value").
 		Scopes(active).
 		Scan(&stats.Values)
 
 	// Integer division rounds toward zero: 1995 → 1990, -45 → -40.
-	r.db.Model(&models.Coin{}).
+	r.db.Model(&models.Coin{}).Scopes(ofKind).
 		Select("(year / 10) * 10 AS decade, count(*) AS count").
 		Scopes(active).Where("year IS NOT NULL").
 		Group("decade").Order("decade").
@@ -836,10 +848,11 @@ func (r *CoinRepository) CollectionMetalRows(userID uint) ([]CoinMetalRow, error
 }
 
 // GetPeriodDistribution returns period × theme counts for the heat map:
-// each period of each country with the themes of its coins.
-func (r *CoinRepository) GetPeriodDistribution(userID uint) ([]DistributionCell, error) {
+// each period of each country with the themes of its coins (of every item,
+// or only of one kind).
+func (r *CoinRepository) GetPeriodDistribution(userID uint, kind string) ([]DistributionCell, error) {
 	var cells []DistributionCell
-	err := r.db.Model(&models.Coin{}).
+	err := r.db.Model(&models.Coin{}).Scopes(OfKind(kind)).
 		Select("country, period, theme, COUNT(*) as count").
 		Where("user_id = ? AND is_wishlist = ? AND period != '' AND theme != ''", userID, false).
 		Group("country, period, theme").
@@ -849,14 +862,19 @@ func (r *CoinRepository) GetPeriodDistribution(userID uint) ([]DistributionCell,
 }
 
 // bulkColumns are the columns BulkSetColumn may set.
-var bulkColumns = map[string]bool{"grade": true, "theme": true, "rarity": true, "presentation": true, "monetary_system": true}
+var bulkColumns = map[string]bool{"grade": true, "theme": true, "rarity": true, "presentation": true, "monetary_system": true, "mint": true}
 
-// BulkSetColumn sets one column (the grade, theme, rarity, presentation or monetary system) of the user's coins
-// among coinIDs to value, and returns how many changed: a coin that has it
-// already, or is another user's, is left alone.
+// BulkSetColumn sets one column (the grade, theme, rarity, presentation,
+// monetary system or mint) of the user's coins among coinIDs to value, and
+// returns how many changed: a coin that has it already, or is another
+// user's, is left alone. A mint links each coin to the mint location it
+// names, as a coin saved with it is.
 func (r *CoinRepository) BulkSetColumn(coinIDs []uint, userID uint, column, value string) (int64, error) {
 	if !bulkColumns[column] {
 		return 0, fmt.Errorf("column %q cannot be set in bulk", column)
+	}
+	if column == "mint" {
+		return r.bulkSetMint(coinIDs, userID, value)
 	}
 	result := r.db.Model(&models.Coin{}).
 		Where("id IN ? AND user_id = ? AND COALESCE("+column+", '') <> ?", coinIDs, userID, value).
@@ -909,9 +927,9 @@ func (r *CoinRepository) BulkSetForTrade(coinIDs []uint, userID uint, forTrade b
 }
 
 // GetDistribution returns era × theme cross-tabulation counts for the heat map.
-func (r *CoinRepository) GetDistribution(userID uint) ([]DistributionCell, error) {
+func (r *CoinRepository) GetDistribution(userID uint, kind string) ([]DistributionCell, error) {
 	var cells []DistributionCell
-	err := r.db.Model(&models.Coin{}).
+	err := r.db.Model(&models.Coin{}).Scopes(OfKind(kind)).
 		Select("era, theme, COUNT(*) as count").
 		Where("user_id = ? AND is_wishlist = ? AND era != '' AND theme != ''", userID, false).
 		Group("era, theme").

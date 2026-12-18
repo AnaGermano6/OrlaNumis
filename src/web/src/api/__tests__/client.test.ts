@@ -660,10 +660,22 @@ describe('API Client', () => {
       expect(mockApi.get).toHaveBeenCalledWith('/numista/search', { params: { q: 'denarius' } })
     })
 
-    it('getStats sends GET to /stats', async () => {
+    it('getStats sends GET to /stats, with the kind when it is only the coins or the banknotes', async () => {
       mockApi.get.mockResolvedValue({ data: {} })
       await client.getStats()
-      expect(mockApi.get).toHaveBeenCalledWith('/stats')
+      expect(mockApi.get).toHaveBeenLastCalledWith('/stats', undefined)
+      await client.getStats('banknote')
+      expect(mockApi.get).toHaveBeenLastCalledWith('/stats', { params: { kind: 'banknote' } })
+    })
+
+    it('getDistribution sends the rows and the kind only when they are not the default', async () => {
+      mockApi.get.mockResolvedValue({ data: { cells: [] } })
+      await client.getDistribution()
+      expect(mockApi.get).toHaveBeenLastCalledWith('/stats/distribution', undefined)
+      await client.getDistribution('period', 'coin')
+      expect(mockApi.get).toHaveBeenLastCalledWith('/stats/distribution', { params: { by: 'period', kind: 'coin' } })
+      await client.getDistribution('era', 'banknote')
+      expect(mockApi.get).toHaveBeenLastCalledWith('/stats/distribution', { params: { kind: 'banknote' } })
     })
 
     it('admin security wrappers use the public exposure hardening contract', async () => {

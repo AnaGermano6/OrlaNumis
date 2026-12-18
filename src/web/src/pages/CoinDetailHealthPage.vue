@@ -27,6 +27,7 @@ import { getCoinHealth } from '@/api/client'
 import { useDialog } from '@/composables/useDialog'
 import type { CoinHealthItem, HealthQuickAction } from '@/types'
 import { t } from '@/i18n'
+import { healthActionPath } from '@/utils/healthItems'
 
 const route = useRoute()
 const router = useRouter()
@@ -49,23 +50,13 @@ async function loadCoinHealth() {
   }
 }
 
+const KNOWN_ACTIONS: HealthQuickAction[] = ['edit_metadata', 'upload_images', 'run_valuation', 'run_ai_analysis']
+
 function handleHealthQuickAction(coinId: number, action: HealthQuickAction) {
-  switch (action) {
-    case 'edit_metadata':
-      router.push(`/edit/${coinId}`)
-      break
-    case 'upload_images':
-      router.push(`/edit/${coinId}`)
-      break
-    case 'run_valuation':
-      // The value is set by hand on the coin's edit page.
-      router.push(`/edit/${coinId}`)
-      break
-    case 'run_ai_analysis':
-      router.push(`/coin/${coinId}/analysis`)
-      break
-    default:
-      showAlert(t('coinDetail.health.actionUnavailable'))
+  if (!KNOWN_ACTIONS.includes(action)) {
+    showAlert(t('coinDetail.health.actionUnavailable'))
+    return
   }
+  router.push(healthActionPath(coinId, action))
 }
 </script>

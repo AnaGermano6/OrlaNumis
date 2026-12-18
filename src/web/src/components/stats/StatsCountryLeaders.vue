@@ -23,13 +23,14 @@
 
 <script setup lang="ts">
 // The catalogue's countries the collection has most of, as a share of each
-// (its €2 commemoratives and collector coins, or Portugal's in escudos): the
+// (its €2 commemoratives and collector coins, or its coins before the euro,
+// Portugal's in escudos, France's in francs): the
 // first few, each opening its catalogue.
 import { computed } from 'vue'
 import type { CatalogueCountry } from '@/api/client'
 import { t } from '@/i18n'
 import { formatShare } from '@/utils/numberFormat'
-import { releaseCountryName } from '@/utils/coinReleases'
+import { catalogueCurrencyName, releaseCountryName } from '@/utils/coinReleases'
 import { withFlagOfCode } from '@/utils/countryFlags'
 
 const props = defineProps<{ countries: CatalogueCountry[] }>()
@@ -42,7 +43,8 @@ const leaders = computed(() => props.countries
     const total = entry.commemoratives + entry.collector
     const owned = entry.ownedCommemoratives + entry.ownedCollector
     const country = releaseCountryName(entry.country)
-    const name = entry.currency ? t('stats.leaders.escudos', { country }) : country
+    // Its coins in another currency named as the catalogue names them: "Portugal · Escudos", "França · Francos".
+    const name = entry.currency ? t('stats.leaders.inCurrency', { country, currency: catalogueCurrencyName(entry.currency) }) : country
     const query = entry.currency ? `?country=${entry.country}&currency=${entry.currency}` : `?country=${entry.country}`
     return { key: `${entry.country}${entry.currency ?? ''}`, name: withFlagOfCode(entry.country, name), owned, total, to: `/sets/commemoratives${query}` }
   })

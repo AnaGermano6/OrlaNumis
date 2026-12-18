@@ -87,6 +87,9 @@ describe('StatsHealthPage', () => {
     await nextTick()
     expect(wrapper.get('.stub-complete').attributes('data-tab')).toBe('themes')
     expect(scrolled).toHaveBeenCalled()
+    priorities.vm.$emit('complete-data', 'mints')
+    await nextTick()
+    expect(wrapper.get('.stub-complete').attributes('data-tab')).toBe('mints')
 
     // Open already (as /stats/health), led here by another address (/stats/monetary-systems).
     route.query = {}
@@ -97,6 +100,9 @@ describe('StatsHealthPage', () => {
     await nextTick()
     expect(wrapper.get('.stub-complete').attributes('data-tab')).toBe('monetarySystems')
     expect(scrolled).toHaveBeenCalledOnce()
+    route.query = { complete: 'mints' }
+    await nextTick()
+    expect(wrapper.get('.stub-complete').attributes('data-tab')).toBe('mints')
     route.query = {}
     wrapper.unmount()
   })

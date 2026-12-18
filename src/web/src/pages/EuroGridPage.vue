@@ -72,21 +72,21 @@
         <div class="flex flex-col gap-4" data-testid="euro-grid-filters">
           <label class="flex min-w-0 flex-col gap-1">
             <span class="section-label mb-0">{{ t('sets.euroGrid.country') }}</span>
-            <select v-model="country" class="form-select h-10 w-full bg-card py-0 text-body" data-testid="euro-grid-country">
+            <select v-model="country" class="form-select h-10 w-full bg-card !py-0 text-body" data-testid="euro-grid-country">
               <option value="">{{ t('sets.euroGrid.allCountries') }}</option>
               <option v-for="option in countryOptions" :key="option.code" :value="option.code">{{ option.label }}</option>
             </select>
           </label>
           <label v-if="kind === 'commemorative'" class="flex min-w-0 flex-col gap-1">
             <span class="section-label mb-0">{{ t('sets.euroGrid.year') }}</span>
-            <select v-model="year" class="form-select h-10 w-full bg-card py-0 text-body" data-testid="euro-grid-year-filter">
+            <select v-model="year" class="form-select h-10 w-full bg-card !py-0 text-body" data-testid="euro-grid-year-filter">
               <option value="">{{ t('sets.euroGrid.allYears') }}</option>
               <option v-for="option in allYears" :key="option" :value="String(option)">{{ option }}</option>
             </select>
           </label>
           <label class="flex min-w-0 flex-col gap-1">
             <span class="section-label mb-0">{{ t('sets.euroGrid.state') }}</span>
-            <select v-model="state" class="form-select h-10 w-full bg-card py-0 text-body" data-testid="euro-grid-state">
+            <select v-model="state" class="form-select h-10 w-full bg-card !py-0 text-body" data-testid="euro-grid-state">
               <option v-for="option in STATES" :key="option" :value="option">{{ t(`sets.euroGrid.states.${option}`) }}</option>
             </select>
           </label>

@@ -233,7 +233,25 @@ func registerProtectedRoutes(api *gin.RouterGroup, d *appDeps) {
 		faceValues := services.NewCollectionFaceValueService(d.coinRepo, numistaCatalogSvc)
 		protected.GET("/coins/summary", handlers.NewCollectionSummaryHandler(d.coinRepo).WithExchangeRates(d.exchangeRates).WithSettings(d.settingsSvc).WithCirculation(coinCirculation).WithFaceValues(faceValues).Summary)
 		// New and upcoming coins: the ECB's €2 commemoratives and the mints' collector coins.
-		coinReleases := services.NewCoinReleasesService(ecbCoinPhotos, incmCoinPhotos, mdpCoinPhotos, moeCoinPhotos, cfnCoinPhotos).WithNumista(numistaCatalogSvc).WithCurrencies().WithNumistaKeys(d.numistaUsage.KeyCount).WithDailyShare(d.settingsSvc.NumistaCatalogueDailyRequests).WithLogger(d.logger)
+		// The United Kingdom's new releases show the Royal Mint's photos (Numista's do not show).
+		royalMintPhotos := services.NewRoyalMintPhotoService(services.NewHTTPRoyalMintClient(nil), numistaResponseCache).WithLogger(d.logger)
+		canadianMintPhotos := services.NewRoyalCanadianMintPhotoService(services.NewHTTPRoyalCanadianMintClient(nil), numistaResponseCache).WithLogger(d.logger)
+		bankOfRussiaPhotos := services.NewBankOfRussiaPhotoService(services.NewHTTPBankOfRussiaClient(nil), numistaResponseCache).WithLogger(d.logger)
+		mnbPhotos := services.NewMNBPhotoService(services.NewHTTPMNBClient(nil), numistaResponseCache).WithLogger(d.logger)
+		banxicoPhotos := services.NewBanxicoPhotoService(services.NewHTTPBanxicoClient(nil), numistaResponseCache).WithLogger(d.logger)
+		germanMintPhotos := services.NewMuenzeDeutschlandPhotoService(services.NewHTTPMuenzeDeutschlandClient(nil), numistaResponseCache).WithLogger(d.logger)
+		spanishMintPhotos := services.NewFNMTPhotoService(services.NewHTTPFNMTClient(nil), numistaResponseCache).WithLogger(d.logger)
+		slovakBankPhotos := services.NewNBSPhotoService(services.NewHTTPNBSClient(nil), numistaResponseCache).WithLogger(d.logger)
+		croatianBankPhotos := services.NewHNBPhotoService(services.NewHTTPHNBClient(nil), numistaResponseCache).WithLogger(d.logger)
+		latvianBankPhotos := services.NewLatviaPhotoService(services.NewHTTPLatviaClient(nil), numistaResponseCache).WithLogger(d.logger)
+		luxembourgBankPhotos := services.NewLuxembourgPhotoService(services.NewHTTPLuxembourgClient(nil), numistaResponseCache).WithLogger(d.logger)
+		cyprusBankPhotos := services.NewCyprusPhotoService(services.NewHTTPCyprusClient(nil), numistaResponseCache).WithLogger(d.logger)
+		slovenianBankPhotos := services.NewSloveniaPhotoService(services.NewHTTPSloveniaClient(nil), numistaResponseCache).WithLogger(d.logger)
+		irishBankPhotos := services.NewIrelandPhotoService(services.NewHTTPIrelandClient(nil), numistaResponseCache).WithLogger(d.logger)
+		australianMintPhotos := services.NewAustraliaPhotoService(services.NewHTTPAustraliaClient(nil), numistaResponseCache).WithLogger(d.logger)
+		belgianMintPhotos := services.NewBelgiumPhotoService(services.NewHTTPBelgiumClient(nil), numistaResponseCache).WithLogger(d.logger)
+		coinReleases := services.NewCoinReleasesService(ecbCoinPhotos, incmCoinPhotos, mdpCoinPhotos, moeCoinPhotos, cfnCoinPhotos).WithNumista(numistaCatalogSvc).WithCurrencies().WithNumistaKeys(d.numistaUsage.KeyCount).WithDailyShare(d.settingsSvc.NumistaCatalogueDailyRequests).WithReleasePhotos(royalMintPhotos, canadianMintPhotos, bankOfRussiaPhotos, mnbPhotos, banxicoPhotos, germanMintPhotos, spanishMintPhotos, slovakBankPhotos, croatianBankPhotos,
+			latvianBankPhotos, luxembourgBankPhotos, cyprusBankPhotos, slovenianBankPhotos, irishBankPhotos, australianMintPhotos, belgianMintPhotos).WithLogger(d.logger)
 		coinReleasesHandler := handlers.NewCoinReleasesHandler(coinReleases, d.coinRepo, coinPhotoSearch)
 		protected.GET("/coin-releases", coinReleasesHandler.Releases)
 		// The Numista type of a release, to fill in the coin added from it.
@@ -294,6 +312,8 @@ func registerProtectedRoutes(api *gin.RouterGroup, d *appDeps) {
 		// A monetary system for each item with none, from the cached Numista types and the countries' years (nothing saved).
 		monetarySystems := handlers.NewMonetarySystemSuggestionHandler(services.NewMonetarySystemSuggestionService(d.coinRepo, numistaCatalogSvc), d.logger)
 		protected.GET("/coins/monetary-system-suggestions", monetarySystems.Suggestions)
+		mints := handlers.NewMintSuggestionHandler(services.NewMintSuggestionService(d.coinRepo, numistaCatalogSvc), d.logger)
+		protected.GET("/coins/mint-suggestions", mints.Suggestions)
 
 		// Wishlist availability checking
 		availHandler := handlers.NewAvailabilityHandler(d.availSvc, d.availScheduler, d.availRepo, d.coinRepo).WithCycleRepo(d.availCycleRepo)

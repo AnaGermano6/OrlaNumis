@@ -34,8 +34,9 @@
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { useOpenBanknotes } from '@/composables/useOpenBanknotes'
 import { useOpenGallery } from '@/composables/useOpenGallery'
-import { getDistribution, type DistributionCell } from '@/api/client'
+import { getDistribution, type DistributionCell, type StatsKind } from '@/api/client'
 import ZoomableSurface from '@/components/ZoomableSurface.vue'
 import { t } from '@/i18n'
 import { eraLabel, themeLabel } from '@/i18n/coinVocabulary'
@@ -43,9 +44,12 @@ import { eraLabel, themeLabel } from '@/i18n/coinVocabulary'
 const props = withDefaults(defineProps<{
   /** The rows: the eras, or each country's periods (when they take the era's place). */
   by?: 'era' | 'period'
-}>(), { by: 'era' })
+  /** Every item's, or only the coins' or the banknotes' (whose cells open their own gallery). */
+  kind?: StatsKind
+}>(), { by: 'era', kind: '' })
 
 const openGallery = useOpenGallery()
+const openBanknotes = useOpenBanknotes()
 
 // A period row is one of its country, keyed by both.
 const SEPARATOR = '\u241F'
@@ -68,7 +72,7 @@ const heatMapMax = ref(1)
 
 async function fetchDistribution() {
   try {
-    const res = await getDistribution(props.by)
+    const res = await getDistribution(props.by, props.kind)
     const cells = res.data?.cells ?? []
     const eras = new Set<string>()
     const cats = new Set<string>()
@@ -99,8 +103,9 @@ function cellColor(count: number): string {
 // The coins of that era (or period) and theme, in the gallery.
 function navigateToFiltered(row: string, theme: string) {
   if ((heatMapData.value[`${row}|${theme}`] ?? 0) === 0) return
-  if (props.by === 'period') openGallery({ ...rowParts(row), theme })
-  else openGallery({ era: row, theme })
+  const filter = props.by === 'period' ? { ...rowParts(row), theme } : { era: row, theme }
+  if (props.kind === 'banknote') openBanknotes(filter)
+  else openGallery(filter)
 }
 
 // It loads when it appears (the pages show it once the stats say there is

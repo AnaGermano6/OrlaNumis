@@ -9,7 +9,6 @@ export default {
     priceHighLow: 'Price: High → Low',
     priceLowHigh: 'Price: Low → High',
     random: 'Random',
-    needsAttention: 'Needs Attention',
   },
   menu: {
     selection: 'Selection',
@@ -50,9 +49,6 @@ export default {
   },
   needsAttention: {
     title: 'Needs Attention',
-    allHealthy: 'All coins are in good health',
-    coinNumber: 'Coin #{id}',
-    issues: { one: '{count} issue', other: '{count} issues' },
     actions: {
       edit: 'Edit',
       upload: 'Upload',

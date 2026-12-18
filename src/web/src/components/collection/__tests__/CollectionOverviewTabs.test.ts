@@ -6,9 +6,9 @@ import CollectionOverviewTabs from '../CollectionOverviewTabs.vue'
 import { setLocale } from '@/i18n'
 import { useCoinsStore } from '@/stores/coins'
 
-const mocks = vi.hoisted(() => ({ getCollectionSummary: vi.fn(), getCoins: vi.fn(), push: vi.fn() }))
+const mocks = vi.hoisted(() => ({ getCollectionSummary: vi.fn(), getCoins: vi.fn(), getCoinCatalogueCountries: vi.fn(), getStats: vi.fn(), push: vi.fn() }))
 
-vi.mock('@/api/client', () => ({ getCollectionSummary: mocks.getCollectionSummary, getCoins: mocks.getCoins }))
+vi.mock('@/api/client', () => ({ getCollectionSummary: mocks.getCollectionSummary, getCoins: mocks.getCoins, getCoinCatalogueCountries: mocks.getCoinCatalogueCountries, getStats: mocks.getStats }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: mocks.push }), RouterLink: { template: '<a><slot /></a>' } }))
 
 const RouterLinkStub = defineComponent({
@@ -38,6 +38,23 @@ describe('CollectionOverviewTabs', () => {
     mocks.getCoins.mockResolvedValue({ data: { coins: [], total: 3 } })
     setLocale('pt-PT')
     vi.clearAllMocks()
+    mocks.getCoinCatalogueCountries.mockResolvedValue({ data: {
+      countries: [{ country: 'PT', commemoratives: 4, collector: 0, ownedCommemoratives: 1, ownedCollector: 0, commemorativeYears: [{ year: 2025, total: 4, owned: 1 }] }],
+      circulation: [{ country: 'PT', years: [{ year: 2025, total: 8, owned: 2 }] }, { country: 'DE', years: [{ year: 2025, total: 8, owned: 0 }] }],
+    } })
+    mocks.getStats.mockImplementation((kind?: string) => Promise.resolve({ data: kind === 'banknote' ? {
+      totalCoins: 6, byTheme: [], byEra: [{ era: 'modern', count: 6 }], byMonetarySystem: [],
+      rulers: [{ ruler: 'Banco de Portugal', country: 'Portugal', count: 2 }], byDecade: [{ decade: 1980, count: 6 }],
+    } : {
+      totalCoins: kind === 'coin' ? 452 : 458, byTheme: [{ theme: 'Sport', count: 20, coins: 20 }], byEra: [{ era: 'modern', count: 452 }],
+      byMonetarySystem: [{ monetarySystem: kind === 'coin' ? 'Euro' : 'Escudo (1911-2001)', count: 200 }],
+      rulers: [{ ruler: 'Segunda República', country: 'Portugal', count: 30 }], byDecade: [{ decade: 2000, count: 300 }],
+      preciousMetals: {
+        gold: { fineGrams: 0, grossGrams: 0, pieces: 0, unknownFineness: 0 },
+        silver: { fineGrams: 71.1, grossGrams: 100, pieces: 3, unknownFineness: 0 },
+      },
+      byMaterial: [{ material: 'Copper-nickel', count: 118 }, { material: 'Silver', count: 3 }, { material: 'Bimetallic', count: 122 }],
+    } }))
     mocks.getCollectionSummary.mockImplementation((kind?: string) => Promise.resolve(
       kind === 'coin' ? summary(452, 84, 3838.11, {
         currentCoins: 192, commemorativeCoins: 200, uniqueCoins: 440, extinctCountries: 5, extinctTotal: 98,
@@ -135,6 +152,106 @@ describe('CollectionOverviewTabs', () => {
     await (wrapper.vm as unknown as { load: () => Promise<void> }).load()
     expect(mocks.getCollectionSummary).toHaveBeenCalledTimes(3)
     expect(mocks.getCoins).toHaveBeenCalledTimes(2)
+    expect(mocks.getCoinCatalogueCountries).toHaveBeenCalledTimes(2)
+    expect(mocks.getStats).toHaveBeenCalledTimes(6)
+  })
+
+  it('shows in the whole collection\'s tab what it is made of, and in the coins\' tab theirs, with the countries\' catalogue first', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(mocks.getStats).toHaveBeenCalledWith()
+    expect(mocks.getStats).toHaveBeenCalledWith('coin')
+    const all = wrapper.get('#overview-panel-all [data-testid="composition-charts"]')
+    expect(all.get('[data-testid="stats-monetary-systems"]').text()).toContain('Escudo (1911-2001)')
+    // The catalogue is of coins: on their tab only.
+    expect(all.find('[data-testid="stats-leaders"]').exists()).toBe(false)
+    expect(wrapper.get('#overview-panel-all').element.lastElementChild).toBe(all.element)
+
+    const coins = wrapper.get('#overview-panel-coins [data-testid="composition-charts"]')
+    expect(coins.get('[data-testid="stats-monetary-systems"]').text()).toContain('Euro')
+    expect(coins.find('[data-testid="stats-leaders"]').exists()).toBe(true)
+    // After the coins' metals and materials, last.
+    expect(coins.element.previousElementSibling?.getAttribute('data-testid')).toBe('stats-metals')
+    expect(wrapper.get('#overview-panel-coins').element.lastElementChild).toBe(coins.element)
+  })
+
+  it("shows in the banknotes' tab, after their highlights, what they are made of", async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(mocks.getStats).toHaveBeenCalledWith('banknote')
+    const charts = wrapper.get('#overview-panel-banknotes [data-testid="composition-charts"]')
+    expect(charts.text()).toContain('Banco de Portugal')
+    // No catalogue of coins among them; their decades first.
+    expect(charts.find('[data-testid="stats-leaders"]').exists()).toBe(false)
+    expect(charts.element.firstElementChild?.getAttribute('data-testid')).toBe('stats-decades')
+    expect(charts.findAll('[data-testid="stats-rulers"]')).toHaveLength(1)
+    expect(wrapper.findAll('#overview-panel-banknotes [data-testid="stats-decades"]')).toHaveLength(1)
+    expect(wrapper.findAll('[data-testid="composition-charts"]')).toHaveLength(3)
+    expect(wrapper.get('#overview-panel-banknotes').element.lastElementChild).toBe(charts.element)
+  })
+
+  it("shows in the coins' tab, after their highlights, their gold and silver with their other materials", async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(mocks.getStats).toHaveBeenCalledWith('coin')
+    const metals = wrapper.get('#overview-panel-coins [data-testid="stats-metals"]')
+    expect(metals.get('[data-testid="metal-silver"]').text()).toContain('71,1 g')
+    expect(metals.findAll('[data-testid="metal-others"] li').map((item) => item.attributes('data-testid'))).toEqual(['material-Bimetallic', 'material-Copper-nickel'])
+    // Only there, before what the coins are made of.
+    expect(wrapper.findAll('[data-testid="stats-metals"]')).toHaveLength(1)
+    expect(metals.element.nextElementSibling?.getAttribute('data-testid')).toBe('composition-charts')
+  })
+
+  it("shows in the coins' tab how much of the euro coins the collection has, beside how much of each country's catalogue", async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const progress = wrapper.get('#overview-panel-coins [data-testid="stats-progress"]')
+    expect(progress.get('[data-testid="progress-commemoratives"] [data-testid="progress-count"]').text()).toBe('1 de 4 moedas')
+    // Of every country, only the circulation coins of those the collection has some of.
+    expect(progress.get('[data-testid="progress-circulation"] [data-testid="progress-count"]').text()).toBe('2 de 8 moedas')
+    // Only there, beside the countries' catalogue: not in the whole collection's tab nor in the banknotes'.
+    expect(wrapper.findAll('[data-testid="stats-progress"]')).toHaveLength(1)
+    const row = wrapper.get('#overview-panel-coins [data-testid="composition-leaders-row"]').element
+    expect(row.children[0]?.querySelector('[data-testid="stats-leaders"]')).not.toBeNull()
+    expect(row.children[1]).toBe(progress.element)
+    // The decades fill the column under the countries.
+    const column = row.children[0]!
+    expect([...column.children].map((part) => part.getAttribute('data-testid'))).toEqual(['stats-leaders', 'stats-decades'])
+    expect(wrapper.findAll('#overview-panel-coins [data-testid="stats-decades"]')).toHaveLength(1)
+  })
+
+  it('starts each tab with shortcuts to its parts, each taking there', async () => {
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const jumps = (panel: string) => wrapper.findAll(`#overview-panel-${panel} [data-testid="stats-jumps"] button`).map((button) => button.text())
+    // Not to the distribution, highlights and condition, just under them.
+    // One for the countries' catalogue and the progress beside it.
+    expect(jumps('coins')).toEqual(['Metais e materiais', 'Conclusão', 'Décadas', 'Sistemas monetários', 'Temas', 'Governantes'])
+    expect(jumps('all')).toEqual(['Décadas', 'Sistemas monetários', 'Temas', 'Governantes'])
+    // A short tab has none.
+    expect(jumps('banknotes')).toEqual([])
+    // At the top of the tab.
+    expect(wrapper.get('#overview-panel-coins').element.firstElementChild?.getAttribute('data-testid')).toBe('stats-jumps')
+
+    await wrapper.get('#overview-panel-coins [data-testid="jump-decades"]').trigger('click')
+    expect(scrollIntoView).toHaveBeenCalledTimes(1)
+    expect(scrollIntoView.mock.contexts[0]).toBe(wrapper.get('#overview-panel-coins [data-testid="stats-decades"]').element)
+  })
+
+  it('leaves the progress out without the catalogue', async () => {
+    mocks.getCoinCatalogueCountries.mockRejectedValue(new Error('offline'))
+    const wrapper = mountPage()
+    await flushPromises()
+    expect(wrapper.find('[data-testid="stats-progress"]').exists()).toBe(false)
+    // The rest of the overview is there.
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
   })
 
   it('keeps the tab chosen for the next visit', async () => {
@@ -222,6 +339,13 @@ describe('CollectionOverviewTabs', () => {
     expect(conservation('banknotes').get('[data-testid="conservation-ungraded"]').text()).toContain('5 peças sem estado registado')
     // Each title has an id of its own.
     expect(new Set(wrapper.findAll('[data-testid="stats-conservation"] h2').map((title) => title.attributes('id'))).size).toBe(3)
+    // The highlights come before the condition; the coins' materials right after theirs, the banknotes' decades under theirs.
+    expect(conservation('coins').element.previousElementSibling?.querySelector('h2')?.textContent).toBe('Destaques das moedas')
+    expect(conservation('coins').element.nextElementSibling?.getAttribute('data-testid')).toBe('stats-metals')
+    expect(conservation('banknotes').element.previousElementSibling?.querySelector('h2')?.textContent).toBe('Destaques das notas')
+    const after = conservation('banknotes').element.nextElementSibling
+    expect(after?.getAttribute('data-testid')).toBe('composition-charts')
+    expect(after?.firstElementChild?.getAttribute('data-testid')).toBe('stats-decades')
 
     // The coins without a grade open in the coin gallery; the banknotes', in theirs.
     await conservation('coins').get('[data-testid="conservation-grade-now"]').trigger('click')

@@ -38,6 +38,13 @@ describe('CollectionContent grouping and list layout', () => {
     expect(sections[1]!.findAll('.card-stub').map((card) => card.text())).toEqual(['50 Escudos', '1 Escudo'])
   })
 
+  it('puts first the country of the coin the order chosen puts first', () => {
+    // The coins as the order chosen gives them (the dearest first): Portugal's group first.
+    const wrapper = mountContent({ groupBy: 'country', groupsFollowOrder: true })
+    expect(wrapper.findAll('h2').map((heading) => heading.text().replace(/\s+/g, ' '))).toEqual(['🇵🇹 Portugal 2 coins', '🇦🇴 Angola 1 coin'])
+    expect(wrapper.findAll('.card-stub').map((card) => card.text())).toEqual(['50 Escudos', '1 Escudo', '2.50 Escudos'])
+  })
+
   it("remembers the order it shows, for a coin's previous and next", () => {
     sessionStorage.clear()
     mountContent({ groupBy: 'country' })

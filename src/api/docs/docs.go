@@ -4071,7 +4071,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "The ECB's €2 commemorative coins of the latest year it lists, the collector coins the mints of Portugal (INCM), France (Monnaie de Paris) and Austria (Münze Österreich) sell, of the last twelve months and to come, and (once Numista has listed them) the commemoratives struck for circulation this year and last by the countries outside the euro (the United Kingdom, Switzerland, the United States, Canada, Australia and the others of the catalogue): upcoming first, then newest first. Each names its country and says whether a coin of the collection is it.",
+                "description": "The coins out in the last twelve months and those due in the next three: the ECB's €2 commemorative coins of the latest year it lists, the collector coins the mints of Portugal (INCM), France (Monnaie de Paris) and Austria (Münze Österreich) sell (of a coin they date by its year only, this year's on), and (once Numista has listed them) the commemoratives struck for circulation this year and last by the countries outside the euro (the United Kingdom, Switzerland, the United States, Canada, Australia and the others of the catalogue): upcoming first, then newest first. Each names its country and says whether a coin of the collection is it.",
                 "produces": [
                     "application/json"
                 ],
@@ -4496,7 +4496,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Performs a bulk action on selected coins: set (add them to a set), delete, export, grade (give them one grade: UNC, AU, XF, VF, F, VG, G, BNC, PRF or P, \"\" for none), theme (one of Admin › Propriedades' themes, \"\" for none), rarity (common, uncommon, scarce, rare, very_rare or extremely_rare, \"\" for none), presentation (loose, coincard, capsule, flip, proof_set, blister or slab, \"\" for none), monetarySystem (as a coin stores it, \"Escudo (1911-2001)\", at most 120 characters; \"\" for none) or trade (\"true\" offers the collection's ones to trade, all their copies on the trade list; \"false\" stops offering them). With an undoKey, the set and value actions answer undoable: true when the change can be undone with POST /coins/bulk/undo (for 10 minutes, while it is the user's last bulk change).",
+                "description": "Performs a bulk action on selected coins: set (add them to a set), delete, export, grade (give them one grade: UNC, AU, XF, VF, F, VG, G, BNC, PRF or P, \"\" for none), theme (one of Admin › Propriedades' themes, \"\" for none), rarity (common, uncommon, scarce, rare, very_rare or extremely_rare, \"\" for none), presentation (loose, coincard, capsule, flip, proof_set, blister or slab, \"\" for none), monetarySystem (as a coin stores it, \"Escudo (1911-2001)\", at most 120 characters; \"\" for none), mint (as a coin stores it, \"Imprensa Nacional - Casa da Moeda\", at most 200 characters, each coin linked to the mint location it names; \"\" for none) or trade (\"true\" offers the collection's ones to trade, all their copies on the trade list; \"false\" stops offering them). With an undoKey, the set and value actions answer undoable: true when the change can be undone with POST /coins/bulk/undo (for 10 minutes, while it is the user's last bulk change).",
                 "consumes": [
                     "application/json"
                 ],
@@ -4542,7 +4542,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Puts back what the user's last bulk change (a set or value action sent with this undoKey) replaced: the coins' grades, themes, rarities, presentations, monetary systems or trade-list places, or takes them out of the set they were added to. Only the last change, within 10 minutes, once; 410 when it is no longer there.",
+                "description": "Puts back what the user's last bulk change (a set or value action sent with this undoKey) replaced: the coins' grades, themes, rarities, presentations, monetary systems, mints or trade-list places, or takes them out of the set they were added to. Only the last change, within 10 minutes, once; 410 when it is no longer there.",
                 "consumes": [
                     "application/json"
                 ],
@@ -5421,6 +5421,37 @@ const docTemplate = `{
                                     "type": "string"
                                 }
                             }
+                        }
+                    }
+                }
+            }
+        },
+        "/coins/mint-suggestions": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Proposes a mint for each collection coin (not a banknote, nor the wishlist) with none, from what the app keeps of its Numista type (no Numista request is made): the mint every issue of the coin's year names, by its mint mark (\"INCM\"; \"B\" on a Swiss coin; the initials of one of the type's mints, \"FM\") or in Numista's note on it (source issues), or else the type's only mint (source type). A year with an issue that names no mint, or another, says nothing. The mint is written the way the collection writes it; onMap tells whether it is on the map of mints. Nothing is saved: apply them with the mint bulk action.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Coins"
+                ],
+                "summary": "Suggest mints",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.MintSuggestionsResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
                         }
                     }
                 }
@@ -12078,7 +12109,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns counts by category/material, total/average values, and wishlist count; the coins by decade of issue, and the gold and silver of the collection (fine, from the Numista types' composition, and gross).",
+                "description": "Returns counts by category/material, total/average values, and wishlist count; the coins by decade of issue, and the gold and silver of the collection (fine, from the Numista types' composition, and gross). With kind, the counts are only of the coins or of the banknotes (the gold and silver are always the whole collection's).",
                 "produces": [
                     "application/json"
                 ],
@@ -12086,11 +12117,29 @@ const docTemplate = `{
                     "Coins"
                 ],
                 "summary": "Get collection statistics",
+                "parameters": [
+                    {
+                        "enum": [
+                            "coin",
+                            "banknote"
+                        ],
+                        "type": "string",
+                        "description": "Only the coins or the banknotes",
+                        "name": "kind",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/handlers.StatsResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
                         }
                     },
                     "401": {
@@ -12128,6 +12177,16 @@ const docTemplate = `{
                         "description": "The heat map's rows",
                         "name": "by",
                         "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "coin",
+                            "banknote"
+                        ],
+                        "type": "string",
+                        "description": "Only the coins or the banknotes",
+                        "name": "kind",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -12138,6 +12197,12 @@ const docTemplate = `{
                             "items": {
                                 "$ref": "#/definitions/repository.DistributionCell"
                             }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
                         }
                     },
                     "401": {
@@ -12868,7 +12933,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "value": {
-                    "description": "Value is the grade, theme, rarity, presentation or monetary system of\nthose actions (\"\" takes it away), and \"true\" or \"false\" for the trade\naction.",
+                    "description": "Value is the grade, theme, rarity, presentation, monetary system or\nmint of those actions (\"\" takes it away), and \"true\" or \"false\" for the\ntrade action.",
                     "type": "string"
                 }
             }
@@ -14742,6 +14807,17 @@ const docTemplate = `{
                 "message": {
                     "type": "string",
                     "example": "Operation successful"
+                }
+            }
+        },
+        "handlers.MintSuggestionsResponse": {
+            "type": "object",
+            "properties": {
+                "suggestions": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/services.MintSuggestion"
+                    }
                 }
             }
         },
@@ -19175,6 +19251,10 @@ const docTemplate = `{
                     "description": "Title is what the coin shows: the ECB's feature (in English) or the\nmint's name for the design.",
                     "type": "string"
                 },
+                "titlePt": {
+                    "description": "TitlePT is the ECB's feature in Portuguese, when its Portuguese page\ngives it; the other sources have none.",
+                    "type": "string"
+                },
                 "to": {
                     "type": "string",
                     "example": "2025-12"
@@ -19221,7 +19301,7 @@ const docTemplate = `{
                     ]
                 },
                 "year": {
-                    "description": "Year is the year of the ECB's latest list. The €2 coins are those of\nits lists of this year and the last, and the mints' €2 coins of a\ncountry and year it does not list yet. The mints' collector coins are\nthose of the last twelve months (of this year for a mint that gives\nonly the year) and to come.",
+                    "description": "Year is the year of the ECB's latest list. The €2 coins are those of\nits lists (of this year and the last), and the mints' and Numista's\n€2 coins it does not list yet.",
                     "type": "integer"
                 }
             }
@@ -19732,6 +19812,55 @@ const docTemplate = `{
                 "unknownFineness": {
                     "description": "UnknownFineness counts the pieces whose fineness nobody says: their\nweight is in Gross, not in Fine.",
                     "type": "integer"
+                }
+            }
+        },
+        "services.MintSuggestion": {
+            "type": "object",
+            "properties": {
+                "coinId": {
+                    "type": "integer",
+                    "example": 1715
+                },
+                "country": {
+                    "type": "string",
+                    "example": "Portugal"
+                },
+                "denomination": {
+                    "type": "string",
+                    "example": "2 Euro"
+                },
+                "mark": {
+                    "description": "Mark is the mint mark the year's issues show, when they show one.",
+                    "type": "string",
+                    "example": "INCM"
+                },
+                "mint": {
+                    "description": "Mint is as the coin will store it: the way the collection writes it.",
+                    "type": "string",
+                    "example": "Imprensa Nacional - Casa da Moeda"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "2 euro 2021 – Presidência Portuguesa do Conselho da União Europeia"
+                },
+                "onMap": {
+                    "description": "OnMap tells whether the mint is on the map of mints.",
+                    "type": "boolean",
+                    "example": true
+                },
+                "source": {
+                    "description": "Source is what says it: every Numista issue of the coin's year names\nthat mint, by its mark or in Numista's note (\"issues\"), or the coin's\nNumista type was struck there only (\"type\").",
+                    "type": "string",
+                    "enum": [
+                        "issues",
+                        "type"
+                    ],
+                    "example": "issues"
+                },
+                "year": {
+                    "type": "integer",
+                    "example": 2021
                 }
             }
         },

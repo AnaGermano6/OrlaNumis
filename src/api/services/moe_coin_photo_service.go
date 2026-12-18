@@ -119,9 +119,12 @@ func (s *MoeCoinPhotoService) Country() string { return "Austria" }
 func (s *MoeCoinPhotoService) Source() string  { return models.CoinPhotoSourceMOE }
 func (s *MoeCoinPhotoService) Credit() string  { return "Münze Österreich" }
 
-// Thumbnail asks the site for its smaller copy of a photo.
+// Thumbnail asks the site for a smaller copy of a photo that is still sharp
+// on a card: a "product_full" photo's "medium" (768 pixels; it has no
+// "small", and its "product_preview" is 120 pixels, blurred there), a
+// "large" one's "small".
 func (s *MoeCoinPhotoService) Thumbnail(image string) string {
-	return strings.NewReplacer("/_aliases/product_full/", "/_aliases/product_preview/", "/_aliases/large/", "/_aliases/small/").Replace(image)
+	return strings.NewReplacer("/_aliases/product_full/", "/_aliases/medium/", "/_aliases/large/", "/_aliases/small/").Replace(image)
 }
 
 // Coins returns the catalogue's coins, reading the site at most once a week.

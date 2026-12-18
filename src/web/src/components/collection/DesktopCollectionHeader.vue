@@ -43,7 +43,7 @@
       <slot name="main" />
       <label v-if="userSets.length" class="flex min-w-0 flex-col gap-1">
         <span class="section-label mb-0">{{ t('collection.menu.set') }}</span>
-        <select :value="selectedSet" class="form-select h-10 w-full bg-card py-0 text-body transition-colors hover:border-border-accent" @change="$emit('update:selectedSet', ($event.target as HTMLSelectElement).value)">
+        <select :value="selectedSet" class="form-select h-10 w-full bg-card !py-0 text-body transition-colors hover:border-border-accent" @change="$emit('update:selectedSet', ($event.target as HTMLSelectElement).value)">
           <option value="">{{ t('collection.allSets') }}</option>
           <option v-for="set in userSets" :key="set.id" :value="String(set.id)">{{ set.name }}</option>
         </select>

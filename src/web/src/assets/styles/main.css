@@ -427,7 +427,13 @@
   }
 }
 
-/* Form elements */
+/* Form elements
+ *
+ * Outside any layer, so they win over Tailwind utilities: a field that needs
+ * other padding says it with `!` (`!py-0`). A list given its own height (the
+ * filters' h-10, the map's) takes `!py-0`, or Safari, with a minimum font size
+ * set, cuts its text in half.
+ */
 .form-group {
   margin-bottom: 1rem;
 }

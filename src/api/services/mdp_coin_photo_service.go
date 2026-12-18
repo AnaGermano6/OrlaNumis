@@ -32,7 +32,7 @@ const (
 	mdpSitemapLimit    = 32 << 20
 	mdpImageLimit      = 8 << 20
 	mdpTimeout         = 30 * time.Second
-	mdpCoinsCacheKey   = "mdp:coins:v4"
+	mdpCoinsCacheKey   = "mdp:coins:v5"
 	mdpCoinsCacheTTL   = 7 * 24 * time.Hour
 	mdpProductLimit    = 8 << 20
 	mdpProductCacheKey = "mdp:product:v1:"
@@ -367,8 +367,9 @@ type mdpSitemap struct {
 }
 
 var (
-	// "10eur", "50eu", "1-4eur" (¼ €), "5-000eur" (5,000 €).
-	mdpFaceValue = regexp.MustCompile(`(?:^|-)(?:(1)-(2|4)|(\d{1,2})-(\d{3})|(\d+))eu(?:r|ros?)?(?:-|$)`)
+	// "10eur", "50eu", "1-4eur" (¼ €), "5-000eur" (5,000 €), "1-500eur"; a
+	// number of the name before is not a thousand ("road-66-200eur" is 200 €).
+	mdpFaceValue = regexp.MustCompile(`(?:^|-)(?:(1)-(2|4)|(\d{1,2})-(000|500)|(\d+))eu(?:r|ros?)?(?:-|$)`)
 	mdpYear      = regexp.MustCompile(`(?:yeardate|millesime|year|vintage)-(\d{4})(?:-|$)`)
 	// A coin's slug ends with its year (and a number or market code, "-jp");
 	// an object holding a coin goes on ("…-yeardate-2017-steel-letter").

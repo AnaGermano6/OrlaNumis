@@ -3,7 +3,7 @@
   <div :class="stacked ? 'flex flex-col gap-3' : 'contents'">
     <label v-if="shows('main')" class="flex min-w-0 flex-col gap-1">
       <span class="section-label mb-0">{{ t('collection.view.groupBy') }}</span>
-      <select class="form-select h-10 w-full bg-card py-0 text-body" :value="groupBy" @change="$emit('update:groupBy', ($event.target as HTMLSelectElement).value as CoinGroupBy)">
+      <select class="form-select h-10 w-full bg-card !py-0 text-body" :value="groupBy" @change="$emit('update:groupBy', ($event.target as HTMLSelectElement).value as CoinGroupBy)">
         <option v-for="grouping in COIN_GROUPINGS" :key="grouping" :value="grouping">{{ groupingLabel(grouping) }}</option>
       </select>
     </label>
@@ -17,7 +17,7 @@
     <!-- The chosen country's periods, the most recent first. -->
     <label v-if="shows('more') && (periodOptions.length || period)" class="flex min-w-0 flex-col gap-1">
       <span class="section-label mb-0">{{ t('coinFields.period') }}</span>
-      <select class="form-select h-10 w-full bg-card py-0 text-body" :value="period" data-testid="period-filter" @change="$emit('update:period', ($event.target as HTMLSelectElement).value)">
+      <select class="form-select h-10 w-full bg-card !py-0 text-body" :value="period" data-testid="period-filter" @change="$emit('update:period', ($event.target as HTMLSelectElement).value)">
         <option value="">{{ t('collection.view.allPeriods') }}</option>
         <option v-for="option in periodOptions" :key="option.period" :value="option.period">{{ periodLabel(option) }} ({{ option.count }})</option>
       </select>
@@ -25,7 +25,7 @@
 
     <label v-if="shows('more') && (classifications.length || classification)" class="flex min-w-0 flex-col gap-1">
       <span class="section-label mb-0">{{ t('collection.view.classification') }}</span>
-      <select class="form-select h-10 w-full bg-card py-0 text-body" :value="classification" data-testid="classification-filter" @change="$emit('update:classification', ($event.target as HTMLSelectElement).value)">
+      <select class="form-select h-10 w-full bg-card !py-0 text-body" :value="classification" data-testid="classification-filter" @change="$emit('update:classification', ($event.target as HTMLSelectElement).value)">
         <option value="">{{ t('collection.view.allClassifications') }}</option>
         <option v-for="option in classifications" :key="option.key" :value="option.key">{{ classificationLabel(option) }} ({{ option.count }})</option>
       </select>
@@ -34,7 +34,7 @@
     <!-- The collection's themes, when a coin has one (or one is chosen, from the statistics). -->
     <label v-if="shows('more') && (themeOptions.length || theme)" class="flex min-w-0 flex-col gap-1">
       <span class="section-label mb-0">{{ t('coinFields.theme') }}</span>
-      <select class="form-select h-10 w-full bg-card py-0 text-body" :value="theme" data-testid="theme-filter" @change="$emit('update:theme', ($event.target as HTMLSelectElement).value)">
+      <select class="form-select h-10 w-full bg-card !py-0 text-body" :value="theme" data-testid="theme-filter" @change="$emit('update:theme', ($event.target as HTMLSelectElement).value)">
         <option value="">{{ t('collection.view.allThemes') }}</option>
         <option v-for="option in themeChoices" :key="option.theme" :value="option.theme">{{ themeLabel(option.theme) }}<template v-if="option.count"> ({{ option.count }})</template></option>
       </select>
@@ -43,7 +43,7 @@
     <!-- The collection's eras, when it has more than one (or one is chosen, from the statistics). -->
     <label v-if="shows('more') && showsEra() && (eraOptions.length > 1 || era)" class="flex min-w-0 flex-col gap-1">
       <span class="section-label mb-0">{{ t('coinFields.era') }}</span>
-      <select class="form-select h-10 w-full bg-card py-0 text-body" :value="era" data-testid="era-filter" @change="$emit('update:era', ($event.target as HTMLSelectElement).value)">
+      <select class="form-select h-10 w-full bg-card !py-0 text-body" :value="era" data-testid="era-filter" @change="$emit('update:era', ($event.target as HTMLSelectElement).value)">
         <option value="">{{ t('collection.view.allEras') }}</option>
         <option v-for="option in eraChoices" :key="option.era" :value="option.era">{{ eraLabel(option.era) }}<template v-if="option.count"> ({{ option.count }})</template></option>
       </select>
@@ -51,7 +51,7 @@
 
     <label v-if="shows('more')" class="flex min-w-0 flex-col gap-1">
       <span class="section-label mb-0">{{ t('coinFields.presentation') }}</span>
-      <select class="form-select h-10 w-full bg-card py-0 text-body" :value="presentation" @change="$emit('update:presentation', ($event.target as HTMLSelectElement).value)">
+      <select class="form-select h-10 w-full bg-card !py-0 text-body" :value="presentation" @change="$emit('update:presentation', ($event.target as HTMLSelectElement).value)">
         <option value="">{{ t('collection.view.allPresentations') }}</option>
         <option v-for="option in COIN_PRESENTATIONS" :key="option" :value="option">{{ presentationLabel(option) }}</option>
       </select>
@@ -59,7 +59,7 @@
 
     <label v-if="shows('more')" class="flex min-w-0 flex-col gap-1">
       <span class="section-label mb-0">{{ t('coinFields.rarity') }}</span>
-      <select class="form-select h-10 w-full bg-card py-0 text-body" :value="rarity" @change="$emit('update:rarity', ($event.target as HTMLSelectElement).value)">
+      <select class="form-select h-10 w-full bg-card !py-0 text-body" :value="rarity" @change="$emit('update:rarity', ($event.target as HTMLSelectElement).value)">
         <option value="">{{ t('collection.view.allRarities') }}</option>
         <option v-for="option in COIN_RARITIES" :key="option" :value="option">{{ rarityLabel(option) }}</option>
       </select>
