@@ -822,17 +822,23 @@ func (h *CoinHandler) Delete(c *gin.Context) {
 // Stats returns aggregate statistics for the authenticated user's collection.
 //
 //	@Summary		Get collection statistics
-//	@Description	Returns counts by category/material, total/average values, and wishlist count; the coins by decade of issue, and the gold and silver of the collection (fine, from the Numista types' composition, and gross).
+//	@Description	Returns counts by category/material, total/average values, and wishlist count; the coins by decade of issue, and the gold and silver of the collection (fine, from the Numista types' composition, and gross). With kind, the counts are only of the coins or of the banknotes (the gold and silver are always the whole collection's).
 //	@Tags			Coins
 //	@Produce		json
-//	@Success		200	{object}	StatsResponse
-//	@Failure		401	{object}	ErrorResponse
+//	@Param			kind	query		string	false	"Only the coins or the banknotes"	Enums(coin, banknote)
+//	@Success		200		{object}	StatsResponse
+//	@Failure		400		{object}	ErrorResponse
+//	@Failure		401		{object}	ErrorResponse
 //	@Security		BearerAuth
 //	@Router			/stats [get]
 func (h *CoinHandler) Stats(c *gin.Context) {
 	userID := c.GetUint("userId")
 
-	stats, err := h.repo.GetStats(userID)
+	kind, ok := statsKind(c)
+	if !ok {
+		return
+	}
+	stats, err := h.repo.GetStats(userID, kind)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch stats"})
 		return
@@ -873,23 +879,40 @@ func (h *CoinHandler) Stats(c *gin.Context) {
 //	@Description	Returns era × theme counts for the heat map visualization (the coins with an era and a theme), or with by=period each period of each country × theme (the coins with a period and a theme).
 //	@Tags			Coins
 //	@Produce		json
-//	@Param			by	query		string	false	"The heat map's rows"	Enums(era, period)	default(era)
-//	@Success		200	{array}		repository.DistributionCell
-//	@Failure		401	{object}	ErrorResponse
+//	@Param			by		query		string	false	"The heat map's rows"				Enums(era, period)	default(era)
+//	@Param			kind	query		string	false	"Only the coins or the banknotes"	Enums(coin, banknote)
+//	@Success		200		{array}		repository.DistributionCell
+//	@Failure		400		{object}	ErrorResponse
+//	@Failure		401		{object}	ErrorResponse
 //	@Security		BearerAuth
 //	@Router			/stats/distribution [get]
 func (h *CoinHandler) Distribution(c *gin.Context) {
 	userID := c.GetUint("userId")
+	kind, ok := statsKind(c)
+	if !ok {
+		return
+	}
 	get := h.repo.GetDistribution
 	if c.Query("by") == "period" {
 		get = h.repo.GetPeriodDistribution
 	}
-	cells, err := get(userID)
+	cells, err := get(userID, kind)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch distribution"})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"cells": cells})
+}
+
+// statsKind reads the statistics' kind ("coin", "banknote", or "" for every
+// item); another answers 400 and false.
+func statsKind(c *gin.Context) (string, bool) {
+	kind := c.Query("kind")
+	if kind != "" && !models.ValidCoinKind(kind) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "kind must be coin or banknote"})
+		return "", false
+	}
+	return kind, true
 }
 
 // Suggestions returns distinct values for autocomplete fields.

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"reflect"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -1005,7 +1006,7 @@ func TestCoinRepository_EraCountsAndFilter(t *testing.T) {
 		}
 	}
 
-	stats, err := repo.GetStats(1)
+	stats, err := repo.GetStats(1, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1050,7 +1051,7 @@ func TestCoinRepository_PeriodStatsAndDistribution(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	stats, err := repo.GetStats(1)
+	stats, err := repo.GetStats(1, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1062,7 +1063,7 @@ func TestCoinRepository_PeriodStatsAndDistribution(t *testing.T) {
 	if !reflect.DeepEqual(stats.ByPeriod, want) {
 		t.Fatalf("by period %+v, want %+v", stats.ByPeriod, want)
 	}
-	cells, err := repo.GetPeriodDistribution(1)
+	cells, err := repo.GetPeriodDistribution(1, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1072,6 +1073,62 @@ func TestCoinRepository_PeriodStatsAndDistribution(t *testing.T) {
 	}
 	if !reflect.DeepEqual(cells, wantCells) {
 		t.Fatalf("cells %+v, want %+v", cells, wantCells)
+	}
+}
+
+// The statistics and the heat map count every item, or only the coins or the banknotes.
+func TestCoinRepository_StatsOfOneKind(t *testing.T) {
+	db := setupTestDB(t)
+	repo := NewCoinRepository(db)
+	for _, coin := range []models.Coin{
+		{Name: "coin", UserID: 1, Kind: models.CoinKindCoin, Country: "Portugal", Period: "República Portuguesa 1910–1969", Theme: "Sport", Era: models.EraModern, Material: "Silver", MonetarySystem: "Escudo", Ruler: "Carmona"},
+		{Name: "coin 2", UserID: 1, Kind: models.CoinKindCoin, Country: "Portugal", Period: "República Portuguesa 1910–1969", Theme: "Sport", Era: models.EraModern, Material: "Silver"},
+		{Name: "note", UserID: 1, Kind: models.CoinKindBanknote, Country: "Portugal", Period: "República Portuguesa 1910–1969", Theme: "People", Era: models.EraModern, Material: "Paper", MonetarySystem: "Escudo", Ruler: "Carmona"},
+		{Name: "wished note", UserID: 1, Kind: models.CoinKindBanknote, IsWishlist: true},
+	} {
+		if err := db.Create(&coin).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tc := range []struct {
+		kind                    string
+		total, wishlist, period int64
+		themes, materials       []string
+	}{
+		{"", 3, 1, 3, []string{"Sport", "People"}, []string{"Paper", "Silver"}},
+		{models.CoinKindCoin, 2, 0, 2, []string{"Sport"}, []string{"Silver"}},
+		{models.CoinKindBanknote, 1, 1, 1, []string{"People"}, []string{"Paper"}},
+	} {
+		stats, err := repo.GetStats(1, tc.kind)
+		if err != nil {
+			t.Fatal(err)
+		}
+		themes, materials := []string{}, []string{}
+		for _, entry := range stats.ByTheme {
+			themes = append(themes, entry.Theme)
+		}
+		for _, entry := range stats.ByMaterial {
+			materials = append(materials, entry.Material)
+		}
+		slices.Sort(materials)
+		if stats.TotalCoins != tc.total || stats.TotalWishlist != tc.wishlist || len(stats.ByPeriod) != 1 || stats.ByPeriod[0].Count != tc.period ||
+			!slices.Equal(themes, tc.themes) || !slices.Equal(materials, tc.materials) {
+			t.Fatalf("kind %q: %d items, %d wished, periods %+v, themes %v, materials %v", tc.kind, stats.TotalCoins, stats.TotalWishlist, stats.ByPeriod, themes, materials)
+		}
+		if len(stats.ByEra) != 1 || stats.ByEra[0].Count != tc.total || len(stats.Rulers) != 1 || len(stats.ByMonetarySystem) != 1 {
+			t.Fatalf("kind %q: eras %+v, rulers %+v, systems %+v", tc.kind, stats.ByEra, stats.Rulers, stats.ByMonetarySystem)
+		}
+		cells, err := repo.GetPeriodDistribution(1, tc.kind)
+		if err != nil {
+			t.Fatal(err)
+		}
+		eraCells, err := repo.GetDistribution(1, tc.kind)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(cells) != len(tc.themes) || len(eraCells) != len(tc.themes) {
+			t.Fatalf("kind %q: heat map %+v, by era %+v", tc.kind, cells, eraCells)
+		}
 	}
 }
 
@@ -1121,5 +1178,36 @@ func TestCoinRepository_TradeList(t *testing.T) {
 	shared, err := repo.ShareListCoins(1, false)
 	if err != nil || len(shared) != 2 {
 		t.Errorf("shared trade list = %d, %v", len(shared), err)
+	}
+}
+
+func TestCoinRepository_List_ValueSortPutsCoinsWithoutAValueLast(t *testing.T) {
+	db := setupTestDB(t)
+	repo := NewCoinRepository(db)
+	for _, value := range []*float64{nil, ptrFloat(3), nil, ptrFloat(1), ptrFloat(3)} {
+		if err := repo.Create(&models.Coin{Name: "Coin", Category: models.CategoryModern, UserID: 1, CurrentValue: value}); err != nil {
+			t.Fatalf("Create failed: %v", err)
+		}
+	}
+	listIDs := func(order string, page int) []uint {
+		coins, _, err := repo.List(1, CoinListFilters{SortField: "current_value", SortOrder: order, Page: page, Limit: 2})
+		if err != nil {
+			t.Fatalf("List failed: %v", err)
+		}
+		ids := []uint{}
+		for _, c := range coins {
+			ids = append(ids, c.ID)
+		}
+		return ids
+	}
+	// The cheapest first, or the dearest; those without a value last, and
+	// coins of one value in one order from page to page.
+	asc := slices.Concat(listIDs("asc", 1), listIDs("asc", 2), listIDs("asc", 3))
+	if want := []uint{4, 2, 5, 1, 3}; !slices.Equal(asc, want) {
+		t.Errorf("asc = %v, want %v", asc, want)
+	}
+	desc := slices.Concat(listIDs("desc", 1), listIDs("desc", 2), listIDs("desc", 3))
+	if want := []uint{5, 2, 4, 3, 1}; !slices.Equal(desc, want) {
+		t.Errorf("desc = %v, want %v", desc, want)
 	}
 }

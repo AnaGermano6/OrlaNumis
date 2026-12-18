@@ -20,7 +20,7 @@
     </div>
     <div v-if="userSets.length" class="flex flex-col gap-[0.4rem]">
       <span class="section-label mb-0">{{ t('collection.menu.set') }}</span>
-      <select :value="selectedSet" @change="$emit('update:selectedSet', ($event.target as HTMLSelectElement).value)" class="form-select h-10 w-full bg-card py-0 text-body">
+      <select :value="selectedSet" @change="$emit('update:selectedSet', ($event.target as HTMLSelectElement).value)" class="form-select h-10 w-full bg-card !py-0 text-body">
         <option value="">{{ t('collection.allSets') }}</option>
         <option v-for="set in userSets" :key="set.id" :value="String(set.id)">{{ set.name }}</option>
       </select>

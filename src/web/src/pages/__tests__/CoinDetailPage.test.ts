@@ -167,6 +167,8 @@ describe('CoinDetailPage', () => {
       expect(facts).toEqual(['Material', 'Size', 'Condition'])
       expect(summary.get('[data-testid="coin-key-facts"]').text()).toContain('160 × 75.5 mm')
       expect(summary.findAll('[role="tab"]').map((tab) => tab.text())).toEqual(['Details', 'Inscription', 'History', 'Catalog References', 'Sets'])
+      // Its mark is a badge like the theme beside it: the same size, in capitals.
+      expect(wrapper.get('[data-testid="banknote-badge"]').classes()).toContain('badge')
     } finally {
       // The coin is shared with the other tests.
       Object.assign(coin, saved)
@@ -283,6 +285,10 @@ describe('CoinDetailPage', () => {
     const commemorative = mount(CoinDetailPage, { global: { stubs: pageStubs() } })
     await flushPromises()
     expect(commemorative.get('[data-testid="commemorative-badge"]').text()).toBe('Commemorative')
+    // Beside the coin's name, a badge like the banknote mark.
+    for (const badge of ['commemorative-badge', 'theme-badge']) {
+      expect(commemorative.get(`[data-testid="${badge}"]`).classes()).toContain('badge')
+    }
     commemorative.unmount()
 
     vi.mocked(getCoinStatus).mockResolvedValueOnce({ data: { current: true, commemorative: false } } as Awaited<ReturnType<typeof getCoinStatus>>)

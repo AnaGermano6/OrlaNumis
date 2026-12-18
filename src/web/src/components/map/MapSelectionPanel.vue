@@ -19,7 +19,7 @@
       <template v-if="coins.length">
         <label class="mb-3 flex items-center gap-2 whitespace-nowrap text-chip text-text-secondary">
           {{ t('map.country.sortBy') }}
-          <select v-model="sortBy" class="form-select h-[34px] bg-card text-body" style="width: auto" data-testid="map-sort">
+          <select v-model="sortBy" class="form-select min-h-[34px] bg-card !py-0 text-body" style="width: auto" data-testid="map-sort">
             <option value="year">{{ t('map.country.sortYear') }}</option>
             <option value="name">{{ t('map.country.sortName') }}</option>
             <option value="value">{{ t('map.country.sortValue') }}</option>

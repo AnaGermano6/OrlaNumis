@@ -66,7 +66,7 @@ func TestCoinThemesAndThemeFilter(t *testing.T) {
 		t.Fatalf("sport coins = %d %+v", list.Total, list.Coins)
 	}
 
-	stats, err := coinRepo.GetStats(1)
+	stats, err := coinRepo.GetStats(1, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +76,7 @@ func TestCoinThemesAndThemeFilter(t *testing.T) {
 	if !reflect.DeepEqual(stats.ByTheme, want) {
 		t.Fatalf("stats by theme = %+v, want %+v", stats.ByTheme, want)
 	}
-	cells, err := coinRepo.GetDistribution(1)
+	cells, err := coinRepo.GetDistribution(1, "")
 	if err != nil || len(cells) != 0 {
 		t.Fatalf("no coin has an era: %+v %v", cells, err)
 	}

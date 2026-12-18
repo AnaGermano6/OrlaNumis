@@ -53,6 +53,13 @@ type currencyCatalogue struct {
 	// allow, when set, keeps only the coins of the country's programmes of
 	// circulating commemoratives (the United States', Switzerland's).
 	allow func(title string, value float64, year int) bool
+	// newInBaseMetal: the country no longer puts its commemoratives into
+	// circulation, but strikes them in its coins' metal and face values,
+	// sold uncirculated (the United Kingdom since the Coronation's 50 pence,
+	// 2023: Numista calls each new one non-circulating). Among the new
+	// releases such a commemorative is one too, not in a precious metal; the
+	// catalogue keeps those struck for circulation.
+	newInBaseMetal bool
 	// numistaSays: the titles cannot tell a commemorative from a collector
 	// coin (France's, Italy's and the United Kingdom's silver coins say no
 	// metal), so a coin the titles keep enters only once Numista's details
@@ -107,7 +114,7 @@ var currencyCatalogues = func() []currencyCatalogue {
 			units: []currencyUnit{{`francs?`, 1}, {`centimes?`, 0.01}}},
 		{country: "IT", currency: "ITL", issuer: "italie", from: 1958, to: 2001, max: 1000, numistaSays: true,
 			units: []currencyUnit{{`lire|lira`, 1}}},
-		{country: "GB", currency: "GBP", issuer: "royaume-uni", from: 1965, max: 2, numistaSays: true,
+		{country: "GB", currency: "GBP", issuer: "royaume-uni", from: 1965, max: 2, numistaSays: true, newInBaseMetal: true,
 			units: []currencyUnit{{`pounds?`, 1}, {`(?:new\s+)?(?:pence|penny)`, 0.01}, {`shillings?`, 0.05}, {`crowns?`, 0.25}}},
 		{country: "CH", currency: "CHF", issuer: "suisse", from: 1936, max: 5, allow: swissCommemorative,
 			units: []currencyUnit{{`francs?|franken`, 1}, {`rappen|centimes?`, 0.01}}},
@@ -338,7 +345,7 @@ const currencyDailyRequests = 50
 // start then reads them in the background (not again within a quarter of an
 // hour), after which version changes.
 func (s *CoinReleasesService) currencyCoins(ctx context.Context, start bool) (coins []CoinRelease, complete bool, version int) {
-	return s.currencyCoinsOf(start, func(currencyCatalogue) bool { return true })
+	return s.currencyCoinsOf(start, false, func(currencyCatalogue) bool { return true })
 }
 
 // recentCurrencyCoins lists, as currencyCoins, the commemoratives of this
@@ -346,7 +353,7 @@ func (s *CoinReleasesService) currencyCoins(ctx context.Context, start bool) (co
 // their currency), for the new releases.
 func (s *CoinReleasesService) recentCurrencyCoins(context.Context) []CoinRelease {
 	thisYear := s.now().Year()
-	all, _, _ := s.currencyCoinsOf(true, func(catalogue currencyCatalogue) bool { return catalogue.to == 0 })
+	all, _, _ := s.currencyCoinsOf(true, true, func(catalogue currencyCatalogue) bool { return catalogue.to == 0 })
 	current := s.now().Format("2006-01")
 	coins := []CoinRelease{}
 	for _, coin := range all {
@@ -358,14 +365,20 @@ func (s *CoinReleasesService) recentCurrencyCoins(context.Context) []CoinRelease
 	return coins
 }
 
-// currencyCoinsOf is currencyCoins of the catalogues wanted.
-func (s *CoinReleasesService) currencyCoinsOf(start bool, wanted func(currencyCatalogue) bool) (coins []CoinRelease, complete bool, version int) {
+// currencyCoinsOf is currencyCoins of the catalogues wanted; for the new
+// releases (recent), with the commemoratives of base metal of a country
+// that no longer puts them into circulation (newInBaseMetal).
+func (s *CoinReleasesService) currencyCoinsOf(start, recent bool, wanted func(currencyCatalogue) bool) (coins []CoinRelease, complete bool, version int) {
 	if s.numista == nil || !s.withCurrencies {
 		return nil, true, 0
 	}
 	thisYear := s.now().Year()
 	complete = true
 	seen := map[int]bool{}
+	// The new releases of base metal already listed, by what they are: Numista
+	// catalogues a design's coloured version, and the one its visitors strike,
+	// apart; they are one release, with the keys of each.
+	inBaseMetal := map[string]int{}
 	// Each catalogue read, whether it is still to be read (see currencyCataloguePending).
 	pending := map[string]bool{}
 	for _, catalogue := range currencyCatalogues {
@@ -393,7 +406,19 @@ func (s *CoinReleasesService) currencyCoinsOf(start bool, wanted func(currencyCa
 					complete, pending[key] = false, true
 					continue
 				}
-				if coin, ok := catalogue.release(item.ID, item.Title, item.MinYear, item.MaxYear, facts.Classification); ok {
+				coin, ok := catalogue.release(item.ID, item.Title, item.MinYear, item.MaxYear, facts.Classification)
+				if !ok && recent && known {
+					if coin, ok = catalogue.newReleaseInBaseMetal(item.ID, item.Title, item.MinYear, item.MaxYear, facts); ok {
+						same := fmt.Sprintf("%s|%s|%g|%s", coin.Country, strings.ToLower(coin.Title), coin.FaceValue, coin.From)
+						if at, listed := inBaseMetal[same]; listed {
+							seen[item.ID] = true
+							coins[at].Keys = append(coins[at].Keys, coin.Keys...)
+							continue
+						}
+						inBaseMetal[same] = len(coins)
+					}
+				}
+				if ok {
 					coin.ImageURL = numistaThumbnail(item)
 					seen[item.ID] = true
 					coins = append(coins, coin)
@@ -677,17 +702,21 @@ func (s *CoinReleasesService) loadCurrencyCatalogues(thisYear int) {
 
 var (
 	currencyTopic = regexp.MustCompile(`\(([^)]+)\)\s*$`)
-	// Trials, projects, pre-series, specimens, restrikes and medals were not
-	// issued: in the languages Numista's titles keep them in.
-	currencyNotIssued = regexp.MustCompile(`(?i)\b(pattern|ensaio|prova|essai|trial|pr[ée].?s[ée]rie|projet|specimen|sp[ée]cimen|uniface|[ée]preuve|prueba|probe|muster|restrike|refrappe|fantasy|m[ée]daille|mule)\b`)
+	// Trials, projects, pre-series, specimens, restrikes, medals and errors
+	// were not issued: in the languages Numista's titles keep them in.
+	currencyNotIssued = regexp.MustCompile(`(?i)\b(pattern|ensaio|prova|essai|trial|pr[ée].?s[ée]rie|projet|specimen|sp[ée]cimen|uniface|[ée]preuve|prueba|probe|muster|restrike|refrappe|fantasy|m[ée]daille|mule|error)\b`)
 	// A version in a precious metal, or struck as a proof or for sets, is a
 	// collector coin: in English, Portuguese, French, German, Italian and
 	// Spanish; and the abbreviations, in capitals.
 	currencyPrecious     = regexp.MustCompile(`(?i)\b(silver|gold|proof|pi[eé]d?fort|platinum|palladium|bullion|prata|ouro|argent|en\s+or|silber|argento|oro|plata|belle\s+[ée]preuve|fleur\s+de\s+coin|brilliant\s+uncirculated|polierte\s+platte|spiegelglanz)\b`)
 	currencyPreciousMark = regexp.MustCompile(`\b(BU|BE|PP|FDC)\b`)
 	// What the parentheses say of the design rather than of what it marks:
-	// a portrait, a type, a metal ("4th portrait; Brexit").
-	currencyDesignNote = regexp.MustCompile(`(?i)^\s*(\d+(st|nd|rd|th)\s+portrait|.*\btype\b.*|(non-)?magnetic|copper-nickel|cupronickel|nickel-brass)\s*$`)
+	// a portrait, a type, a metal ("4th portrait; Brexit"), or the Royal
+	// Mint's coins its visitors strike themselves ("Cluedo; Strike Your Own").
+	currencyDesignNote = regexp.MustCompile(`(?i)^\s*(\d+(st|nd|rd|th)\s+portrait|.*\btype\b.*|(non-)?magnetic|copper-nickel|cupronickel|nickel-brass|strike\s+your\s+own)\s*$`)
+	// The portrait a topic starts with ("1st Portrait - Matildas", Australia's):
+	// not what it marks, nor a series.
+	currencyPortraitFirst = regexp.MustCompile(`(?i)^\s*\d+(st|nd|rd|th)\s+portrait\s*[-–—]\s*`)
 )
 
 // faceValue reads a title's face value in the currency's main unit.
@@ -729,7 +758,7 @@ func currencyTopicName(title string) string {
 	}
 	parts := []string{}
 	for _, part := range strings.Split(topic[1], ";") {
-		if part = strings.TrimSpace(part); part != "" && !currencyDesignNote.MatchString(part) {
+		if part = strings.TrimSpace(currencyPortraitFirst.ReplaceAllString(part, "")); part != "" && !currencyDesignNote.MatchString(part) {
 			parts = append(parts, part)
 		}
 	}
@@ -774,6 +803,37 @@ func (c currencyCatalogue) release(id int, title string, minYear, maxYear *int, 
 	return CoinRelease{
 		Source:    CoinReleaseSourceNumista,
 		Kind:      CoinReleaseKindCommemorative,
+		Country:   c.country,
+		Title:     currencyTopicName(title),
+		FaceValue: value,
+		Currency:  c.currency,
+		PageURL:   fmt.Sprintf("https://en.numista.com/catalogue/pieces%d.html", id),
+		From:      fmt.Sprintf("%04d-01", *minYear),
+		To:        fmt.Sprintf("%04d-12", *minYear),
+		Keys:      []string{numistaReleaseKey(id)},
+	}, true
+}
+
+// preciousComposition is a metal a commemorative of base metal is not:
+// Numista's composition, in English or Portuguese.
+var preciousComposition = regexp.MustCompile(`(?i)\b(silver|gold|platinum|palladium|prata|ouro|platina|pal[áa]dio)\b`)
+
+// newReleaseInBaseMetal describes, for the new releases, a type of a
+// country that no longer puts its commemoratives into circulation
+// (newInBaseMetal) as one of them: a candidate by its title (the face value
+// of its coins, what it marks, no proof nor precious version) that Numista
+// calls non-circulating and says is of a base metal ("Copper-nickel", the
+// 2 pounds' "Bimetallic"). It is a collector coin, sold uncirculated.
+func (c currencyCatalogue) newReleaseInBaseMetal(id int, title string, minYear, maxYear *int, facts NumistaTypeFacts) (CoinRelease, bool) {
+	composition := strings.TrimSpace(facts.Composition)
+	if !c.newInBaseMetal || !c.candidate(title, minYear, maxYear) || !classCollector.MatchString(facts.Classification) ||
+		composition == "" || preciousComposition.MatchString(composition) {
+		return CoinRelease{}, false
+	}
+	value, _ := c.faceValue(title)
+	return CoinRelease{
+		Source:    CoinReleaseSourceNumista,
+		Kind:      CoinReleaseKindCollector,
 		Country:   c.country,
 		Title:     currencyTopicName(title),
 		FaceValue: value,

@@ -11,7 +11,6 @@ const messages: Messages['collection'] = {
     priceHighLow: 'Preço: mais alto → mais baixo',
     priceLowHigh: 'Preço: mais baixo → mais alto',
     random: 'Aleatório',
-    needsAttention: 'Requer atenção',
   },
   menu: {
     selection: 'Seleção',
@@ -52,9 +51,6 @@ const messages: Messages['collection'] = {
   },
   needsAttention: {
     title: 'Requer atenção',
-    allHealthy: 'Todas as moedas estão em bom estado',
-    coinNumber: 'Moeda n.º {id}',
-    issues: { one: '{count} problema', other: '{count} problemas' },
     actions: {
       edit: 'Editar',
       upload: 'Carregar',

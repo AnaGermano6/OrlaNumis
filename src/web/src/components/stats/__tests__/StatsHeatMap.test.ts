@@ -4,9 +4,14 @@ import StatsHeatMap from '@/components/stats/StatsHeatMap.vue'
 
 const mockGetDistribution = vi.fn()
 const mockOpenGallery = vi.fn()
+const mockOpenBanknotes = vi.fn()
 
 vi.mock('@/api/client', () => ({
-  getDistribution: (by?: string) => mockGetDistribution(by),
+  getDistribution: (by?: string, kind?: string) => (kind ? mockGetDistribution(by, kind) : mockGetDistribution(by)),
+}))
+
+vi.mock('@/composables/useOpenBanknotes', () => ({
+  useOpenBanknotes: () => mockOpenBanknotes,
 }))
 
 vi.mock('@/composables/useOpenGallery', () => ({
@@ -21,6 +26,7 @@ describe('StatsHeatMap', () => {
   beforeEach(() => {
     mockGetDistribution.mockReset()
     mockOpenGallery.mockReset()
+    mockOpenBanknotes.mockReset()
     mockGetDistribution.mockResolvedValue({
       data: {
         cells: [
@@ -57,6 +63,16 @@ describe('StatsHeatMap', () => {
     await wrapper.find('[title="modern / Sport: 3 coins"]').trigger('click')
 
     expect(mockOpenGallery).toHaveBeenCalledWith({ era: 'modern', theme: 'Sport' })
+  })
+
+  it('counts only the banknotes when asked, and opens their gallery', async () => {
+    const wrapper = mount(StatsHeatMap, { props: { kind: 'banknote' } })
+    await flushPromises()
+
+    expect(mockGetDistribution).toHaveBeenCalledWith('era', 'banknote')
+    await wrapper.find('[title="modern / Sport: 3 coins"]').trigger('click')
+    expect(mockOpenBanknotes).toHaveBeenCalledWith({ era: 'modern', theme: 'Sport' })
+    expect(mockOpenGallery).not.toHaveBeenCalled()
   })
 
   it('does not navigate when an empty heatmap cell is clicked', async () => {

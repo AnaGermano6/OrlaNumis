@@ -10,12 +10,8 @@ const messages: Messages['stats'] = {
     byTheme: 'Por tema',
     byMonetarySystem: 'Por sistema monetário',
     otherMonetarySystems: { one: 'Outro sistema', other: 'Outros {count} sistemas' },
-    byMaterial: 'Por material',
-    byGrade: 'Por grau',
-    priceRanges: 'Distribuição por intervalo de preço',
   },
   healthIntro: 'Acompanhe a completude e a qualidade dos dados da sua coleção.',
-  collectionStats: 'Estatísticas da coleção',
   value: {
     roi: 'ROI',
     timeframeAll: 'Tudo',
@@ -41,6 +37,7 @@ const messages: Messages['stats'] = {
     allMissing: 'Tudo o que falta',
     themeHint: 'Em «Completar dados», no fim desta página, a app sugere um tema a muitas de uma vez, pelo nome.',
     monetarySystemHint: 'Em «Completar dados», no fim desta página, a app sugere o sistema monetário a muitas de uma vez, pelo Numista ou pelo país e ano.',
+    mintHint: 'Em «Completar dados», no fim desta página, a app sugere a casa da moeda das que o Numista diz com certeza, pela marca do ano ou pelo tipo.',
     review: 'Modo de revisão rápida',
     reviewExit: 'Ver a lista',
     reviewPosition: '{index} de {total}',
@@ -84,6 +81,8 @@ const messages: Messages['stats'] = {
   periods: {
     hint: 'Os períodos de cada país, como o uCoin os divide. Clique num para ver as suas moedas.',
     open: 'Ver as moedas de {period}',
+    hintBanknotes: 'Os períodos de cada país, como o uCoin os divide. Clique num para ver as suas notas.',
+    openBanknotes: 'Ver as notas de {period}',
     showAll: { one: 'Ver mais {count} período', other: 'Ver mais {count} períodos' },
   },
   heatMap: {
@@ -93,9 +92,17 @@ const messages: Messages['stats'] = {
     cell: '{era} / {theme}: {count} moedas',
     empty: 'Adicione moedas com época e tema para ver a distribuição.',
   },
-  summary: {
-    coinsOwned: 'Moedas na posse',
-    onWishlist: 'Na lista de desejos',
+  jump: {
+    label: 'Partes do separador',
+    completion: 'Conclusão',
+    decades: 'Décadas',
+    systems: 'Sistemas monetários',
+    themes: 'Temas',
+    eras: 'Épocas',
+    periods: 'Períodos',
+    rulers: 'Governantes',
+    heatMap: 'Mapa de calor',
+    metals: 'Metais e materiais',
   },
   progress: {
     title: 'Progresso de conclusão',
@@ -103,6 +110,7 @@ const messages: Messages['stats'] = {
     commemoratives: 'Moedas de 2 € comemorativas',
     count: '{owned} de {total} moedas',
     circulation: 'Moedas correntes',
+    circulationOwned: 'Moedas correntes dos países da coleção',
     ringLabel: '{name}: {percent} — abrir o catálogo',
     country: 'País dos gráficos',
     none: 'Nenhuma moeda deste país.',
@@ -119,7 +127,7 @@ const messages: Messages['stats'] = {
   leaders: {
     title: 'Liderança de conclusão por país',
     count: '{percent} ({owned}/{total})',
-    escudos: '{country} (escudos)',
+    inCurrency: '{country} · {currency}',
     open: 'Abrir no catálogo',
   },
   metals: {
@@ -162,11 +170,8 @@ const messages: Messages['stats'] = {
     showAll: 'Ver todos os {count} governantes',
     showLess: 'Mostrar menos',
     open: 'Ver as moedas de {ruler} na galeria',
+    openBanknotes: 'Ver as notas de {ruler} na galeria',
     none: 'Nenhum governante deste tipo.',
-  },
-  priceRanges: {
-    under: 'Menos de {amount}',
-    over: '{amount} ou mais',
   },
   themeSuggestions: {
     intro: 'Um tema proposto para cada moeda ou nota que não tem, pelas palavras do seu nome (por exemplo «Jogos Olímpicos» dá Desporto). Confirme ou corrija e aplique; nada é gravado antes.',
@@ -199,8 +204,10 @@ const messages: Messages['stats'] = {
     tabs: 'O que completar',
     themes: 'Temas',
     monetarySystems: 'Sistemas monetários',
+    mints: 'Casas da moeda',
     suggestThemes: 'Sugerir temas',
     suggestMonetarySystems: 'Sugerir sistemas monetários',
+    suggestMints: 'Sugerir casas da moeda',
   },
   monetarySystemSuggestions: {
     intro: 'Um sistema monetário proposto para cada moeda ou nota que não tem. Confirme e aplique; nada é gravado antes.',
@@ -216,6 +223,24 @@ const messages: Messages['stats'] = {
     loadFailed: 'Não foi possível sugerir sistemas monetários.',
     emptyTitle: 'Nada a sugerir',
     emptyBody: 'As moedas e notas sem sistema monetário não estão ligadas ao Numista nem têm país e ano que o digam. Pode escrevê-lo em cada uma.',
+  },
+  mintSuggestions: {
+    intro: 'Uma casa da moeda proposta para cada moeda que não tem, pelo que a app já guardou do Numista. Confirme e aplique; nada é gravado antes.',
+    byIssues: 'Pela marca do ano',
+    byIssuesHint: 'Todas as emissões do Numista do ano da moeda dizem a mesma casa da moeda, pela marca ou numa nota. Não gasta pedidos ao Numista.',
+    byType: 'Pelo tipo do Numista',
+    byTypeHint: 'O tipo do Numista só foi cunhado nesta casa da moeda.',
+    filter: 'Casa da moeda sugerida',
+    allMints: 'Todas as casas da moeda ({count})',
+    mark: 'Marca {mark}',
+    offMap: 'Fora do mapa',
+    offMapHint: 'Esta casa da moeda ainda não está no mapa das casas da moeda.',
+    apply: { one: 'Aplicar 1 casa da moeda', other: 'Aplicar {count} casas da moeda' },
+    applied: { one: '1 casa da moeda aplicada', other: '{count} casas da moeda aplicadas' },
+    failed: 'Não foi possível aplicar as casas da moeda. Tente de novo.',
+    loadFailed: 'Não foi possível sugerir casas da moeda.',
+    emptyTitle: 'Nada a sugerir',
+    emptyBody: 'As moedas sem casa da moeda não estão ligadas a um tipo do Numista, ou as emissões desse ano não dizem uma só (umas com marca, outras sem, ou de várias casas). Veja a marca em cada uma.',
   },
 }
 

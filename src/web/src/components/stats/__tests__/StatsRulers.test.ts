@@ -70,6 +70,17 @@ describe('StatsRulers', () => {
     expect(push).toHaveBeenCalledWith('/')
   })
 
+  it('opens the banknote gallery with those of a ruler when only the banknotes are counted', async () => {
+    const store = useCoinsStore()
+    const wrapper = mount(StatsRulers, { props: { rulers: RULERS, total: 476, gallery: 'banknotes' } })
+
+    expect(wrapper.findAll('li')[4]!.get('button').attributes('title')).toBe('Ver as notas de Segunda República (ES) na galeria')
+    await wrapper.findAll('li')[4]!.get('button').trigger('click')
+    expect(push).toHaveBeenCalledWith({ path: '/banknotes', query: { country: 'Espanha', search: 'Segunda República' } })
+    // The coin gallery's filters stay as they were.
+    expect(store.searchQuery).toBe('')
+  })
+
   it('says so when there is no ruler of a kind', async () => {
     const wrapper = mount(StatsRulers, { props: { rulers: [{ ruler: 'Terceira República', country: 'Portugal', count: 3 }], total: 3 } })
     await wrapper.get('[data-testid="rulers-kind-monarchs"]').trigger('click')

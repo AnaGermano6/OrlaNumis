@@ -40,8 +40,10 @@ const (
 	CoinReleaseGroupOthers = "others"
 	// The lists change a few times a month; they are read again after an hour.
 	coinReleasesLifetime = time.Hour
-	// A mint's coins of the last twelve months, and those to come.
-	mintReleaseWindowMonths = 12
+	// The new releases are the coins out in the last twelve months and those
+	// due in the next three (see releaseWindow).
+	releaseMonthsBack  = 12
+	releaseMonthsAhead = 3
 	// The catalogue of every coin is read again after six hours.
 	coinCatalogueLifetime = 6 * time.Hour
 	// The year's coins from Numista are read again (in the background)
@@ -70,6 +72,9 @@ type CoinRelease struct {
 	// Title is what the coin shows: the ECB's feature (in English) or the
 	// mint's name for the design.
 	Title string `json:"title"`
+	// TitlePT is the ECB's feature in Portuguese, when its Portuguese page
+	// gives it; the other sources have none.
+	TitlePT string `json:"titlePt,omitempty"`
 	// Variants are the finishes and metals a mint sells the design in ("BNC", "Prata Proof").
 	Variants []string `json:"variants,omitempty"`
 	// FaceValue is the lowest of the design's face values; FaceValues all of
@@ -116,15 +121,16 @@ type CoinRelease struct {
 }
 
 // CoinReleaseGroup is the €2 coins (source "ecb"), the mints' collector
-// coins, or the commemoratives of this year and the last of the countries
-// outside the euro (source "others", from Numista).
+// coins, or the commemoratives of the countries outside the euro (source
+// "others", from Numista): those out in the last twelve months and those
+// due in the next three; a coin known by its year only, of the ECB's lists
+// of this year and the last, a mint's from this year on, Numista's of this
+// year (the euro's) or of this year and the last (outside the euro).
 type CoinReleaseGroup struct {
 	Source string `json:"source" enums:"ecb,mints,others"`
 	// Year is the year of the ECB's latest list. The €2 coins are those of
-	// its lists of this year and the last, and the mints' €2 coins of a
-	// country and year it does not list yet. The mints' collector coins are
-	// those of the last twelve months (of this year for a mint that gives
-	// only the year) and to come.
+	// its lists (of this year and the last), and the mints' and Numista's
+	// €2 coins it does not list yet.
 	Year     int           `json:"year"`
 	Releases []CoinRelease `json:"releases"`
 }
@@ -169,6 +175,11 @@ type CoinReleasesService struct {
 	// The version of Numista's coins of the year the releases and the catalogue were built with.
 	groupsYearCoinsVersion    int
 	catalogueYearCoinsVersion int
+	// photoSources give Numista's new releases their mints' photos (the
+	// countries outside the euro, and those of the euro whose mint the app
+	// does not otherwise read); the version of them the releases were built with.
+	photoSources        []ReleasePhotoSource
+	groupsPhotosVersion int
 
 	// The coins of other currencies (see currencyCoins), when the catalogue
 	// has them: their searches read in the background; version counts the
@@ -224,6 +235,23 @@ func (s *CoinReleasesService) WithDailyShare(share func() int) *CoinReleasesServ
 	return s
 }
 
+// WithReleasePhotos shows the new releases outside the euro with their
+// mints' photos, read in the background: the Royal Mint's of the United
+// Kingdom's, the Royal Canadian Mint's of Canada's, the Bank of Russia's of
+// Russia's.
+func (s *CoinReleasesService) WithReleasePhotos(sources ...ReleasePhotoSource) *CoinReleasesService {
+	s.photoSources = append(s.photoSources, sources...)
+	return s
+}
+
+// cachedTypeFacts is what Numista's cached details say of a type.
+func (s *CoinReleasesService) cachedTypeFacts(typeID int) (NumistaTypeFacts, bool) {
+	if s.numista == nil {
+		return NumistaTypeFacts{}, false
+	}
+	return s.numista.CachedTypeFacts(typeID)
+}
+
 // WithLogger notes the searches of the year's coins Numista did not answer.
 func (s *CoinReleasesService) WithLogger(logger *Logger) *CoinReleasesService {
 	s.logger = logger
@@ -253,19 +281,38 @@ func (s *CoinReleasesService) releases(ctx context.Context, readYearCoins bool) 
 	defer s.mu.Unlock()
 	numistaTwoEuro, numistaCollector, version := s.numistaYearCoins(readYearCoins)
 	currencies := s.currencyCoinsVersion()
-	if s.groups == nil || s.now().Sub(s.loadedAt) >= coinReleasesLifetime || version != s.groupsYearCoinsVersion || currencies != s.groupsCurrencyVersion {
-		twoEuro, collector := withMintTwoEuroCoins(s.ecbReleases(ctx), s.mintReleases(ctx))
+	// Versions only grow: their sum changes when any does.
+	photos := 0
+	for _, source := range s.photoSources {
+		photos += source.PhotosVersion()
+	}
+	if s.groups == nil || s.now().Sub(s.loadedAt) >= coinReleasesLifetime || version != s.groupsYearCoinsVersion || currencies != s.groupsCurrencyVersion || photos != s.groupsPhotosVersion {
+		mints := s.mintReleases(ctx)
+		twoEuro, collector := withMintTwoEuroCoins(s.ecbReleases(ctx), mints)
 		twoEuro.Releases = withNumistaTwoEuroCoins(twoEuro.Releases, numistaTwoEuro)
-		sortReleases(twoEuro.Releases)
+		withMintTwoEuroPhotos(twoEuro.Releases, mintTwoEuroCoins(mints.Releases))
 		collector.Releases = s.withNumistaCollectorCoins(collector.Releases, numistaCollector)
+		// Numista's coins of the countries whose mint the app reads apart.
+		for _, source := range s.photoSources {
+			twoEuro.Releases = source.WithPhotos(twoEuro.Releases, s.cachedTypeFacts)
+			collector.Releases = source.WithPhotos(collector.Releases, s.cachedTypeFacts)
+		}
+		sortReleases(twoEuro.Releases)
 		sortReleases(collector.Releases)
 		groups := []CoinReleaseGroup{twoEuro, collector}
 		// The countries outside the euro, once Numista has listed theirs.
 		if others := s.recentCurrencyCoins(ctx); len(others) > 0 {
+			for _, source := range s.photoSources {
+				others = source.WithPhotos(others, s.cachedTypeFacts)
+			}
 			sortReleases(others)
 			groups = append(groups, CoinReleaseGroup{Source: CoinReleaseGroupOthers, Year: s.now().Year(), Releases: others})
 		}
-		s.groups, s.loadedAt, s.groupsYearCoinsVersion, s.groupsCurrencyVersion = groups, s.now(), version, currencies
+		since, until := releaseWindow(s.now())
+		for i := range groups {
+			groups[i].Releases = withinReleaseWindow(groups[i].Releases, since, until)
+		}
+		s.groups, s.loadedAt, s.groupsYearCoinsVersion, s.groupsCurrencyVersion, s.groupsPhotosVersion = groups, s.now(), version, currencies, photos
 	}
 	// Callers mark the coins they own: each gets its own copy.
 	groups := make([]CoinReleaseGroup, len(s.groups))
@@ -374,7 +421,35 @@ func (s *CoinReleasesService) Catalogue(ctx context.Context) []CoinRelease {
 	if s.catalogue == nil || s.now().Sub(s.catalogueLoadedAt) >= coinCatalogueLifetime || version != s.catalogueYearCoinsVersion || currencies != s.catalogueCurrencyVersion {
 		s.catalogue, s.catalogueLoadedAt, s.catalogueYearCoinsVersion = s.readCatalogue(ctx, numista), s.now(), version
 	}
-	return append([]CoinRelease{}, s.catalogue...)
+	return s.withTwoEuroSourcePhotos(append([]CoinRelease{}, s.catalogue...))
+}
+
+// withTwoEuroSourcePhotos gives Numista's €2 coins of coins (those the ECB
+// does not list yet) the photos the new releases give them (see
+// WithReleasePhotos): Belgium's NGI & Royal Observatory of 2026 has the
+// Royal Mint of Belgium's. The sources are read in the background, so the
+// photos come as they do.
+func (s *CoinReleasesService) withTwoEuroSourcePhotos(coins []CoinRelease) []CoinRelease {
+	at := []int{}
+	numista := []CoinRelease{}
+	for i, coin := range coins {
+		if coin.Source == CoinReleaseSourceNumista && isTwoEuroCoin(coin) {
+			at = append(at, i)
+			numista = append(numista, coin)
+		}
+	}
+	if len(numista) == 0 {
+		return coins
+	}
+	for _, source := range s.photoSources {
+		numista = source.WithPhotos(numista, s.cachedTypeFacts)
+	}
+	if len(numista) == len(at) {
+		for j, i := range at {
+			coins[i].ImageURL = numista[j].ImageURL
+		}
+	}
+	return coins
 }
 
 // CatalogueComplete tells whether the catalogue lists all its coins, once
@@ -407,6 +482,9 @@ func (s *CoinReleasesService) readCatalogue(ctx context.Context, numistaTwoEuro 
 		}
 	}
 	listed := ecbListedYears(coins)
+	// The mints' €2 coins of a country and year the ECB lists: their photos
+	// are those of Numista's it does not list yet.
+	mintTwoEuro := []CoinRelease{}
 	for _, mint := range s.mints {
 		mintCoins, err := mint.Coins(ctx)
 		if err != nil {
@@ -414,12 +492,14 @@ func (s *CoinReleasesService) readCatalogue(ctx context.Context, numistaTwoEuro 
 		}
 		for _, coin := range mintReleases(mintCoins, mint, now, false) {
 			if isMintTwoEuroCoin(coin) && listed[coin.Country+coin.From[:4]] {
+				mintTwoEuro = append(mintTwoEuro, coin)
 				continue
 			}
 			coins = append(coins, coin)
 		}
 	}
 	coins = withNumistaTwoEuroCoins(coins, numistaTwoEuro)
+	withMintTwoEuroPhotos(coins, mintTwoEuro)
 	escudos, complete := s.escudoCoins(ctx)
 	coins = append(coins, escudos...)
 	if complete {
@@ -604,23 +684,105 @@ func numistaCollectorRelease(item models.NumistaCatalogSearchItem, country strin
 
 // withNumistaTwoEuroCoins adds to coins Numista's €2 coins of the countries
 // and years coins has no €2 coin of (the ECB's list and the mints' have the
-// others, with their pictures).
+// others, with their pictures), and those of a country and year it has that
+// it does not list yet (see twoEuroCoinsNotListed).
 func withNumistaTwoEuroCoins(coins, numista []CoinRelease) []CoinRelease {
 	listed := map[string]bool{}
 	for _, coin := range coins {
-		if coin.FaceValue == 2 && coin.FaceValues == nil && coin.Currency == "" {
+		if isTwoEuroCoin(coin) {
 			listed[coin.Country+coin.From[:4]] = true
 		}
 	}
+	// Numista's coins of each country and year listed, in its order.
+	ofListed := map[string][]CoinRelease{}
+	order := []string{}
 	for _, coin := range numista {
-		if !listed[coin.Country+coin.From[:4]] {
+		key := coin.Country + coin.From[:4]
+		if !listed[key] {
 			coins = append(coins, coin)
-		} else {
-			// A mint's €2 coin that is one of Numista's is known by its type as well.
-			knownToMint(coins, coin)
+			continue
 		}
+		// A mint's €2 coin that is one of Numista's is known by its type as well.
+		knownToMint(coins, coin)
+		if ofListed[key] == nil {
+			order = append(order, key)
+		}
+		ofListed[key] = append(ofListed[key], coin)
+	}
+	for _, key := range order {
+		coins = append(coins, twoEuroCoinsNotListed(coins, ofListed[key])...)
 	}
 	return coins
+}
+
+// isTwoEuroCoin tells a €2 coin of the euro, of one face value.
+func isTwoEuroCoin(coin CoinRelease) bool {
+	return coin.FaceValue == 2 && coin.FaceValues == nil && coin.Currency == ""
+}
+
+// numistaTwoEuroVersion is a topic that is a version of a coin ("Hologram
+// Version", "coloured"), not a coin of its own.
+var numistaTwoEuroVersion = regexp.MustCompile(`(?i)\bversion\b|\bhologram|\bcolou?red\b`)
+
+// twoEuroCoinsNotListed are the €2 coins of a country and year from one
+// source (others, Numista's or a mint's) that coins, of the others
+// sources, lists but not each of them: those named like none of its coins
+// of that country and year (nor of the joint issues of the year), once each
+// of those is named like one of the source's — the lists agree on the coins
+// they share, and the others are new to it (Portugal's Calouste Gulbenkian
+// Foundation of 2026, after the ECB had listed its Rotary). A version of a
+// coin ("Hologram Version") or a coin of the country's usual series ("2
+// Euros - Guillaume V") is not one. Else none: no coin rather than one
+// listed twice.
+func twoEuroCoinsNotListed(coins, others []CoinRelease) []CoinRelease {
+	country, year, source := others[0].Country, others[0].From[:4], others[0].Source
+	listed, joint := []CoinRelease{}, []CoinRelease{}
+	for _, coin := range coins {
+		if !isTwoEuroCoin(coin) || coin.Source == source || coin.Source == CoinReleaseSourceNumista || coin.From[:4] != year {
+			continue
+		}
+		switch coin.Country {
+		case country:
+			listed = append(listed, coin)
+		case "":
+			joint = append(joint, coin)
+		}
+	}
+	named := make([]bool, len(listed))
+	extra := []CoinRelease{}
+	for _, coin := range others {
+		alike := false
+		for i, other := range listed {
+			if twoEuroNamedAlike(coin, other) {
+				named[i], alike = true, true
+			}
+		}
+		for _, other := range joint {
+			alike = alike || twoEuroNamedAlike(coin, other)
+		}
+		if !alike && !numistaTwoEuroVersion.MatchString(coin.Title) && !collectorEuroValue.MatchString(coin.Title) {
+			extra = append(extra, coin)
+		}
+	}
+	if slices.Contains(named, false) {
+		return nil
+	}
+	return extra
+}
+
+// twoEuroNamedAlike tells whether a source's coin and a listed one share
+// most of their distinctive words (of the shorter name), in its English or
+// Portuguese name: "Rotary" and "100 Years of Rotarians in Portugal".
+func twoEuroNamedAlike(coin, listed CoinRelease) bool {
+	words := topicWords(coin.Title)
+	for _, name := range []string{listed.Title, listed.TitlePT} {
+		other := topicWords(name)
+		shorter := min(len(words), len(other))
+		if shorter > 0 && wordOverlap(words, other, topicSimilarWords) >= (shorter+1)/2 {
+			return true
+		}
+	}
+	return false
 }
 
 // withNumistaCollectorCoins adds to coins Numista's collector coins of the
@@ -886,9 +1048,36 @@ func knownToMint(coins []CoinRelease, coin CoinRelease) bool {
 // knownToMintBy is knownToMint with the words each name is read as, and
 // when two words are alike.
 func knownToMintBy(coins []CoinRelease, coin CoinRelease, nameWords func(string) []string, similar func(a, b string) bool) bool {
+	best := mintCoinNamedAlike(coins, coin, nameWords, similar)
+	if best < 0 {
+		return false
+	}
+	coins[best].Keys = append(coins[best].Keys, coin.Keys...)
+	return true
+}
+
+// withMintTwoEuroPhotos gives Numista's €2 coins of coins the photo of their
+// mint's €2 coin (of mints) named alike (see knownToMint), and its keys:
+// Portugal's Calouste Gulbenkian Foundation of 2026, which the ECB does not
+// list yet, has the INCM's.
+func withMintTwoEuroPhotos(coins, mints []CoinRelease) {
+	for i := range coins {
+		if coins[i].Source != CoinReleaseSourceNumista || !isTwoEuroCoin(coins[i]) {
+			continue
+		}
+		if at := mintCoinNamedAlike(mints, coins[i], func(name string) []string { return uniqueStrings(mintWords(name)) }, mintSimilarWords); at >= 0 && mints[at].ImageURL != "" {
+			coins[i].ImageURL = mints[at].ImageURL
+			coins[i].Keys = append(coins[i].Keys, mints[at].Keys...)
+		}
+	}
+}
+
+// mintCoinNamedAlike is the index of the mint's coin of the coin's country,
+// year and face value named most like it (see knownToMint), or -1.
+func mintCoinNamedAlike(coins []CoinRelease, coin CoinRelease, nameWords func(string) []string, similar func(a, b string) bool) int {
 	words := nameWords(coin.Title)
 	if len(words) == 0 {
-		return false
+		return -1
 	}
 	// Of the mint's coins that share enough words, the one sharing most, and
 	// then naming least besides: "Superman" is "DC COMICS – Superman", not
@@ -909,11 +1098,7 @@ func knownToMintBy(coins []CoinRelease, coin CoinRelease, nameWords func(string)
 			best, bestOverlap, bestOthers = i, overlap, others
 		}
 	}
-	if best < 0 {
-		return false
-	}
-	coins[best].Keys = append(coins[best].Keys, coin.Keys...)
-	return true
+	return best
 }
 
 // wordOverlap counts the words of other found among words.
@@ -1158,6 +1343,7 @@ func ecbCatalogue(photos []EcbCoinPhoto, year int, now time.Time) []CoinRelease 
 			Kind:      CoinReleaseKindCommemorative,
 			Country:   country,
 			Title:     photo.Feature,
+			TitlePT:   photo.FeaturePT,
 			FaceValue: 2,
 			Metals:    []string{ReleaseMetalBase},
 			ImageURL:  photo.ImageURL,
@@ -1343,6 +1529,17 @@ func isMintTwoEuroCoin(coin CoinRelease) bool {
 	return coin.Source != CoinReleaseSourceECB && coin.FaceValue == 2 && coin.FaceValues == nil && coin.Currency == ""
 }
 
+// mintTwoEuroCoins are the mints' €2 coins of releases.
+func mintTwoEuroCoins(releases []CoinRelease) []CoinRelease {
+	coins := []CoinRelease{}
+	for _, coin := range releases {
+		if isMintTwoEuroCoin(coin) {
+			coins = append(coins, coin)
+		}
+	}
+	return coins
+}
+
 // ecbListedYears are the countries' years the ECB's €2 coins are of
 // ("PT2025"): a mint's €2 coin of one of them is one of those already.
 func ecbListedYears(coins []CoinRelease) map[string]bool {
@@ -1356,18 +1553,32 @@ func ecbListedYears(coins []CoinRelease) map[string]bool {
 }
 
 // withMintTwoEuroCoins moves the mints' €2 coins to the €2 coins: those of
-// a country and year the ECB does not list yet (its list has the others),
-// leaving the mints' collector coins.
+// a country and year the ECB does not list yet, and those of one it lists
+// that it does not list yet (see twoEuroCoinsNotListed; its list has the
+// others), leaving the mints' collector coins.
 func withMintTwoEuroCoins(twoEuro, mints CoinReleaseGroup) (CoinReleaseGroup, CoinReleaseGroup) {
 	listed := ecbListedYears(twoEuro.Releases)
 	collector := []CoinRelease{}
+	// The mint's €2 coins of each country and year the ECB lists, in its order.
+	ofListed := map[string][]CoinRelease{}
+	order := []string{}
 	for _, coin := range mints.Releases {
+		key := coin.Country + coin.From[:4]
 		switch {
 		case !isMintTwoEuroCoin(coin):
 			collector = append(collector, coin)
-		case !listed[coin.Country+coin.From[:4]]:
+		case !listed[key]:
 			twoEuro.Releases = append(twoEuro.Releases, coin)
+		default:
+			if ofListed[key] == nil {
+				order = append(order, key)
+			}
+			ofListed[key] = append(ofListed[key], coin)
 		}
+	}
+	// Of a country and year the ECB lists, those it does not list yet.
+	for _, key := range order {
+		twoEuro.Releases = append(twoEuro.Releases, twoEuroCoinsNotListed(twoEuro.Releases, ofListed[key])...)
 	}
 	mints.Releases = collector
 	sortReleases(twoEuro.Releases)
@@ -1402,6 +1613,7 @@ func ecbReleases(photos []EcbCoinPhoto, year int, now time.Time) []CoinRelease {
 			Kind:      CoinReleaseKindCommemorative,
 			Country:   ecbCountryCodes[photo.Country],
 			Title:     photo.Feature,
+			TitlePT:   photo.FeaturePT,
 			FaceValue: 2,
 			Metals:    []string{ReleaseMetalBase},
 			ImageURL:  photo.ImageURL,
@@ -1485,10 +1697,10 @@ var mintTitleVariant = regexp.MustCompile(`\(([^)]*)\)\s*$`)
 // mintReleases groups a design's finishes, metals and face values ("Rotary",
 // "Rotary (BNC)", "Rotary (Proof)"; the Year of the Goat in gold and silver)
 // into one release, of the month its first one went on sale. Recent only
-// lists the coins of the last twelve months and to come; a coin the mint
-// dates by its year only, from that year on.
+// lists the coins of the new releases' months (see releaseWindow); a coin
+// the mint dates by its year only, from that year on.
 func mintReleases(coins []mintCoin, mint MintReleaseSource, now time.Time, recent bool) []CoinRelease {
-	since := now.AddDate(0, -mintReleaseWindowMonths, 0).Format("2006-01")
+	since, until := releaseWindow(now)
 	current := now.Format("2006-01")
 	releases := []CoinRelease{}
 	designs := []mintReleaseDesign{}
@@ -1500,8 +1712,7 @@ func mintReleases(coins []mintCoin, mint MintReleaseSource, now time.Time, recen
 				continue
 			}
 			from, to = fmt.Sprintf("%04d-01", coin.Year), fmt.Sprintf("%04d-12", coin.Year)
-		}
-		if recent && to < since {
+		} else if recent && !inReleaseWindow(from, to, since, until) {
 			continue
 		}
 		title, variant := coin.Title, coin.Variant
@@ -1702,6 +1913,44 @@ func sortedFaceValues(values []float64) []float64 {
 // (all "YYYY-MM"): its period has not started, or, a month or a quarter long,
 // has not ended. A coin known by a longer period, such as its year, is out
 // once that period starts.
+// releaseWindow is the months of the new releases ("YYYY-MM"): from twelve
+// months back to three ahead ("2025-12" to "2027-03" in December 2026).
+func releaseWindow(now time.Time) (since, until string) {
+	month := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
+	return month.AddDate(0, -releaseMonthsBack, 0).Format("2006-01"), month.AddDate(0, releaseMonthsAhead, 0).Format("2006-01")
+}
+
+// inReleaseWindow tells whether a coin out from one month to another is out
+// in some month of the window.
+func inReleaseWindow(from, to, since, until string) bool {
+	return to >= since && from <= until
+}
+
+// withinReleaseWindow keeps the releases out in the window's months. A
+// coin known by its year only (January to December) stays as its list has
+// it: the ECB's of this year and the last, a mint's from this year on,
+// Numista's of this year (the euro's) or of this year and the last (the
+// countries outside the euro).
+func withinReleaseWindow(releases []CoinRelease, since, until string) []CoinRelease {
+	kept := []CoinRelease{}
+	for _, release := range releases {
+		to := release.To
+		if to == "" {
+			to = release.From
+		}
+		if releaseKnownByYear(release.From, to) || inReleaseWindow(release.From, to, since, until) {
+			kept = append(kept, release)
+		}
+	}
+	return kept
+}
+
+// releaseKnownByYear tells a coin known by its year only: out from its
+// year's January to its December.
+func releaseKnownByYear(from, to string) bool {
+	return len(from) == 7 && len(to) == 7 && from[:4] == to[:4] && from[5:] == "01" && to[5:] == "12"
+}
+
 func releaseUpcoming(from, to, current string) bool {
 	if current < from {
 		return true
@@ -1723,7 +1972,8 @@ func monthsBetween(from, to string) int {
 }
 
 // sortReleases puts the coins to come first, soonest first, then the newest,
-// a known month before a mere year, and those of one period by title.
+// a known month before a mere year; those of one period Numista's in its
+// order (see releaseNumistaOrder), the others by title.
 func sortReleases(releases []CoinRelease) {
 	sort.SliceStable(releases, func(i, j int) bool {
 		a, b := releases[i], releases[j]
@@ -1738,9 +1988,24 @@ func sortReleases(releases []CoinRelease) {
 		case a.To != b.To:
 			return a.To < b.To
 		}
-		// The same period: by title, a design's versions together.
+		// The same period. Numista's coins, of which only the year is known,
+		// in the order Numista catalogued them, the latest first: near enough
+		// the order they come out in, whatever their country; then the others
+		// by title, a design's versions together.
+		if ida, idb := releaseNumistaOrder(a), releaseNumistaOrder(b); ida != idb {
+			return ida > idb
+		}
 		return strings.ToLower(a.Title) < strings.ToLower(b.Title)
 	})
+}
+
+// releaseNumistaOrder is the Numista type of a coin of Numista's, which
+// grows as Numista catalogues coins; 0 for the other sources.
+func releaseNumistaOrder(release CoinRelease) int {
+	if release.Source != CoinReleaseSourceNumista {
+		return 0
+	}
+	return numistaPageTypeID(release.PageURL)
 }
 
 var (

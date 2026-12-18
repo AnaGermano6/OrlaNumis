@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { setLocale } from '@/i18n'
 import type { Coin } from '@/types'
-import { deriveCoinYear, groupCoins, monetarySystemShortName, presentationLabel, rarityFromMintage, rarityLabel } from '@/utils/coinAttributes'
+import { deriveCoinYear, groupCoins, groupsFollowSort, monetarySystemShortName, presentationLabel, rarityFromMintage, rarityLabel } from '@/utils/coinAttributes'
 
 function coin(id: number, fields: Partial<Coin>): Coin {
   return { id, name: `Coin ${id}`, ...fields } as Coin
@@ -71,6 +71,21 @@ describe('groupCoins', () => {
   it('groups by rarity and presentation in scale order', () => {
     expect(summary('rarity')).toEqual(['Common:2', 'Rare:1,4', 'No rarity:3,5'])
     expect(summary('presentation')).toEqual(['Loose:3', 'Coincard:1,4', 'No presentation:2,5'])
+  })
+
+  it('puts the groups in the order of their first coin when following the order chosen', () => {
+    const ordered = (by: Parameters<typeof groupCoins>[1]) =>
+      groupCoins(coins, by, true).map((group) => `${group.label}:${group.coins.map((item) => item.id).join(',')}`)
+    expect(ordered('country')).toEqual(['Portugal:1,5', 'Angola:2', 'No country:3', 'Éire:4'])
+    expect(ordered('year')).toEqual(['1968:1,4', '27 BC:2', '1953:3', 'No year:5'])
+    expect(ordered('period').map((label) => label.split(':')[1])).toEqual(['1,5', '2', '3', '4'])
+  })
+
+  it('follows the order chosen but in the gallery\'s own', () => {
+    expect(groupsFollowSort('updated_at_desc')).toBe(false)
+    for (const sort of ['created_at_desc', 'created_at_asc', 'current_value_desc', 'current_value_asc', 'random_desc']) {
+      expect(groupsFollowSort(sort)).toBe(true)
+    }
   })
 })
 

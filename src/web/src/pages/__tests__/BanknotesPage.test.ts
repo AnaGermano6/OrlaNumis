@@ -162,6 +162,22 @@ describe('BanknotesPage', () => {
     expect(mocks.replace).toHaveBeenLastCalledWith({ query: {} })
   })
 
+  it("shows only those of a period of a country, or a ruler's, when opened from the statistics", async () => {
+    mocks.route.query = { country: 'Portugal', period: 'República Portuguesa 1910–1969', search: 'Carmona' }
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(mocks.getCoins).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'banknote', country: 'Portugal', period: 'República Portuguesa 1910–1969', search: 'Carmona' }))
+    const chip = wrapper.get('[data-testid="banknotes-filter-period"]')
+    expect(chip.text()).toBe('República Portuguesa 1910–1969')
+
+    await chip.trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="banknotes-filter-period"]').exists()).toBe(false)
+    expect(mocks.getCoins).toHaveBeenLastCalledWith(expect.objectContaining({ country: 'Portugal', period: undefined }))
+    expect(mocks.replace).toHaveBeenLastCalledWith({ query: { country: 'Portugal', search: 'Carmona' } })
+  })
+
   it("says there is none yet, adding the first being the app's floating +", async () => {
     mocks.getCoins.mockResolvedValue({ data: { coins: [], total: 0 } })
     const wrapper = mountPage()
@@ -452,6 +468,27 @@ describe('BanknotesPage', () => {
     expect(headings()).toEqual(['Comum 2 notas', 'Escassa 1 nota'])
     // The banknotes are asked for once: grouping is done here.
     expect(mocks.getCoins).toHaveBeenCalledTimes(1)
+  })
+
+  it('puts first the group of the banknote the order chosen puts first, the groups in their own order otherwise', async () => {
+    const byUpdate = [banknote(1, '20 Escudos', 'Portugal'), banknote(2, '100 Kwanzas', 'Angola'), banknote(3, '5 Dólares', 'Estados Unidos')]
+    // The dearest first: the United States' and Portugal's before Angola's.
+    const byPrice = [banknote(3, '5 Dólares', 'Estados Unidos'), banknote(1, '20 Escudos', 'Portugal'), banknote(2, '100 Kwanzas', 'Angola')]
+    mocks.getCoins.mockImplementation(({ sort }: { sort: string }) =>
+      Promise.resolve({ data: { coins: sort === 'current_value' ? byPrice : byUpdate, total: 3 } }))
+    const wrapper = mountPage()
+    await flushPromises()
+    const headings = () => wrapper.findAll('[data-testid="banknotes-group"] h2').map((heading) => heading.text().replace(/\s+/g, ' '))
+    expect(headings()).toEqual(['🇦🇴 Angola 1 nota', '🇺🇸 Estados Unidos 1 nota', '🇵🇹 Portugal 1 nota'])
+
+    await wrapper.get('[data-testid="banknotes-sort"]').setValue('current_value_desc')
+    await flushPromises()
+    expect(mocks.getCoins).toHaveBeenLastCalledWith(expect.objectContaining({ sort: 'current_value', order: 'desc' }))
+    expect(headings()).toEqual(['🇺🇸 Estados Unidos 1 nota', '🇵🇹 Portugal 1 nota', '🇦🇴 Angola 1 nota'])
+
+    await wrapper.get('[data-testid="banknotes-sort"]').setValue('updated_at_desc')
+    await flushPromises()
+    expect(headings()).toEqual(['🇦🇴 Angola 1 nota', '🇺🇸 Estados Unidos 1 nota', '🇵🇹 Portugal 1 nota'])
   })
 
   it("filters by Numista's kind of banknote, offered only when Numista says one", async () => {

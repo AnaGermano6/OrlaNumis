@@ -1,23 +1,27 @@
 <template>
   <section v-if="bars.length" class="card flex flex-col" aria-labelledby="stats-decades-title" data-testid="stats-decades">
     <h2 id="stats-decades-title" class="mb-5 text-lg">{{ t('stats.decades.title') }}</h2>
-    <!-- As tall as the card beside it lets it be; every decade a scroll away, the latest first in view. -->
+    <!-- As wide as the card, and as tall as the card beside it lets it be (alone, a height of its own);
+         on a narrow screen every decade a scroll away, the latest first in view. The bars stand on the
+         bottom of their column (positioned, so they show however tall the column turns out), each with
+         its count over it; the top keeps room for the tallest one's. -->
     <div ref="scroller" class="flex min-h-44 flex-1 flex-col overflow-x-auto pb-2" data-testid="decades-scroller">
-      <ol class="m-0 flex w-max min-w-full flex-1 list-none items-end gap-2 p-0">
+      <ol class="m-0 flex min-h-32 w-max min-w-full flex-1 list-none gap-2 p-0">
         <li
           v-for="bar in bars"
           :key="bar.key"
-          class="flex h-full w-10 shrink-0 flex-col items-center justify-end gap-1"
+          class="relative min-w-10 flex-1"
+          :style="{ '--share': share(bar.count) }"
           :title="bar.hint"
           :data-testid="`decade-${bar.key}`"
         >
-          <span class="text-micro font-semibold text-text-secondary">{{ bar.count }}</span>
-          <span class="block w-full rounded-t-sm bg-gold" :style="{ height: `${Math.max(2, (bar.count / max) * 100)}%` }" aria-hidden="true" />
+          <span class="absolute inset-x-0 bottom-[calc((100%_-_1.25rem)_*_var(--share)_+_0.25rem)] text-center text-micro font-semibold text-text-secondary">{{ bar.count }}</span>
+          <span class="absolute inset-x-0 bottom-0 mx-auto block h-[calc((100%_-_1.25rem)_*_var(--share))] max-w-12 rounded-t-sm bg-gold" aria-hidden="true" />
           <span class="sr-only">{{ bar.hint }}</span>
         </li>
       </ol>
       <div class="mt-1.5 flex w-max min-w-full gap-2 border-t border-border-subtle pt-1.5 text-micro text-text-muted" aria-hidden="true">
-        <span v-for="bar in bars" :key="bar.key" class="w-10 shrink-0 text-center">{{ bar.label }}</span>
+        <span v-for="bar in bars" :key="bar.key" class="min-w-10 flex-1 text-center">{{ bar.label }}</span>
       </div>
     </div>
   </section>
@@ -49,6 +53,10 @@ const bars = computed(() => {
 })
 
 const max = computed(() => Math.max(1, ...bars.value.map((bar) => bar.count)))
+/** A bar's share of its column's height, below the room kept for the tallest one's count (at least a sliver). */
+function share(count: number): string {
+  return Math.max(0.02, count / max.value).toFixed(4)
+}
 
 const scroller = ref<HTMLElement | null>(null)
 // The latest decades first in view; the earlier ones a scroll away.

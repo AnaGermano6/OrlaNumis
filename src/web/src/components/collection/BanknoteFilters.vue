@@ -6,7 +6,7 @@
   >
     <label class="flex min-w-0 flex-col gap-1">
       <span class="section-label mb-0">{{ t('collection.menu.sort') }}</span>
-      <select :value="sortKey" class="form-select h-10 w-full bg-card py-0 text-body" data-testid="banknotes-sort" @change="$emit('update:sortKey', ($event.target as HTMLSelectElement).value)">
+      <select :value="sortKey" class="form-select h-10 w-full bg-card !py-0 text-body" data-testid="banknotes-sort" @change="$emit('update:sortKey', ($event.target as HTMLSelectElement).value)">
         <option value="updated_at_desc">{{ t('collection.sort.lastUpdated') }}</option>
         <option value="created_at_desc">{{ t('collection.sort.newest') }}</option>
         <option value="created_at_asc">{{ t('collection.sort.oldest') }}</option>
@@ -16,7 +16,7 @@
     </label>
     <label class="flex min-w-0 flex-col gap-1">
       <span class="section-label mb-0">{{ t('collection.view.groupBy') }}</span>
-      <select :value="groupBy" class="form-select h-10 w-full bg-card py-0 text-body" data-testid="banknotes-group-by" @change="$emit('update:groupBy', ($event.target as HTMLSelectElement).value as BanknoteGrouping)">
+      <select :value="groupBy" class="form-select h-10 w-full bg-card !py-0 text-body" data-testid="banknotes-group-by" @change="$emit('update:groupBy', ($event.target as HTMLSelectElement).value as BanknoteGrouping)">
         <option v-for="option in BANKNOTE_GROUPINGS" :key="option" :value="option">{{ t(GROUPING_LABELS[option]) }}</option>
       </select>
     </label>
@@ -27,7 +27,7 @@
     <!-- Numista's kinds of banknote in the collection, when it says any. -->
     <label v-if="showClassification" class="flex min-w-0 flex-col gap-1">
       <span class="section-label mb-0">{{ t('banknotes.classification') }}</span>
-      <select :value="classification" class="form-select h-10 w-full bg-card py-0 text-body" data-testid="banknotes-classification" @change="$emit('update:classification', ($event.target as HTMLSelectElement).value)">
+      <select :value="classification" class="form-select h-10 w-full bg-card !py-0 text-body" data-testid="banknotes-classification" @change="$emit('update:classification', ($event.target as HTMLSelectElement).value)">
         <option value="">{{ t('collection.view.allClassifications') }}</option>
         <option v-for="option in classifications" :key="option.key" :value="option.key">{{ collectionClassificationLabel(option) }} ({{ option.count }})</option>
       </select>
@@ -35,7 +35,7 @@
     <!-- The banknotes' themes, when one has a theme (or one is chosen, from the statistics). -->
     <label v-if="showTheme" class="flex min-w-0 flex-col gap-1">
       <span class="section-label mb-0">{{ t('coinFields.theme') }}</span>
-      <select :value="theme" class="form-select h-10 w-full bg-card py-0 text-body" data-testid="banknotes-theme" @change="$emit('update:theme', ($event.target as HTMLSelectElement).value)">
+      <select :value="theme" class="form-select h-10 w-full bg-card !py-0 text-body" data-testid="banknotes-theme" @change="$emit('update:theme', ($event.target as HTMLSelectElement).value)">
         <option value="">{{ t('collection.view.allThemes') }}</option>
         <option v-for="option in themeChoices" :key="option.theme" :value="option.theme">{{ themeLabel(option.theme) }}<template v-if="option.count"> ({{ option.count }})</template></option>
       </select>
@@ -43,7 +43,7 @@
     <!-- The banknotes' eras, when they have more than one (or one is chosen, from the statistics). -->
     <label v-if="showEra" class="flex min-w-0 flex-col gap-1">
       <span class="section-label mb-0">{{ t('coinFields.era') }}</span>
-      <select :value="era" class="form-select h-10 w-full bg-card py-0 text-body" data-testid="banknotes-era" @change="$emit('update:era', ($event.target as HTMLSelectElement).value)">
+      <select :value="era" class="form-select h-10 w-full bg-card !py-0 text-body" data-testid="banknotes-era" @change="$emit('update:era', ($event.target as HTMLSelectElement).value)">
         <option value="">{{ t('collection.view.allEras') }}</option>
         <option v-for="option in eraChoices" :key="option.era" :value="option.era">{{ eraLabel(option.era) }}<template v-if="option.count"> ({{ option.count }})</template></option>
       </select>

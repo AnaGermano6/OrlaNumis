@@ -1,8 +1,13 @@
 // Labels of the coins the ECB lists and the mints sell (new releases and the
 // catalogue of commemorative and collector coins).
 import type { CoinRelease } from '@/api/client'
-import { intlLocale, t, type MessageKey } from '@/i18n'
+import { intlLocale, locale, t, type MessageKey } from '@/i18n'
 import { numberFormat } from '@/utils/numberFormat'
+
+/** What a coin shows, in Portuguese when the ECB gives it so and the app speaks it. */
+export function releaseTitle(release: Pick<CoinRelease, 'title' | 'titlePt'>): string {
+  return locale.value === 'pt-PT' && release.titlePt ? release.titlePt : release.title
+}
 
 /** The country key of the euro area's joint issues. */
 export const JOINT_ISSUE = 'EU'
@@ -89,4 +94,58 @@ export function formatCount(value: number): string {
 export function isSpecialEdition(release: CoinRelease): boolean {
   const metals = release.metals ?? []
   return !!release.specialFinish || (metals.length > 0 && metals.every((metal) => metal === 'gold'))
+}
+
+/** A coin of the list, or a series of a country's coins shown as one. */
+export type ReleaseEntry =
+  | { kind: 'coin'; key: string; release: CoinRelease }
+  | { kind: 'series'; key: string; name: string; country: string; releases: CoinRelease[] }
+
+/**
+ * The series a coin's title names: what comes before " - " or " – "
+ * ("Astrological Signs - Pisces", "Lord of the Rings – Gollum"), what comes
+ * after " — " (the INCM's "Albarnaz — Faróis de Portugal"); else the title
+ * itself, a design in several metals or face values.
+ */
+export function releaseSeriesName(title: string): string {
+  const after = title.split(' — ')
+  if (after.length > 1) return after[after.length - 1]!.trim()
+  return title.split(/ [-–] /)[0]!.trim()
+}
+
+/**
+ * The coins in their order, a country's coins of one series together as one
+ * entry where it first comes (the latest); a series of a single coin is that coin.
+ */
+export function groupReleaseSeries(releases: CoinRelease[]): ReleaseEntry[] {
+  const series = new Map<string, CoinRelease[]>()
+  const keyOf = (release: CoinRelease) =>
+    `${release.country || JOINT_ISSUE}|${releaseSeriesName(releaseTitle(release)).toLocaleLowerCase().replace(/\s+/g, ' ')}`
+  for (const release of releases) {
+    const key = keyOf(release)
+    series.set(key, [...(series.get(key) ?? []), release])
+  }
+  const entries: ReleaseEntry[] = []
+  const placed = new Set<string>()
+  for (const release of releases) {
+    const key = keyOf(release)
+    const members = series.get(key)!
+    if (members.length === 1) {
+      entries.push({ kind: 'coin', key: `${release.source}|${release.imageUrl}|${release.pageUrl}`, release })
+    } else if (!placed.has(key)) {
+      placed.add(key)
+      entries.push({ kind: 'series', key, name: releaseSeriesName(releaseTitle(release)), country: release.country, releases: members })
+    }
+  }
+  return entries
+}
+
+/** A series' period: from its first coin's to its last's; years alone ("2025 – 2026") for coins known by the year. */
+export function releaseSeriesPeriod(releases: CoinRelease[]): string {
+  const dated = releases.filter((release) => release.from)
+  if (!dated.length) return ''
+  const from = dated.map((release) => release.from).sort()[0]!
+  const to = dated.map((release) => release.to || release.from).sort().at(-1)!
+  if (from.endsWith('-01') && to.endsWith('-12') && from.slice(0, 4) !== to.slice(0, 4)) return `${from.slice(0, 4)} – ${to.slice(0, 4)}`
+  return releasePeriod({ ...dated[0]!, from, to })
 }

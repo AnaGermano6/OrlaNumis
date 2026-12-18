@@ -22,14 +22,15 @@ describe('StatsCountryLeaders', () => {
       { country: 'PT', commemoratives: 40, collector: 10, ownedCommemoratives: 30, ownedCollector: 5 },
       { country: 'PT', currency: 'PTE', commemoratives: 100, collector: 100, ownedCommemoratives: 46, ownedCollector: 4 },
       { country: 'MT', commemoratives: 20, collector: 0, ownedCommemoratives: 0, ownedCollector: 0 },
+      { country: 'FR', currency: 'FRF', commemoratives: 20, collector: 0, ownedCommemoratives: 1, ownedCollector: 0 },
     ] }, global: { stubs } })
 
     const rows = wrapper.findAll('li')
     expect(rows.map((row) => row.findAll('a > span:first-child > span').map((part) => text(part.text())))).toEqual([
-      ['1.🇵🇹 Portugal', '70% (35/50)'], ['2.🇵🇹 Portugal (escudos)', '25% (50/200)'], ['3.🇫🇷 França', '10% (20/200)'],
+      ['1.🇵🇹 Portugal', '70% (35/50)'], ['2.🇵🇹 Portugal · Escudos', '25% (50/200)'], ['3.🇫🇷 França', '10% (20/200)'], ['4.🇫🇷 França · Francos', '5% (1/20)'],
     ])
     expect(rows.map((row) => row.get('a').attributes('href'))).toEqual([
-      '/sets/commemoratives?country=PT', '/sets/commemoratives?country=PT&currency=PTE', '/sets/commemoratives?country=FR',
+      '/sets/commemoratives?country=PT', '/sets/commemoratives?country=PT&currency=PTE', '/sets/commemoratives?country=FR', '/sets/commemoratives?country=FR&currency=FRF',
     ])
   })
 })
@@ -79,6 +80,9 @@ describe('StatsDecades', () => {
     const bars = wrapper.findAll('li')
     expect(bars.map((bar) => bar.attributes('title'))).toEqual(['Antes de 1900: 5', '1900–1909: 2', '1990–1999: 75'])
     expect(bars.map((bar) => bar.get('span').text())).toEqual(['5', '2', '75'])
+    // Each bar as tall as its share of the most, a sliver at least; the columns share the card's width.
+    expect(bars.map((bar) => (bar.element as HTMLElement).style.getPropertyValue('--share'))).toEqual(['0.0667', '0.0267', '1.0000'])
+    expect(bars.every((bar) => bar.classes('flex-1'))).toBe(true)
     // In a strip that scrolls, each decade written in full.
     expect(wrapper.get('[data-testid="decades-scroller"]').classes()).toContain('overflow-x-auto')
     expect(wrapper.text()).toContain('<1900')

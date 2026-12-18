@@ -1,9 +1,12 @@
 package services
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -197,6 +200,44 @@ func TestIsSpecialFinishCoin(t *testing.T) {
 	}
 }
 
+func TestWithMintTwoEuroCoins_TheCoinsTheEcbDoesNotListYet(t *testing.T) {
+	ecb := func(country, title, titlePT string) CoinRelease {
+		return CoinRelease{Source: CoinReleaseSourceECB, Country: country, Title: title, TitlePT: titlePT, FaceValue: 2, From: "2026-03", To: "2026-04"}
+	}
+	mint := func(source, country, title, from string) CoinRelease {
+		return CoinRelease{Source: source, Country: country, Title: title, FaceValue: 2, From: from, To: from, ImageURL: "https://mint/" + title + ".jpg", Keys: []string{"https://mint/" + title}}
+	}
+	twoEuro := CoinReleaseGroup{Source: CoinReleaseSourceECB, Year: 2026, Releases: []CoinRelease{
+		ecb("PT", "100 Years of Rotarians in Portugal", "Centenário dos rotários em Portugal"),
+		ecb("AT", "The 200th anniversary of the Vienna Philharmonic", ""),
+	}}
+	mints := CoinReleaseGroup{Source: CoinReleaseGroupMints, Year: 2026, Releases: []CoinRelease{
+		mint("incm", "PT", "Rotary", "2026-07"),
+		mint("incm", "PT", "70 Anos da Fundação Calouste Gulbenkian", "2026-10"),
+		// Named unlike the ECB's only Austrian coin, which none of the mint's is named like: it may be it.
+		mint("moe", "AT", "Wiener Philharmoniker", "2026-05"),
+	}}
+	twoEuro, _ = withMintTwoEuroCoins(twoEuro, mints)
+	titles := []string{}
+	for _, coin := range twoEuro.Releases {
+		titles = append(titles, coin.Title)
+	}
+	if got := strings.Join(titles, " | "); got != "70 Anos da Fundação Calouste Gulbenkian | 100 Years of Rotarians in Portugal | The 200th anniversary of the Vienna Philharmonic" {
+		t.Fatalf("€2 coins = %s", got)
+	}
+
+	// Numista's coin of the catalogue, the ECB not listing it yet, has the mint's photo.
+	coins := []CoinRelease{
+		{Source: CoinReleaseSourceNumista, Country: "PT", Title: "The Calouste Gulbenkian Foundation", FaceValue: 2, From: "2026-01", To: "2026-12", ImageURL: "numista", Keys: []string{"numista:605279"}},
+		{Source: CoinReleaseSourceNumista, Country: "LT", Title: "Kaunas", FaceValue: 2, From: "2026-01", To: "2026-12", ImageURL: "numista", Keys: []string{"numista:604219"}},
+	}
+	withMintTwoEuroPhotos(coins, mintTwoEuroCoins(mints.Releases))
+	if coins[0].ImageURL != "https://mint/70 Anos da Fundação Calouste Gulbenkian.jpg" || strings.Join(coins[0].Keys, " ") != "numista:605279 https://mint/70 Anos da Fundação Calouste Gulbenkian" ||
+		coins[1].ImageURL != "numista" || len(coins[1].Keys) != 1 {
+		t.Fatalf("photos = %+v", coins)
+	}
+}
+
 func TestWithMintTwoEuroCoins(t *testing.T) {
 	release := func(source, country, title, from string, values ...float64) CoinRelease {
 		coin := CoinRelease{Source: source, Country: country, Title: title, From: from, To: from, FaceValue: values[0]}
@@ -235,17 +276,35 @@ func TestWithMintTwoEuroCoins(t *testing.T) {
 	}
 }
 
-func TestCoinReleases_EcbListsOfThisYearAndTheLast(t *testing.T) {
-	ecb := newTestEcbService(t, ecbPagesByYear{2025: ecb2022Page(t), 2026: ecb2022Page(t)})
+// ecbPageOf is the ECB's page of 2022 as if of another year: its coins
+// issued in that year's months.
+func ecbPageOf(t *testing.T, year int) []byte {
+	t.Helper()
+	return bytes.ReplaceAll(ecb2022Page(t), []byte("2022"), []byte(strconv.Itoa(year)))
+}
+
+func TestCoinReleases_EcbListsOfTheLastTwelveMonths(t *testing.T) {
+	// On 10 October 2026: the coins out from October 2025 to January 2027.
+	ecb := newTestEcbService(t, ecbPagesByYear{2025: ecbPageOf(t, 2025), 2026: ecbPageOf(t, 2026)})
 	releases := NewCoinReleasesService(ecb)
 	releases.now = ecb.now
 	both := releases.Releases(context.Background())[0]
 
-	last := NewCoinReleasesService(newTestEcbService(t, ecbPagesByYear{2025: ecb2022Page(t)}))
-	last.now = ecb.now
-	one := last.Releases(context.Background())[0]
-	if both.Year != 2026 || one.Year != 2025 || len(one.Releases) == 0 || len(both.Releases) != 2*len(one.Releases) {
-		t.Fatalf("both lists: year %d, %d coins; last year's: year %d, %d coins", both.Year, len(both.Releases), one.Year, len(one.Releases))
+	this := NewCoinReleasesService(newTestEcbService(t, ecbPagesByYear{2026: ecbPageOf(t, 2026)}))
+	this.now = ecb.now
+	one := this.Releases(context.Background())[0]
+	// Last year's list adds its coins of October and of the fourth quarter;
+	// those of January to July are older than twelve months.
+	last := []string{}
+	for _, coin := range both.Releases {
+		if coin.From < "2026" {
+			last = append(last, coin.Country+" "+coin.From+" "+coin.To)
+		}
+	}
+	slices.Sort(last)
+	if both.Year != 2026 || one.Year != 2026 || len(one.Releases) == 0 || len(both.Releases) != len(one.Releases)+len(last) ||
+		strings.Join(last, ", ") != "AD 2025-10 2025-12, AD 2025-10 2025-12, MT 2025-10 2025-10" {
+		t.Fatalf("both lists: year %d, %d coins, last year's %v; this year's: year %d, %d coins", both.Year, len(both.Releases), last, one.Year, len(one.Releases))
 	}
 	for _, coin := range both.Releases {
 		if strings.Join(coin.Metals, ",") != ReleaseMetalBase {
@@ -272,6 +331,10 @@ func TestMintReleases_ByCountryAndYear(t *testing.T) {
 	}}
 	portugal := fakeMint{country: "Portugal", source: "incm", coins: []mintCoin{
 		{Title: "Rotary", Value: 2, Year: 2026, Released: "2026-07", PageURL: "https://loja.incm.pt/products/rotary", Obverse: "https://cdn/rotary_A.jpg"},
+		{Title: "Lince", Value: 5, Year: 2025, Released: "2025-09", PageURL: "https://loja.incm.pt/products/lince", Obverse: "https://cdn/lince_A.jpg"},
+		{Title: "Saramago", Value: 5, Year: 2025, Released: "2025-10", PageURL: "https://loja.incm.pt/products/saramago", Obverse: "https://cdn/saramago_A.jpg"},
+		{Title: "Camões", Value: 7.5, Year: 2027, Released: "2027-01", PageURL: "https://loja.incm.pt/products/camoes", Obverse: "https://cdn/camoes_A.jpg"},
+		{Title: "Pessoa", Value: 7.5, Year: 2027, Released: "2027-02", PageURL: "https://loja.incm.pt/products/pessoa", Obverse: "https://cdn/pessoa_A.jpg"},
 	}}
 	austria := fakeMint{country: "Austria", source: "moe", err: errors.New("offline")}
 	releases := NewCoinReleasesService(nil, portugal, france, austria)
@@ -289,12 +352,16 @@ func TestMintReleases_ByCountryAndYear(t *testing.T) {
 	for _, release := range groups[1].Releases {
 		got = append(got, fmt.Sprintf("%s %s %g %s-%s %v", release.Country, release.Title, release.FaceValue, release.From, release.To, release.Upcoming))
 	}
-	// Next year's coin is to come; a coin dated by its year only comes after
-	// the ones with a month, its face values together; last year's French
-	// coin and the unreadable Austrian catalogue add nothing.
+	// On 13 October 2026, the coins out from October 2025 to January 2027:
+	// not September 2025's nor February 2027's. Next year's coins are to come;
+	// a coin dated by its year only comes after the ones with a month, its
+	// face values together, from its year on (last year's French coin adds
+	// nothing), and the unreadable Austrian catalogue adds nothing.
 	want := []string{
+		"PT Camões 7.5 2027-01-2027-01 true",
 		"FR Year of the goat 20 2027-01-2027-12 true",
 		"FR Year of the horse 20 2026-01-2026-12 false",
+		"PT Saramago 5 2025-10-2025-10 false",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("mint releases:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
@@ -303,9 +370,9 @@ func TestMintReleases_ByCountryAndYear(t *testing.T) {
 
 func TestCoinReleases_LatestEcbYearAndOwnedCoins(t *testing.T) {
 	// The ECB has not opened the current year's page: the last year's list is shown.
-	ecb := newTestEcbService(t, ecbPagesByYear{2025: ecb2022Page(t)})
+	ecb := newTestEcbService(t, ecbPagesByYear{2025: ecbPageOf(t, 2025)})
 	releases := NewCoinReleasesService(ecb)
-	releases.now = ecb.now
+	releases.now = func() time.Time { return time.Date(2026, 1, 15, 0, 0, 0, 0, time.UTC) }
 	groups := releases.Releases(context.Background())
 	if len(groups) != 2 || groups[0].Source != CoinReleaseSourceECB || groups[0].Year != 2025 || len(groups[0].Releases) == 0 {
 		t.Fatalf("groups = %+v", groups)
@@ -566,5 +633,29 @@ func TestWithNumistaCollectorCoins_KnownToTheMint(t *testing.T) {
 	got := releases.withNumistaCollectorCoins(coins, numista)
 	if len(got) != 2 || got[1].Country != "SM" || strings.Join(got[0].Keys, ",") != "https://cfn/francis,numista:9" {
 		t.Fatalf("releases = %+v", got)
+	}
+}
+
+func TestSortReleases_NumistaCoinsOfAYearInCatalogueOrder(t *testing.T) {
+	numista := func(id int, title string) CoinRelease {
+		return CoinRelease{Source: CoinReleaseSourceNumista, Title: title, From: "2026-01", To: "2026-12", PageURL: fmt.Sprintf("https://en.numista.com/catalogue/pieces%d.html", id)}
+	}
+	releases := []CoinRelease{
+		numista(100, "Croatian Sheepdog"),
+		{Source: "mdp", Title: "Art of the Quill", From: "2026-01", To: "2026-12"},
+		numista(300, "12 Days of Christmas"),
+		{Source: CoinReleaseSourceECB, Title: "400 years of the French Navy", From: "2026-06", To: "2026-06"},
+		numista(200, "American Innovation"),
+	}
+	sortReleases(releases)
+	got := []string{}
+	for _, release := range releases {
+		got = append(got, release.Title)
+	}
+	// A known month first; then Numista's coins of the year, the latest it
+	// catalogued first, whatever their country or title; a mint's last.
+	want := []string{"400 years of the French Navy", "12 Days of Christmas", "American Innovation", "Croatian Sheepdog", "Art of the Quill"}
+	if strings.Join(got, " | ") != strings.Join(want, " | ") {
+		t.Fatalf("order = %v, want %v", got, want)
 	}
 }

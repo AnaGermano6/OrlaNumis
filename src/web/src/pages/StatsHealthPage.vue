@@ -38,7 +38,7 @@ import { useCoinsStore } from '@/stores/coins'
 import PullToRefresh from '@/components/PullToRefresh.vue'
 import HealthDiagnosis from '@/components/stats/HealthDiagnosis.vue'
 import HealthPriorities from '@/components/stats/HealthPriorities.vue'
-import HealthCompleteData from '@/components/stats/HealthCompleteData.vue'
+import HealthCompleteData, { type CompleteDataTab } from '@/components/stats/HealthCompleteData.vue'
 import CollectionHealthEmptyState from '@/components/stats/CollectionHealthEmptyState.vue'
 import DesktopPageContext from '@/components/DesktopPageContext.vue'
 import { useBackFallback } from '@/composables/useBackNavigation'
@@ -55,11 +55,10 @@ const focused = ref<HealthChecklistDimension | null>(null)
 const prioritiesRef = ref<InstanceType<typeof HealthPriorities> | null>(null)
 
 const route = useRoute()
-type CompleteDataTab = 'themes' | 'monetarySystems'
 /** The tab ?complete= asks for (the old suggestion pages' addresses lead here with it), if one. */
 function askedTab(): CompleteDataTab | null {
   const complete = route.query.complete
-  return complete === 'themes' || complete === 'monetarySystems' ? complete : null
+  return complete === 'themes' || complete === 'monetarySystems' || complete === 'mints' ? complete : null
 }
 /** «Completar dados»'s tab. */
 const completeTab = ref<CompleteDataTab>(askedTab() ?? 'themes')

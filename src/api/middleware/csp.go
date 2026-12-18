@@ -33,6 +33,57 @@ const MdpPhotoPath = "https://www.monnaiedeparis.fr/media/catalog/product/"
 // MoePhotoPath serves the Münze Österreich's catalogue and shop photos.
 const MoePhotoPath = "https://www.muenzeoesterreich.at/var/storage/images/"
 
+// RoyalMintPhotoPath serves the Royal Mint shop's photos.
+const RoyalMintPhotoPath = "https://www.royalmint.com/globalassets/"
+
+// RoyalCanadianMintPhotoPath serves the Royal Canadian Mint shop's photos of its products.
+const RoyalCanadianMintPhotoPath = "https://www.mint.ca/globalassets/products/"
+
+// BankOfRussiaPhotoPath serves the photos of the Bank of Russia's database
+// of commemorative coins.
+const BankOfRussiaPhotoPath = "https://www.cbr.ru/legacy/PhotoStore/img/"
+
+// MNBPhotoPath serves the photos of the Hungarian central bank (MNB).
+const MNBPhotoPath = "https://www.mnb.hu/i/"
+
+// BanxicoPhotoPath serves the photos of Mexico's central bank (Banxico).
+const BanxicoPhotoPath = "https://www.banxico.org.mx/multimedia/"
+
+// MuenzeDeutschlandPhotoPath serves the photos of Münze Deutschland's shop
+// of Germany's collector coins.
+const MuenzeDeutschlandPhotoPath = "https://muenze-deutschland.de/out/pictures/"
+
+// FNMTPhotoPath serves the photos of the shop of Spain's mint (FNMT-RCM).
+const FNMTPhotoPath = "https://tienda.fnmt.es/fnmttv/medias/"
+
+// NBSPhotoPath serves the photos of Slovakia's central bank (NBS).
+const NBSPhotoPath = "https://nbs.sk/wp-content/uploads/"
+
+// HNBPhotoPath serves the pictures of Croatia's central bank (HNB); the
+// picture is in the query ("?uuid=…"), which sources do not restrict.
+const HNBPhotoPath = "https://www.hnb.hr/c/document_library/get_file"
+
+// LatviaPhotoPath serves the photos of Latvijas Banka's shop (e-monetas.lv).
+const LatviaPhotoPath = "https://cdn.emonetas.lv/images/"
+
+// LuxembourgPhotoPath serves the photos of the BCL's shop (eshop.bcl.lu).
+const LuxembourgPhotoPath = "https://eshop.bcl.lu/sites/default/files/"
+
+// CyprusPhotoPath serves the photos of the Central Bank of Cyprus.
+const CyprusPhotoPath = "https://www.centralbank.cy/assets/image/"
+
+// SloveniaPhotoPath serves Banka Slovenije's pictures.
+const SloveniaPhotoPath = "https://www.bsi.si/img/"
+
+// IrelandPhotoPath serves the photos of the Central Bank of Ireland's shop (collectorcoins.ie).
+const IrelandPhotoPath = "https://www.collectorcoins.ie/media/catalog/product/"
+
+// AustraliaPhotoPath serves the Royal Australian Mint's pictures.
+const AustraliaPhotoPath = "https://www.ramint.gov.au/sites/default/files/"
+
+// BelgiumPhotoPath serves the pictures of the Royal Mint of Belgium's page (FPS Finance).
+const BelgiumPhotoPath = "https://fin.belgium.be/sites/default/files/"
+
 // CfnPhotoPath serves the photos of the Vatican's numismatic office's (CFN)
 // shop, at its root ("/5844-home_default/25-euro-….jpg").
 const CfnPhotoPath = "https://www.cfn.va/"
@@ -65,7 +116,7 @@ var appCSP = strings.Join([]string{
 	"form-action 'self'",
 	"script-src 'self' 'wasm-unsafe-eval' blob:",
 	"style-src 'self' 'unsafe-inline'",
-	"img-src 'self' data: blob: " + OSMTileHost + " " + NumistaPhotoHost + " " + EcbPhotoHost + " " + IncmPhotoPath + " " + MdpPhotoPath + " " + MoePhotoPath + " " + CfnPhotoPath,
+	"img-src 'self' data: blob: " + OSMTileHost + " " + NumistaPhotoHost + " " + EcbPhotoHost + " " + IncmPhotoPath + " " + MdpPhotoPath + " " + MoePhotoPath + " " + CfnPhotoPath + " " + RoyalMintPhotoPath + " " + RoyalCanadianMintPhotoPath + " " + BankOfRussiaPhotoPath + " " + MNBPhotoPath + " " + BanxicoPhotoPath + " " + MuenzeDeutschlandPhotoPath + " " + FNMTPhotoPath + " " + NBSPhotoPath + " " + HNBPhotoPath + " " + LatviaPhotoPath + " " + LuxembourgPhotoPath + " " + CyprusPhotoPath + " " + SloveniaPhotoPath + " " + IrelandPhotoPath + " " + AustraliaPhotoPath + " " + BelgiumPhotoPath,
 	"font-src 'self' data:",
 	"connect-src 'self' blob:",
 	"worker-src 'self' blob:",

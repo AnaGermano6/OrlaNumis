@@ -3,7 +3,7 @@
     <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <label class="flex min-w-0 flex-col gap-1">
         <span class="section-label mb-0">{{ t('map.controls.colorBy') }}</span>
-        <select v-model="metric" class="form-select h-[38px] bg-card text-body" data-testid="map-metric">
+        <select v-model="metric" class="form-select min-h-[38px] bg-card !py-0 text-body" data-testid="map-metric">
           <option value="coins">{{ mapT(kind, 'map.controls.metricCoins') }}</option>
           <option value="value">{{ t('map.controls.metricValue') }}</option>
           <option value="types">{{ t('map.controls.metricTypes') }}</option>
@@ -11,7 +11,7 @@
       </label>
       <label class="flex min-w-0 flex-col gap-1">
         <span class="section-label mb-0">{{ t('map.controls.target') }}</span>
-        <select v-model="target" class="form-select h-[38px] bg-card text-body" data-testid="map-target">
+        <select v-model="target" class="form-select min-h-[38px] bg-card !py-0 text-body" data-testid="map-target">
           <option value="">{{ t('map.controls.targetNone') }}</option>
           <option value="euro">{{ t('map.controls.targetEuro') }}</option>
           <option value="europe">{{ t('map.controls.targetEurope') }}</option>
@@ -22,14 +22,14 @@
            map: one alone still zooms the map to it. -->
       <label v-if="continents?.length" class="flex min-w-0 flex-col gap-1">
         <span class="section-label mb-0">{{ t('map.controls.continent') }}</span>
-        <select v-model="continent" class="form-select h-[38px] bg-card text-body" data-testid="map-continent">
+        <select v-model="continent" class="form-select min-h-[38px] bg-card !py-0 text-body" data-testid="map-continent">
           <option value="">{{ t('map.continents.all') }}</option>
           <option v-for="row in continents" :key="row.continent" :value="row.continent">{{ t(CONTINENT_LABEL_KEYS[row.continent]) }} · {{ mapT(kind, 'map.country.coins', { count: row.coins }) }}</option>
         </select>
       </label>
       <label class="flex min-w-0 flex-col gap-1">
         <span class="section-label mb-0">{{ t('map.controls.circulation') }}</span>
-        <select :value="filters.circulation" class="form-select h-[38px] bg-card text-body" data-testid="map-circulation" @change="setFilter('circulation', ($event.target as HTMLSelectElement).value)">
+        <select :value="filters.circulation" class="form-select min-h-[38px] bg-card !py-0 text-body" data-testid="map-circulation" @change="setFilter('circulation', ($event.target as HTMLSelectElement).value)">
           <option value="">{{ t('map.controls.allCoins') }}</option>
           <option value="current">{{ t('map.controls.current') }}</option>
           <option value="demonetized">{{ t('map.controls.demonetized') }}</option>
@@ -38,7 +38,7 @@
       </label>
       <label class="flex min-w-0 flex-col gap-1">
         <span class="section-label mb-0">{{ t('map.controls.commemorative') }}</span>
-        <select :value="filters.commemorative" class="form-select h-[38px] bg-card text-body" data-testid="map-commemorative" @change="setFilter('commemorative', ($event.target as HTMLSelectElement).value)">
+        <select :value="filters.commemorative" class="form-select min-h-[38px] bg-card !py-0 text-body" data-testid="map-commemorative" @change="setFilter('commemorative', ($event.target as HTMLSelectElement).value)">
           <option value="">{{ t('map.controls.allCoins') }}</option>
           <option value="true">{{ t('map.controls.commemorativeOnly') }}</option>
           <option value="false">{{ t('map.controls.regularOnly') }}</option>
@@ -46,7 +46,7 @@
       </label>
       <label v-if="showsEra() && (eras.length > 1 || filters.era)" class="flex min-w-0 flex-col gap-1">
         <span class="section-label mb-0">{{ t('map.controls.era') }}</span>
-        <select :value="filters.era" class="form-select h-[38px] bg-card text-body" data-testid="map-era" @change="setFilter('era', ($event.target as HTMLSelectElement).value)">
+        <select :value="filters.era" class="form-select min-h-[38px] bg-card !py-0 text-body" data-testid="map-era" @change="setFilter('era', ($event.target as HTMLSelectElement).value)">
           <option value="">{{ t('map.controls.allEras') }}</option>
           <option v-for="era in eras" :key="era" :value="era">{{ eraLabel(era) }}</option>
         </select>

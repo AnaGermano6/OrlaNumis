@@ -286,3 +286,17 @@ func TestMdpCoinPhotoService_ReadsProductPagesInTheBackground(t *testing.T) {
 		t.Fatalf("pages read again: %v", client.read)
 	}
 }
+
+func TestMdpValue_ThousandsAndNumbersOfTheName(t *testing.T) {
+	for slug, want := range map[string]float64{
+		"100-years-of-road-66-200eur-gold-coin-proof-quality-yeardate-2026":  200,
+		"100-years-of-road-66-10eur-silver-coin-proof-quality-yeardate-2026": 10,
+		"the-sower-5-000eur-gold-coin-proof-quality-yeardate-2026":           5000,
+		"astrological-signs-1-4eur-gold-coin-proof-quality-yeardate-2027":    0.25,
+		"concorde-50eu-gold-coin-proof-quality-yeardate-2026":                50,
+	} {
+		if got := mdpValue(slug); got != want {
+			t.Errorf("mdpValue(%q) = %v, want %v", slug, got, want)
+		}
+	}
+}

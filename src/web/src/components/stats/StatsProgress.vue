@@ -27,7 +27,12 @@
         :link-for="commemorativesLink"
         :country="country"
       />
-      <StatsCompletionChart id="circulation" :title="t('stats.progress.circulation')" :countries="circulation" :country="country" />
+      <StatsCompletionChart
+        id="circulation"
+        :title="country ? t('stats.progress.circulation') : t('stats.progress.circulationOwned')"
+        :countries="circulationShown"
+        :country="country"
+      />
     </div>
   </section>
 </template>
@@ -36,7 +41,8 @@
 // How much of the euro coins the collection has: the euro area's €2
 // commemoratives (whose rings open their catalogue) and, under them, the
 // coins of circulation, the eight of each year of each country; of every
-// country, or of the one chosen for both.
+// country (the coins of circulation only of the countries the collection has
+// some of), or of the one chosen for both.
 import { computed, ref } from 'vue'
 import type { CatalogueCountry, CatalogueYear } from '@/api/client'
 import StatsCompletionChart, { type CompletionCountry } from '@/components/stats/StatsCompletionChart.vue'
@@ -71,6 +77,10 @@ const circulation = computed<CompletionCountry[]>(() => (props.catalogue?.circul
 
 /** The country every chart shows (an ISO code, or the euro area's), or '' for all. */
 const country = ref('')
+
+// Of every country, the coins of circulation of those the collection has some of:
+// thousands of coins of the others would say little ("0,3 %").
+const circulationShown = computed(() => (country.value ? circulation.value : circulation.value.filter((entry) => entry.owned > 0)))
 
 // The countries of either chart, by name, with their flags.
 const countryOptions = computed(() => [...new Set([...commemoratives.value, ...circulation.value].filter((entry) => entry.total > 0).map((entry) => entry.code))]

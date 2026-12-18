@@ -645,6 +645,12 @@ type NumistaTypeFacts struct {
 	// currency, as a coin stores it ("Euro", "Escudo (1911-2001)").
 	FaceValue      float64
 	MonetarySystem string
+	// Composition is the type's metal, as Numista writes it ("Copper-nickel").
+	Composition string
+	// References are the type's numbers in the catalogues ("CBR 5714-0108");
+	// ReverseLettering, what its reverse reads ("БАРНАУЛ").
+	References       []models.NumistaCatalogReference
+	ReverseLettering string
 }
 
 // CachedTypeFacts tells what a type Numista already described (and the app
@@ -663,6 +669,9 @@ func (s *NumistaCatalogService) CachedTypeFacts(typeID int) (facts NumistaTypeFa
 		Classification:     detail.Classification,
 		FaceValue:          faceValueOf(detail),
 		MonetarySystem:     detail.MonetarySystem,
+		Composition:        detail.Composition,
+		References:         detail.References,
+		ReverseLettering:   detail.Reverse.Lettering,
 	}, true
 }
 

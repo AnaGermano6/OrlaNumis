@@ -52,17 +52,21 @@ describe('StatsProgress', () => {
     wrapper.unmount()
   })
 
-  it('shows the circulation coins under them, the eight of each year', async () => {
-    const wrapper = mountCard()
+  it('shows the circulation coins under them, the eight of each year, of the countries the collection has some of', async () => {
+    // Germany, with none of its coins, is left out of every country's chart.
+    const wrapper = mountCard({ ...CATALOGUE, circulation: [...CATALOGUE.circulation, { country: 'DE', years: [{ year: 2025, total: 8, owned: 0 }] }] })
     await flushPromises()
     const chart = wrapper.get('[data-testid="progress-circulation"]')
 
     // Croatia 4 of 24, Portugal 12 of 16: 16 of 40.
-    expect(chart.get('h3').text()).toBe('Moedas correntes')
+    expect(chart.get('h3').text()).toBe('Moedas correntes dos países da coleção')
     expect(chart.get('[data-testid="progress-percent"]').text()).toBe('40%')
     expect(chart.get('[data-testid="progress-count"]').text()).toBe('16 de 40 moedas')
     // The years of every country added up; no catalogue to open.
     expect(chart.findAll('li').map((bar) => bar.attributes('title'))).toEqual(['2023: 1 de 8', '2024: 8 de 16', '2025: 7 de 16'])
+    // How many there are of each year, over its bar, which is as tall as its share of the most.
+    expect(chart.findAll('[data-testid="progress-bar-total"]').map((total) => total.text())).toEqual(['8', '16', '16'])
+    expect(chart.findAll('li').map((bar) => (bar.element as HTMLElement).style.getPropertyValue('--share'))).toEqual(['0.5000', '1.0000', '1.0000'])
     expect(chart.get('[data-testid="progress-ring"]').element.tagName).toBe('DIV')
     wrapper.unmount()
   })

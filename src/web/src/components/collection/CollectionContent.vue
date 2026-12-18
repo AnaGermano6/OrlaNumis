@@ -81,14 +81,16 @@ const props = withDefaults(defineProps<{
   page: number
   perPage: number
   groupBy?: CoinGroupBy
+  /** The groups come in the order of their first coin (see groupsFollowSort). */
+  groupsFollowOrder?: boolean
   layout?: 'grid' | 'list'
   /** The grouped view hit the load limit and shows part of the collection. */
   truncated?: boolean
   /** Every coin of the search is being selected. */
   selectingSearch?: boolean
-}>(), { groupBy: 'none', layout: 'grid', truncated: false, selectingSearch: false })
+}>(), { groupBy: 'none', groupsFollowOrder: false, layout: 'grid', truncated: false, selectingSearch: false })
 
-const groups = computed(() => groupCoins(props.coins, props.groupBy))
+const groups = computed(() => groupCoins(props.coins, props.groupBy, props.groupsFollowOrder))
 
 // A country's group, or a period's within a country, shows the country's flag.
 function groupCountry(group: CoinGroup): string {

@@ -3,7 +3,7 @@
     <button
       ref="button"
       type="button"
-      class="form-select flex h-10 w-full items-center gap-2 bg-card py-0 text-left text-body"
+      class="form-select flex h-10 w-full items-center gap-2 bg-card !py-0 text-left text-body"
       aria-haspopup="listbox"
       :aria-label="label"
       :aria-expanded="open"

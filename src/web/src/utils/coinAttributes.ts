@@ -123,6 +123,19 @@ export const COIN_GROUPINGS: CoinGroupBy[] = ['none', 'country', 'period', 'mone
 export const BANKNOTE_GROUPINGS = ['none', 'country', 'monetarySystem', 'year', 'rarity'] as const satisfies readonly CoinGroupBy[]
 export type BanknoteGrouping = (typeof BANKNOTE_GROUPINGS)[number]
 
+/** The gallery's own order ("Atualizadas recentemente"), the one that keeps the groups in theirs. */
+const GROUPS_OWN_ORDER_SORT = 'updated_at_desc'
+
+/**
+ * Whether a grouped gallery shows its groups in the order chosen: the group
+ * of the item that comes first in it comes first (with the highest price, the
+ * country of the dearest coin). In the gallery's own order the groups keep
+ * theirs: countries alphabetically, years from the oldest…
+ */
+export function groupsFollowSort(sortKey: string): boolean {
+  return sortKey !== GROUPS_OWN_ORDER_SORT
+}
+
 export interface CoinGroup {
   key: string
   label: string
@@ -178,9 +191,10 @@ function groupKey(coin: Coin, by: Exclude<CoinGroupBy, 'none' | 'period'>): Grou
  * Coins by country and, within it, by period, most recent first, as uCoin
  * lists a country's periods: "Portugal · República Portuguesa 1986–2001". A
  * period whose name gives no years shows those of its coins; coins without
- * a period come last in their country.
+ * a period come last in their country. Following the coins' order, the
+ * sections come in the order of their first coin.
  */
-function groupCoinsByPeriod(coins: Coin[]): CoinGroup[] {
+function groupCoinsByPeriod(coins: Coin[], followOrder: boolean): CoinGroup[] {
   const groups = new Map<string, { country: string; period: string; coins: Coin[] }>()
   for (const coin of coins) {
     const country = coin.country?.trim() ?? ''
@@ -201,6 +215,7 @@ function groupCoinsByPeriod(coins: Coin[]): CoinGroup[] {
     const label = group.country ? `${group.country} · ${period}` : period
     return { key, label, country: group.country, coins: group.coins, missing: !group.period, start: from ?? 0 }
   })
+  if (followOrder) return sections.map(({ key, label, country, coins: sectionCoins }) => ({ key, label, coins: sectionCoins, ...(country ? { country } : {}) }))
   return sections
     .sort((a, b) => {
       if (!a.country !== !b.country) return a.country ? -1 : 1
@@ -212,10 +227,15 @@ function groupCoinsByPeriod(coins: Coin[]): CoinGroup[] {
     .map(({ key, label, country, coins: sectionCoins }) => ({ key, label, coins: sectionCoins, ...(country ? { country } : {}) }))
 }
 
-/** Splits coins into labelled sections, keeping each section's coins in their given order. */
-export function groupCoins(coins: Coin[], by: CoinGroupBy): CoinGroup[] {
+/**
+ * Splits coins into labelled sections, keeping each section's coins in their
+ * given order. The sections come in their own order (countries
+ * alphabetically…), or, following the coins' order (see groupsFollowSort),
+ * in the order of their first coin.
+ */
+export function groupCoins(coins: Coin[], by: CoinGroupBy, followOrder = false): CoinGroup[] {
   if (by === 'none') return [{ key: '', label: '', coins }]
-  if (by === 'period') return groupCoinsByPeriod(coins)
+  if (by === 'period') return groupCoinsByPeriod(coins, followOrder)
   const groups = new Map<string, GroupKey & { coins: Coin[] }>()
   for (const coin of coins) {
     const key = groupKey(coin, by)
@@ -224,6 +244,8 @@ export function groupCoins(coins: Coin[], by: CoinGroupBy): CoinGroup[] {
     groups.set(key.key, group)
   }
   const collator = new Intl.Collator(intlLocale(), { sensitivity: 'base', numeric: true })
+  // A Map keeps its groups in the order of their first coin.
+  if (followOrder) return [...groups.values()].map(({ key, label, coins: groupCoinsList }) => ({ key, label, coins: groupCoinsList }))
   return [...groups.values()]
     .sort((a, b) => {
       if (a.missing !== b.missing) return a.missing ? 1 : -1

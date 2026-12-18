@@ -48,7 +48,9 @@ export function useCollectionFilters() {
   const selectedDenomination = ref(store.selectedDenomination)
   const search = ref(store.searchQuery)
   const page = ref(1)
-  const sortKey = ref(store.activeSortKey || localStorage.getItem('defaultSort') || 'updated_at_desc')
+  // «Requer atenção» is no longer an order of the gallery (it lives in Stats › Health).
+  const savedSort = store.activeSortKey || localStorage.getItem('defaultSort') || 'updated_at_desc'
+  const sortKey = ref(savedSort === 'needs_attention' ? 'updated_at_desc' : savedSort)
   const selectedSet = ref('')
   const userSets = ref<CollectionSetOption[]>([])
   const denominationOptions = ref<CoinDenominationCount[]>([])

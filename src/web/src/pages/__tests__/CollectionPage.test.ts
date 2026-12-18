@@ -38,6 +38,14 @@ describe('CollectionPage', () => {
     expect(source.match(/v-model:trade="selectedTrade"/g)).toHaveLength(2)
   })
 
+  it("leaves «Requer atenção» to Stats › Health: no queue in the gallery, nor an order for it", () => {
+    const source = fs.readFileSync(collectionPagePath, 'utf8')
+    const sortSource = fs.readFileSync(path.resolve(__dirname, '../../components/SortSelect.vue'), 'utf8')
+    expect(source).not.toContain('NeedsAttentionQueue')
+    expect(source).not.toContain('needs_attention')
+    expect(sortSource).not.toContain('needs_attention')
+  })
+
   it('selects every coin of the search through the ids of the same filters', () => {
     const source = fs.readFileSync(collectionPagePath, 'utf8')
     expect(source).toContain('@select-search="selectSearch"')

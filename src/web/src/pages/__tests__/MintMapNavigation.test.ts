@@ -20,8 +20,10 @@ describe('MintMap navigation entry points', () => {
     expect(routerSource).toContain("name: 'stats-health'")
     // The value details page was removed.
     expect(routerSource).not.toContain("path: '/stats/value-trends'")
-    expect(routerSource).toContain("path: '/stats/distribution'")
-    expect(routerSource).toContain("name: 'stats-distribution'")
+    // The old statistics page opens the statistics.
+    expect(routerSource).toContain("{ path: '/stats/distribution', redirect: '/stats' }")
+    expect(routerSource).not.toContain('/stats/composition')
+    expect(routerSource).not.toContain('CollectionDistributionPage')
     expect(routerSource).toContain("path: '/mint-map'")
     expect(routerSource).toContain("redirect: '/stats/mint-map'")
     expect(routerSource).toContain("path: '/timeline'")

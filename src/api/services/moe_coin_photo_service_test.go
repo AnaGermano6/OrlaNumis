@@ -172,7 +172,7 @@ func TestMoeCoinPhotoService_MatchAndConfirm(t *testing.T) {
 		t.Fatalf("no photo, no candidates: %+v %+v", obverse, reverse)
 	}
 	if service.Country() != "Austria" || service.Source() != models.CoinPhotoSourceMOE ||
-		service.Thumbnail(confirmed.Obverse) != strings.Replace(confirmed.Obverse, "/product_full/", "/product_preview/", 1) {
+		service.Thumbnail(confirmed.Obverse) != strings.Replace(confirmed.Obverse, "/product_full/", "/medium/", 1) {
 		t.Fatal("unexpected source description")
 	}
 }

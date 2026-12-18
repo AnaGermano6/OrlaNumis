@@ -3,14 +3,14 @@
   <div v-if="stacked" class="flex flex-col gap-4" data-testid="releases-filters">
     <label class="flex min-w-0 flex-col gap-1">
       <span class="section-label mb-0">{{ t('collectionOverview.releases.country') }}</span>
-      <select v-model="country" class="form-select h-10 w-full bg-card py-0 text-body" data-testid="releases-country">
+      <select v-model="country" class="form-select h-10 w-full bg-card !py-0 text-body" data-testid="releases-country">
         <option value="">{{ t('collectionOverview.releases.allCountries', { count: total }) }}</option>
         <option v-for="option in countries" :key="option.key" :value="option.key">{{ withFlagOfCode(option.key, option.name) }} ({{ option.count }})</option>
       </select>
     </label>
     <label class="flex min-w-0 flex-col gap-1">
       <span class="section-label mb-0">{{ t('collectionOverview.releases.status') }}</span>
-      <select v-model="status" class="form-select h-10 w-full bg-card py-0 text-body" data-testid="releases-status">
+      <select v-model="status" class="form-select h-10 w-full bg-card !py-0 text-body" data-testid="releases-status">
         <option v-for="option in RELEASE_STATUSES" :key="option" :value="option">{{ t(`collectionOverview.releases.filters.${option}`) }}</option>
       </select>
     </label>
@@ -19,7 +19,7 @@
       <span class="section-label mb-0">{{ t('collectionOverview.releases.metal') }}</span>
       <select
         :value="metal"
-        class="form-select h-10 w-full bg-card py-0 text-body"
+        class="form-select h-10 w-full bg-card !py-0 text-body"
         data-testid="releases-metal"
         @change="chooseMetal(($event.target as HTMLSelectElement).value as CoinReleaseMetal | '')"
       >
@@ -31,7 +31,7 @@
       <span class="section-label mb-0">{{ t('collectionOverview.releases.editions') }}</span>
       <select
         :value="noSpecialEditions ? 'none' : ''"
-        class="form-select h-10 w-full bg-card py-0 text-body"
+        class="form-select h-10 w-full bg-card !py-0 text-body"
         :title="t('collectionOverview.releases.noSpecialEditionsHint')"
         data-testid="releases-editions"
         @change="setNoSpecialEditions(($event.target as HTMLSelectElement).value === 'none')"

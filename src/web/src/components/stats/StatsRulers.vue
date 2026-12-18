@@ -22,12 +22,12 @@
 
     <ol v-if="shown.length" class="m-0 flex list-none flex-col gap-1 rounded-md border border-border-subtle bg-input p-2 sm:p-3" data-testid="rulers-list">
       <li v-for="entry in shown" :key="entry.key" :data-testid="`ruler-${entry.key}`">
-        <!-- Each opens the gallery with its coins: of its country, found by its name. -->
+        <!-- Each opens the gallery with its coins (or its banknotes): of its country, found by its name. -->
         <button
           type="button"
           class="group flex w-full cursor-pointer flex-wrap items-center gap-x-4 gap-y-1.5 rounded-sm px-2 py-1.5 text-left transition-colors hover:bg-card focus-visible:outline-2 focus-visible:outline-gold focus-visible:outline-offset-2"
-          :title="t('stats.rulers.open', { ruler: entry.label })"
-          @click="openGallery({ country: entry.country || undefined, search: entry.ruler })"
+          :title="t(gallery === 'banknotes' ? 'stats.rulers.openBanknotes' : 'stats.rulers.open', { ruler: entry.label })"
+          @click="open(entry)"
         >
           <span class="flex min-w-0 basis-full items-center gap-2.5 sm:basis-60">
             <span class="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full text-base" aria-hidden="true"><CountryFlag :country="entry.country" /></span>
@@ -71,6 +71,7 @@
 import { computed, ref } from 'vue'
 import { ArrowRight } from 'lucide-vue-next'
 import CountryFlag from '@/components/CountryFlag.vue'
+import { useOpenBanknotes } from '@/composables/useOpenBanknotes'
 import { useOpenGallery } from '@/composables/useOpenGallery'
 import { t } from '@/i18n'
 import { countryFlagCode } from '@/utils/countryFlags'
@@ -80,6 +81,8 @@ const props = defineProps<{
   rulers: { ruler: string; country: string; count: number }[]
   /** Every coin of the collection, for each ruler's share. */
   total: number
+  /** The gallery a ruler opens: the coins' (the default), or the banknotes' when only they are counted. */
+  gallery?: 'coins' | 'banknotes'
 }>()
 
 const KINDS = ['all', 'monarchs', 'regimes'] as const
@@ -93,6 +96,14 @@ const REGIME = /rep[úu]blic|republik|r[ée]publique|\bestado|\bstate|f[ée]d[é
 const kind = ref<Kind>('all')
 const expanded = ref(false)
 const openGallery = useOpenGallery()
+const openBanknotes = useOpenBanknotes()
+
+// A ruler's coins, or its banknotes, in their gallery: its country's, by its name.
+function open(entry: { ruler: string; country: string }) {
+  const filter = { country: entry.country || undefined, search: entry.ruler }
+  if (props.gallery === 'banknotes') openBanknotes(filter)
+  else openGallery(filter)
+}
 
 function isRegime(ruler: string): boolean {
   return REGIME.test(ruler)

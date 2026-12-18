@@ -111,7 +111,17 @@
       <div class="min-w-0">
         <!-- Opened from the Collection page's duplicates to trade, its banknotes by
          circulation, or the statistics' banknotes without a grade. -->
-        <div v-if="repeated || trade || circulation || ungraded" class="mb-3 flex flex-wrap items-center gap-2">
+        <div v-if="repeated || trade || circulation || ungraded || shownPeriod" class="mb-3 flex flex-wrap items-center gap-2">
+          <button
+            v-if="shownPeriod"
+            type="button"
+            class="chip active inline-flex items-center gap-1"
+            :aria-label="t('collection.activeFilters.remove', { filter: shownPeriod })"
+            data-testid="banknotes-filter-period"
+            @click="clearPeriod"
+          >
+            {{ shownPeriod }} <X :size="12" aria-hidden="true" />
+          </button>
           <button
             v-if="circulation"
             type="button"
@@ -251,7 +261,7 @@ import { useDialog } from '@/composables/useDialog'
 import { useToast } from '@/composables/useToast'
 import { useBulkUndo } from '@/composables/useBulkUndo'
 import { useLayout } from '@/composables/useLayout'
-import { BANKNOTE_GROUPINGS, groupCoins, type BanknoteGrouping } from '@/utils/coinAttributes'
+import { BANKNOTE_GROUPINGS, groupCoins, groupsFollowSort, type BanknoteGrouping } from '@/utils/coinAttributes'
 import CountryFlag from '@/components/CountryFlag.vue'
 import type { CountrySelectOption } from '@/components/CountrySelect.vue'
 import ExportDialog from '@/components/collection/ExportDialog.vue'
@@ -278,12 +288,15 @@ const { isMobile } = useLayout()
 // The phone's filters sheet.
 const menuOpen = ref(false)
 
-const search = ref('')
+// A search, from the statistics' rulers: "?search=Carmona".
+const search = ref(typeof route.query.search === 'string' ? route.query.search : '')
 // A country, from the collection's map ("?country=Portugal"), or one that no
 // longer exists, from the extinct countries' page ("?extinct=ussr").
 const country = ref(typeof route.query.extinct === 'string' && route.query.extinct
   ? extinctCountryFilter(route.query.extinct)
   : typeof route.query.country === 'string' ? route.query.country : '')
+// One period of the country, from the statistics' periods: "?country=Portugal&period=…".
+const period = ref(typeof route.query.period === 'string' ? route.query.period : '')
 // Only the banknotes held more than once: "?repeated=true".
 const repeated = ref(route.query.repeated === 'true')
 // Only those on the trade list (held more than once, or offered to trade): "?trade=true".
@@ -322,7 +335,8 @@ const activeFilterCount = computed(() => [country.value, repeated.value, trade.v
 // The spreadsheet of the banknotes shown, or of the whole collection.
 const showExport = ref(false)
 // By country (by name), year (oldest first) or rarity, as the coin gallery; those without one last.
-const groups = computed(() => groupCoins(banknotes.value, groupBy.value))
+// The groups follow the order chosen, but in the gallery's own (see groupsFollowSort).
+const groups = computed(() => groupCoins(banknotes.value, groupBy.value, groupsFollowSort(sortKey.value)))
 // A banknote's page goes to the previous and the next one in this order.
 watch(groups, (value) => {
   rememberBrowseSequence('banknotes', value.flatMap((group) => group.coins.map((item) => item.id)))
@@ -379,7 +393,7 @@ function deselectAll() {
 
 // Another search or filter shows other banknotes: those selected for the one
 // before go, so an action never reaches banknotes out of sight.
-watch([search, country, repeated, trade, circulation, ungraded, classification, era, theme], () => {
+watch([search, country, period, repeated, trade, circulation, ungraded, classification, era, theme], () => {
   if (selectedIds.value.size) selectedIds.value = new Set()
 })
 
@@ -477,6 +491,17 @@ function clearCirculation() {
   void router.replace({ query })
 }
 
+// The period is one of the country chosen: without it, or with another, it goes.
+const shownPeriod = computed(() => (country.value && period.value ? period.value : ''))
+
+function clearPeriod() {
+  period.value = ''
+  if (route.query.period === undefined) return
+  const query = { ...route.query }
+  delete query.period
+  void router.replace({ query })
+}
+
 function clearUngraded() {
   ungraded.value = false
   const query = { ...route.query }
@@ -524,6 +549,7 @@ function clearFilters() {
   classification.value = ''
   era.value = ''
   theme.value = ''
+  period.value = ''
   repeated.value = false
   trade.value = false
   circulation.value = ''
@@ -537,6 +563,7 @@ function clearFilters() {
   delete query.country
   delete query.era
   delete query.theme
+  delete query.period
   void router.replace({ query })
 }
 
@@ -581,6 +608,7 @@ function listParams() {
     wishlist: 'false',
     search: search.value.trim() || undefined,
     country: country.value && !isExtinctFilter(country.value) ? country.value : undefined,
+    period: country.value && period.value ? period.value : undefined,
     extinct: extinctQuery(country.value),
     repeated: repeated.value ? 'true' : undefined,
     trade: trade.value ? 'true' : undefined,
@@ -660,10 +688,11 @@ watch(search, () => {
   clearTimeout(searchTimer)
   searchTimer = setTimeout(() => void load(), 300)
 })
-watch([country, sortKey, repeated, trade, circulation, ungraded, classification, era, theme], () => void load())
+watch([country, period, sortKey, repeated, trade, circulation, ungraded, classification, era, theme], () => void load())
 
-// Another country chosen: the address no longer keeps the one it opened with.
+// Another country chosen: the address no longer keeps the one it opened with, nor its period.
 watch(country, (value) => {
+  if (period.value) clearPeriod()
   const staleExtinct = Boolean(route.query.extinct) && !isExtinctFilter(value)
   const staleCountry = typeof route.query.country === 'string' && route.query.country !== value
   if (staleExtinct || staleCountry) {

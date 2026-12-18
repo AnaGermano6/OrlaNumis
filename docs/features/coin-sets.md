@@ -41,11 +41,20 @@ Moving straight from one set to another resets dialogs and selections; requests 
 
 ## The commemorative catalogue
 
-Each euro country, with its flag, and its commemorative €2 coins and €5, €10 and €20 collector coins, with those you have. Sources: the ECB, the shops of the INCM, Monnaie de Paris and Münze Österreich, and Numista.
+Each euro country, with its flag, and its commemorative €2 coins and €5, €10 and €20 collector coins, with those you have. Sources: the ECB, the shops of the INCM, Monnaie de Paris and Münze Österreich, and Numista. A €2 coin the ECB does not list yet comes from its mint's shop or from Numista; one from Numista has the photo the new releases give it (its mint's, Belgium's from the Royal Mint of Belgium, Croatia's and Ireland's from their central banks), else none.
 
 - Filter by all, in my collection, or missing
 - **Catalogue options** (the "…" on a coin): **Hide from the catalogue**, or **It is the same coin as…** when the catalogue lists one coin twice. The other coin stays in its place and counts as yours if you have either. The choices apply to the country's list, the counts of every country and the checklist sets made from the catalogue.
 - Hidden and joined coins are listed below the list, each with a **Show** button.
+
+## The euro grid
+
+**Sets › Euro grid** (`/sets/euro-grid`) shows every euro coin by country, with the ECB's images and a tick on those you have, in two tabs:
+
+- **Circulation** — a row for each series of each country, a column for each value, the common sides first
+- **Commemoratives** — the €2 commemoratives, a row for each country and a column for each year
+
+Both filter by country, by year (the commemoratives) and by what the collection has or misses; a phone zooms the coins. How much of them the collection has is in **Stats**, on its **Coins** tab.
 
 ## Security
 

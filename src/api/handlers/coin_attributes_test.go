@@ -136,7 +136,7 @@ func TestCoinHandler_MonetarySystem(t *testing.T) {
 
 	coinRequest(router, http.MethodPost, "/api/coins", map[string]any{"name": "2 Euro", "category": "Modern", "material": "Bimetallic", "monetarySystem": "Euro"})
 	coinRequest(router, http.MethodPost, "/api/coins", map[string]any{"name": "No system", "category": "Modern", "material": "Other"})
-	stats, err := repository.NewCoinRepository(db).GetStats(1)
+	stats, err := repository.NewCoinRepository(db).GetStats(1, "")
 	if err != nil || len(stats.ByMonetarySystem) != 1 || stats.ByMonetarySystem[0] != (repository.MonetarySystemCount{MonetarySystem: "Euro", Count: 2}) {
 		t.Fatalf("stats by monetary system = %+v (%v)", stats.ByMonetarySystem, err)
 	}

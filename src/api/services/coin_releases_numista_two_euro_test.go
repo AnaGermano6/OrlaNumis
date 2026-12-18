@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -34,6 +35,47 @@ func TestNumistaTwoEuroRelease(t *testing.T) {
 			coin.PageURL != "https://pt.numista.com/catalogue/pieces42.html" || coin.Country != "SM") {
 			t.Errorf("numistaTwoEuroRelease(%q) = %+v", c.title, coin)
 		}
+	}
+}
+
+func TestWithNumistaTwoEuroCoins_TheCoinsTheListDoesNotHaveYet(t *testing.T) {
+	ecb := func(country, title, titlePT string) CoinRelease {
+		return CoinRelease{Source: CoinReleaseSourceECB, Country: country, Title: title, TitlePT: titlePT, FaceValue: 2, From: "2026-03", To: "2026-04"}
+	}
+	numista := func(country, title string) CoinRelease {
+		return CoinRelease{Source: CoinReleaseSourceNumista, Country: country, Title: title, FaceValue: 2, From: "2026-01", To: "2026-12"}
+	}
+	listed := []CoinRelease{
+		ecb("PT", "100 Years of Rotarians in Portugal", "Centenário dos rotários em Portugal"),
+		ecb("ES", "The recognition of the Cistercian abbey of Poblet Monastery in Catalonia", ""),
+		ecb("ES", "The reform of article 49 of the Spanish Constitution", ""),
+		ecb("FR", "400 years of the French Navy", ""),
+		ecb("LU", "The 40th anniversary of the awarding of the Charlemagne Prize to the people of Luxembourg", ""),
+		ecb("", "35 years of the Erasmus programme", ""),
+	}
+	coins := withNumistaTwoEuroCoins(append([]CoinRelease{}, listed...), []CoinRelease{
+		// The ECB lists Portugal's Rotary, not yet its Gulbenkian Foundation.
+		numista("PT", "Rotary"),
+		numista("PT", "The Calouste Gulbenkian Foundation"),
+		// Numista's "Inclusion" is the ECB's reform of the Constitution, named apart: none is added.
+		numista("ES", "Monastery of Poblet"),
+		numista("ES", "Inclusion"),
+		// A coin's coloured and hologram versions, the usual series, a joint issue.
+		numista("FR", "French Navy"),
+		numista("FR", "French Navy, coloured"),
+		numista("LU", "40th Anniversary of the Award of the International Charlemagne"),
+		numista("LU", "Hologram Version"),
+		numista("LU", "2 Euros - Guillaume V"),
+		numista("LU", "35 Years of the Erasmus Programme"),
+		// A country the ECB does not list for the year.
+		numista("MT", "Valletta"),
+	})
+	added := []string{}
+	for _, coin := range coins[len(listed):] {
+		added = append(added, coin.Country+" "+coin.Title)
+	}
+	if got := strings.Join(added, " | "); got != "MT Valletta | PT The Calouste Gulbenkian Foundation" {
+		t.Fatalf("added = %s", got)
 	}
 }
 
@@ -260,5 +302,24 @@ func TestReleases_TheYearsCoinsWhenNumistaRefuses(t *testing.T) {
 	// Refused at San Marino: the countries after it were not asked.
 	if last := client.searched[len(client.searched)-1]; last != "saint-marin" {
 		t.Fatalf("searched = %v", client.searched)
+	}
+}
+
+func TestCatalogue_NumistaTwoEuroCoinsHaveTheSourcesPhotos(t *testing.T) {
+	service, _ := readBankCoins(t, NewBelgiumPhotoService, belgiumTestPages)
+	releases := &CoinReleasesService{now: time.Now}
+	releases.WithReleasePhotos(service)
+	coins := releases.withTwoEuroSourcePhotos([]CoinRelease{
+		{Source: CoinReleaseSourceNumista, Country: "BE", Title: "NGI & Royal Observatory", FaceValue: 2, From: "2026-01", To: "2026-12", ImageURL: "numista"},
+		// A collector coin of Numista's, and the ECB's coin, keep theirs.
+		{Source: CoinReleaseSourceNumista, Country: "BE", Title: "NGI & Royal Observatory", FaceValue: 2, FaceValues: []float64{2, 5}, From: "2026-01", To: "2026-12", ImageURL: "numista"},
+		{Source: CoinReleaseSourceECB, Country: "BE", Title: "NGI & Royal Observatory", FaceValue: 2, From: "2026-09", To: "2026-09", ImageURL: "ecb"},
+	})
+	got := []string{}
+	for _, coin := range coins {
+		got = append(got, strings.TrimPrefix(coin.ImageURL, "https://fin.belgium.be/sites/default/files/styles/embedded_image_large/public/media/images/"))
+	}
+	if want := "pi%C3%A8ce%202%20euros%20ORB%20et%20IGN.png?itok=vBc6xxVB numista ecb"; strings.Join(got, " ") != want {
+		t.Errorf("photos = %s", strings.Join(got, " "))
 	}
 }

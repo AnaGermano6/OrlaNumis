@@ -1502,6 +1502,26 @@ func TestCoinHandler_ActiveCollectionCountInvariant(t *testing.T) {
 	if statsTotalCoins != 3 {
 		t.Errorf("/stats: expected totalCoins=3, got %d", statsTotalCoins)
 	}
+	// Only the coins, or only the banknotes (none here); another kind is refused.
+	for query, want := range map[string]int{"?kind=coin": http.StatusOK, "?kind=banknote": http.StatusOK, "?kind=medal": http.StatusBadRequest} {
+		req := httptest.NewRequest(http.MethodGet, "/api/stats"+query, nil)
+		req.Header.Set("Authorization", authHeader(1))
+		w := httptest.NewRecorder()
+		statsRouter.ServeHTTP(w, req)
+		if w.Code != want {
+			t.Fatalf("/stats%s: %d, want %d: %s", query, w.Code, want, w.Body.String())
+		}
+		if want != http.StatusOK {
+			continue
+		}
+		var resp map[string]interface{}
+		if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+			t.Fatal(err)
+		}
+		if total := int64(resp["totalCoins"].(float64)); (query == "?kind=coin") != (total == 3) || query == "?kind=banknote" && total != 0 {
+			t.Errorf("/stats%s: totalCoins=%d", query, total)
+		}
+	}
 
 	// Path 3: collection_summary tool totalCoins
 	summary, err := collectionSvc.CollectionSummary(1)

@@ -177,4 +177,23 @@ describe('HealthPriorities', () => {
     await button.trigger('click')
     expect(wrapper.emitted('complete-data')).toEqual([['monetarySystems']])
   })
+
+  it('offers «Completar dados» for those without a mint', async () => {
+    mocks.getCoinHealthList.mockResolvedValue({ data: {
+      coins: [item(5, '2 euro 2011', [['metadata.mint', 'medium', 'edit_metadata']])],
+      pagination: { page: 1, limit: 10, total: 1 },
+      facets: { countries: [], missing: [{ value: 'metadata.mint', count: 62 }] },
+    } })
+    const wrapper = mount(HealthPriorities, { props: { dimension: null }, global: { stubs } })
+    await flushPromises()
+    expect(wrapper.find('[data-testid="health-mint-suggestions"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="health-priorities-missing"]').setValue('metadata.mint')
+    await flushPromises()
+    const hint = wrapper.get('[data-testid="health-mint-suggestions"]')
+    expect(hint.text()).toContain('a app sugere a casa da moeda')
+    expect(hint.get('button').text()).toBe('Sugerir casas da moeda')
+    await hint.get('button').trigger('click')
+    expect(wrapper.emitted('complete-data')).toEqual([['mints']])
+  })
 })

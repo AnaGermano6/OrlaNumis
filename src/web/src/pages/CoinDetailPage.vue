@@ -92,7 +92,7 @@
           <h1 class="mb-0 mt-6 font-display text-2xl font-semibold text-heading">{{ coin.name }}</h1>
           <p v-if="coin.ruler" class="mb-0 mt-1 text-md text-text-secondary">{{ coin.ruler }}</p>
           <div v-if="coin.theme || coinStatus?.commemorative || isBanknote" class="mt-3 flex flex-wrap gap-2">
-            <span v-if="isBanknote" class="chip-sm" data-testid="banknote-badge">{{ t('banknotes.badge') }}</span>
+            <span v-if="isBanknote" :class="NEUTRAL_BADGE" data-testid="banknote-badge">{{ t('banknotes.badge') }}</span>
             <span
               v-if="coin.theme"
               class="badge"
@@ -111,7 +111,7 @@
               data-testid="commemorative-badge"
               :style="COMMEMORATIVE_BADGE_STYLE"
             >{{ t('coinDetail.badges.commemorative') }}</span>
-            <span v-if="coin.isWishlist" class="chip-sm">{{ t('nav.wishlist') }}</span>
+            <span v-if="coin.isWishlist" :class="NEUTRAL_BADGE" data-testid="wishlist-badge">{{ t('nav.wishlist') }}</span>
           </div>
 
           <!-- Its details, inscriptions, history, catalogue references (with its
@@ -296,6 +296,9 @@ function sideImage(side: (typeof SIDES)[number]): CoinImage | null {
 
 // Whether the coin is still legal tender and whether it is commemorative.
 const coinStatus = ref<CoinStatus | null>(null)
+// Banknote and wish list sit in the same row as the theme and commemorative
+// badges: the same size, in capitals, in neutral colours.
+const NEUTRAL_BADGE = 'badge border border-border-subtle bg-gold-glow text-text-secondary'
 const COMMEMORATIVE_BADGE_STYLE = {
   backgroundColor: 'color-mix(in srgb, var(--accent-gold) 20%, transparent)',
   color: 'var(--accent-gold)',

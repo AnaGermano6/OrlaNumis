@@ -4,7 +4,9 @@ import StatsPeriods from '../StatsPeriods.vue'
 import { setLocale } from '@/i18n'
 
 const openGallery = vi.hoisted(() => vi.fn())
+const openBanknotes = vi.hoisted(() => vi.fn())
 vi.mock('@/composables/useOpenGallery', () => ({ useOpenGallery: () => openGallery }))
+vi.mock('@/composables/useOpenBanknotes', () => ({ useOpenBanknotes: () => openBanknotes }))
 
 const PERIODS = [
   { country: 'Portugal', period: 'União Europeia (Euro)', count: 120 },
@@ -16,6 +18,7 @@ describe('StatsPeriods', () => {
   beforeEach(() => {
     setLocale('pt-PT')
     openGallery.mockReset()
+    openBanknotes.mockReset()
   })
 
   it('shows each period with its country and count, and opens its coins', async () => {
@@ -36,13 +39,26 @@ describe('StatsPeriods', () => {
     expect(openGallery).toHaveBeenCalledWith({ country: 'Reino Unido', period: 'Rainha Isabel II' })
   })
 
-  it('shows the first twelve, then every period on asking', async () => {
+  it('opens the banknotes of a period when only they are counted', async () => {
+    const wrapper = mount(StatsPeriods, { props: { periods: PERIODS, gallery: 'banknotes' } })
+    expect(wrapper.text()).toContain('Clique num para ver as suas notas.')
+    const bars = wrapper.findAll('button[title^="Ver as notas de"]')
+    expect(bars).toHaveLength(3)
+    await bars[0]!.trigger('click')
+    expect(openBanknotes).toHaveBeenCalledWith({ country: 'Portugal', period: 'União Europeia (Euro)' })
+    expect(openGallery).not.toHaveBeenCalled()
+  })
+
+  it('shows the first eight, then every period on asking', async () => {
     const periods = Array.from({ length: 15 }, (_, i) => ({ country: 'Portugal', period: `Período ${i + 1}`, count: 30 - i }))
     const wrapper = mount(StatsPeriods, { props: { periods } })
 
-    expect(wrapper.findAll('button[title^="Ver as moedas de"]')).toHaveLength(12)
+    expect(wrapper.findAll('button[title^="Ver as moedas de"]')).toHaveLength(8)
     const more = wrapper.get('[data-testid="stats-periods-all"]')
-    expect(more.text()).toBe('Ver mais 3 períodos')
+    expect(more.text()).toBe('Ver mais 7 períodos')
+    // Under the chart's card, not over its edge.
+    expect(more.classes()).toContain('mt-3')
+    expect(more.classes()).not.toContain('-mt-4')
 
     await more.trigger('click')
 

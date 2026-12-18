@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import type { Coin, CoinMutationPayload, StatsResponse, CollectionHealthSummary, CoinHealthItem } from '@/types'
+import type { Coin, CoinMutationPayload, StatsResponse, CollectionHealthSummary } from '@/types'
 import * as api from '@/api/client'
 
 // Grouped views load the whole filtered collection in pages of 100, up to a limit.
@@ -42,7 +42,6 @@ export const useCoinsStore = defineStore('coins', () => {
   const truncated = ref(false)
   let allCoinsGeneration = 0
   const collectionHealth = ref<CollectionHealthSummary | null>(null)
-  const coinHealthList = ref<CoinHealthItem[]>([])
   const healthLoading = ref(false)
 
   async function fetchCoins(params?: {
@@ -155,17 +154,6 @@ export const useCoinsStore = defineStore('coins', () => {
     }
   }
 
-  async function fetchCoinHealthList(scope?: 'all' | 'needs_attention', page = 1, limit = 25) {
-    healthLoading.value = true
-    try {
-      const res = await api.getCoinHealthList({ scope, page, limit })
-      coinHealthList.value = res.data.coins
-      return res.data
-    } finally {
-      healthLoading.value = false
-    }
-  }
-
   return {
     coins,
     currentCoin,
@@ -191,7 +179,6 @@ export const useCoinsStore = defineStore('coins', () => {
     truncated,
     fetchAllCoins,
     collectionHealth,
-    coinHealthList,
     healthLoading,
     fetchCoins,
     fetchCoin,
@@ -200,6 +187,5 @@ export const useCoinsStore = defineStore('coins', () => {
     removeCoin,
     fetchStats,
     fetchCollectionHealth,
-    fetchCoinHealthList,
   }
 })

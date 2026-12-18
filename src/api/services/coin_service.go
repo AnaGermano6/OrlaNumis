@@ -18,6 +18,7 @@ var (
 	ErrCoinInvalidPresentation    = errors.New("presentation is not supported")
 	ErrCoinInvalidRarity          = errors.New("rarity is not supported")
 	ErrCoinInvalidMonetarySystem  = errors.New("monetary system must be at most 120 characters")
+	ErrCoinInvalidMint            = errors.New("mint must be at most 200 characters")
 	ErrCoinInvalidCirculation     = errors.New("circulation is not supported")
 	ErrCoinInvalidKind            = errors.New("kind must be coin or banknote")
 	ErrCoinInvalidNoteVariant     = errors.New("note variant must be replacement, specimen or souvenir")
@@ -511,6 +512,16 @@ func (s *CoinService) BulkSetMonetarySystem(coinIDs []uint, userID uint, system 
 		return 0, ErrCoinInvalidMonetarySystem
 	}
 	return s.repo.BulkSetColumn(coinIDs, userID, "monetary_system", system)
+}
+
+// BulkSetMint gives the user's coins among coinIDs one mint ("" for none),
+// each linked to the mint location it names, and returns how many changed.
+func (s *CoinService) BulkSetMint(coinIDs []uint, userID uint, mint string) (int64, error) {
+	mint = strings.Join(strings.Fields(mint), " ")
+	if len([]rune(mint)) > 200 {
+		return 0, ErrCoinInvalidMint
+	}
+	return s.repo.BulkSetColumn(coinIDs, userID, "mint", mint)
 }
 
 // BulkSetForTrade offers the user's collection coins among coinIDs to trade,
