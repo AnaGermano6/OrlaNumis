@@ -59,6 +59,7 @@ and update the tables below from `docs/openapi.json`.
 | `POST` | `/coins/country-from-numista` | Fill coin countries from Numista |
 | `GET` | `/coins/denominations` | List collection face values |
 | `GET` | `/coins/eras` | List collection eras |
+| `GET` | `/coins/mint-suggestions` | Suggest mints |
 | `POST` | `/coins/intake/commit` | Commit coin intake draft |
 | `POST` | `/coins/intake/draft` | Create coin intake draft |
 | `POST` | `/coins/lookup` | Coin lookup from images |
@@ -83,8 +84,8 @@ and update the tables below from `docs/openapi.json`.
 | `GET` | `/coins/{id}/status` | Get a coin's legal tender and commemorative status |
 | `GET` | `/coins/{id}/wishlist-matches` | Find a collection coin on the wishlist |
 | `GET` | `/exchange-rates` | Get exchange rates |
-| `GET` | `/stats` | Get collection statistics |
-| `GET` | `/stats/distribution` | Get collection distribution (era × theme, or `?by=period`: period × theme) |
+| `GET` | `/stats` | Get collection statistics (`?kind=coin` or `banknote`: only those) |
+| `GET` | `/stats/distribution` | Get collection distribution (era × theme, or `?by=period`: period × theme; `?kind=coin` or `banknote`: only those) |
 | `GET` | `/suggestions` | Get autocomplete suggestions |
 
 ## Images

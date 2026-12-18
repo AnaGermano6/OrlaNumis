@@ -4,6 +4,95 @@ Each version's section is its release notes: the release workflow publishes
 it on GitHub, and **Admin → Updates** shows it to the apps that can update.
 Versions follow [Semantic Versioning](https://semver.org).
 
+## [1.11.0] - 2026-12-18
+
+### Added
+
+- **Estatísticas › Saúde › Completar dados › Casas da moeda** proposes a
+  mint for each coin of the collection that has none (not the banknotes,
+  nor the wishlist), from the Numista type it is linked to, with no Numista
+  request: the mint every issue of the coin's year names (by its mark, a
+  mint's name or alias, or Numista's note on the issue), else the type's
+  only mint. «Aplicar» gives the ticked ones their mints at once, to undo
+  from its toast; «Casa da moeda em falta» in the health opens it.
+  `GET /api/coins/mint-suggestions` gives the suggestions, and
+  `POST /api/coins/bulk` takes the action `mint` (each coin linked to the
+  mint location it names in its country).
+- The new releases have the photos of more official sources. Outside the
+  euro: the Royal Mint's (the United Kingdom's 50 pence and 2 pounds of
+  base metal, now sold uncirculated, are in the list), the Royal Canadian
+  Mint's, the Bank of Russia's, the Hungarian National Bank's, Banco de
+  México's and the Royal Australian Mint's (only the coins it shows alone,
+  on white). Among the euro countries' coins from Numista: the shops of
+  Münze Deutschland and of Spain's FNMT, the central banks of Slovakia,
+  Latvia, Luxembourg, Cyprus, Slovenia, Croatia and Ireland, and the Royal
+  Mint of Belgium's pictures on the FPS Finance site. Each source is read
+  in the background once a week; a coin it does not show, or that it cannot
+  tell for sure, has no photo rather than another's.
+- A country's €2 coin of the year that the ECB does not list yet comes from
+  its mint's shop or from Numista, with its mint's photo, even when the ECB
+  lists others of that country and year: Portugal's 2026 coin for the 70
+  years of the Calouste Gulbenkian Foundation, with the INCM's photo, is in
+  the new releases and the euro grid.
+- The new releases show a country's coins of one series as one card, with
+  how many there are and their period, that opens to show them; the ECB's
+  commemoratives have their Portuguese names when the app is in Portuguese.
+- Each tab of Estatísticas (Toda a coleção, Moedas, Notas) starts with
+  shortcuts to its charts further down. `GET /api/stats` and
+  `GET /api/stats/distribution` take `kind` (`coin` or `banknote`) to count
+  only those.
+- The countries' completion writes the currency of a country's old coins
+  («Portugal · Escudos», «França · Francos»), and the completion progress
+  of the euro coins writes over each year's bar how many coins it has.
+- The banknote gallery opens at a period or a search given in its address,
+  as the banknotes' charts open it.
+
+### Changed
+
+- Estatísticas: the charts that were under the tabs are in each tab, and
+  count only what it shows (the whole collection, the coins or the
+  banknotes); the banknotes' open the banknote gallery. Each tab shows the
+  highlights before the condition. The coins' tab has, after their
+  condition, their gold, silver and other materials, then each country's
+  catalogue completion with the decades under it and, beside it, the
+  completion progress of the euro coins (moved from the euro grid, which
+  has its two tabs again; of every country, the circulation coins count
+  only those of the countries the collection has some of). The banknotes'
+  tab has their decades under their condition, and no materials (they are
+  paper).
+- The periods chart shows the first 8, with «Ver mais» under it.
+- The new releases are the coins out in the last twelve months and those
+  due in the next three, in the order they come out whatever the country:
+  upcoming first, then the newest (those Numista knows only by year in the
+  order it catalogued them). Five a row on a wide screen, 30 at a time.
+- The new releases' metal filter shows only when the list has more than
+  one metal (the €2 coins are all of base metal).
+- The banknote and wishlist marks of a card are badges like the theme's,
+  of the same size.
+- Münze Österreich's photos are a sharper copy on the cards.
+
+### Removed
+
+- «Requer atenção» from the galleries' sort, and its list from the gallery:
+  the coins that lack data are in Estatísticas › Saúde.
+- The separate statistics pages, Composição and the old `/stats/distribution`:
+  their charts are in the tabs of Estatísticas, which those addresses open.
+  The price ranges chart and the summary cards went with them.
+
+### Fixed
+
+- In Safari, with a minimum font size set, the lists given their own height
+  (the filters', the map's) showed their text cut in half.
+- The galleries' sort applies in groups («Ver por»): the items of each group
+  follow it, and so do the groups (by value, the country of the dearest
+  coin first), but in «Última atualização», where the groups keep their own
+  order. By value, those with none come last either way.
+- The decades chart, alone in its row, showed no bars and filled only part
+  of its card; it is as wide as the card, its bars always shown.
+- The periods chart's «Ver mais» sat over the edge of the chart.
+- A Monnaie de Paris coin whose name ends in a number had it read as part
+  of its face value (Route 66's 200 €).
+
 ## [1.10.0] - 2026-12-13
 
 ### Added
