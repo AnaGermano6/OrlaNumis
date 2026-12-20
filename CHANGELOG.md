@@ -4,6 +4,69 @@ Each version's section is its release notes: the release workflow publishes
 it on GitHub, and **Admin → Updates** shows it to the apps that can update.
 Versions follow [Semantic Versioning](https://semver.org).
 
+## [1.12.0] - 2026-12-20
+
+### Added
+
+- **Estatísticas › Saúde › Completar dados** has a tab for each other
+  thing «Tudo o que falta» lists, the AI's analysis aside: «Casas da moeda
+  no mapa», «Valores faciais», «Países», «Materiais», «Estados de
+  conservação», «Fotografias», «Anverso e reverso», «Avaliações» and
+  «Avaliações desatualizadas». Each shows while some item lacks it, with
+  how many do («Fotografias (344)»), and any item of «Tudo o que falta»
+  opens its tab. After a change, or its undoing, the tabs are counted
+  again and the score and priorities above are read again.
+- Face values, countries and materials are proposed from the Numista type
+  each item is linked to, as the app keeps it, with no Numista request;
+  a mint written but on no place of the map gets the place its type tells
+  for sure, a mint written as a mark («A», «(D)») by the issues of its
+  year with that mark. «Aplicar» completes the ticked ones at once, to
+  undo from its toast. The items with no proposal are listed under it,
+  each with a link to its edit page.
+- «Estados de conservação» lists the items without a grade by country,
+  with their photos, or by country and face value («Separar por valor
+  facial»), to tick those in the same condition and grade them at once.
+  Once graded, those linked to Numista with no value or an old one can
+  have their prices asked of Numista from there.
+- «Fotografias» and «Anverso e reverso» find, for the ticked items, the
+  official photos of the sides they have none of, then the Numista
+  catalogue's, and show them first: only those kept ticked are added, with
+  their author, licence and page in the item's notes. «Escolher
+  fotografias», on each item, opens the photo search of its page (official
+  sources, Numista, Wikimedia Commons or the user's own).
+- «Avaliações» and «Avaliações desatualizadas» give Numista's price for
+  each coin's grade when the app keeps a recent one, and ask Numista the
+  others 10 at a time, stopping when this month's requests are nearly
+  spent. «Aplicar» makes the ticked prices their values, to undo from its
+  toast (the value, its date and history go back as they were). When the
+  daily update of values is off, the tabs say so, with a link to
+  Administração › Agendamentos for an administrator.
+- The banknote gallery has the face value filter of the coin gallery.
+- The banknotes' tab of Estatísticas has the themes card, to propose
+  themes, until a banknote has one, and shortcuts at its top.
+- **API:** `GET /coins/data-suggestions`, `GET /coins/photo-suggestions`,
+  `POST /coins/{id}/complete-photos` (with `preview`, which only lists),
+  `GET /coins/value-suggestions` and `POST /coins/value-suggestions/fetch`,
+  `/apply` and `/undo`; `POST /coins/bulk` takes the actions
+  `denomination`, `country` and `material`.
+
+### Changed
+
+- The galleries' face value filter lists the face values by unit,
+  alphabetically, then by amount (1, 2, 2½, 5, 10, 20 Euro together),
+  irregular plurals included («1 Penny» and «5 Pence», «1 Grosz» and
+  «2 Groszy»). A typed letter finds a unit, a number an amount.
+- The country filter has «Países extintos» in its alphabetical place,
+  after «Países Baixos», in the coin and banknote galleries.
+- The new releases' country filter finds a country by a typed letter.
+- The heat map is never taller than the screen: the rest scrolls inside,
+  the themes kept on top and the rows' names on the left, as the euro grid.
+
+### Fixed
+
+- In Safari, the country menu opened with a click ignored the letters
+  typed to find a country.
+
 ## [1.11.0] - 2026-12-18
 
 ### Added
