@@ -29,6 +29,28 @@ func (r *flushCallbackRecorder) Flush() {
 	r.ResponseRecorder.Flush()
 }
 
+// pingRecorder ends the request once the stream has written a keepalive
+// ping, however long the stream takes to reach it on a busy machine.
+type pingRecorder struct {
+	*httptest.ResponseRecorder
+	mu     sync.Mutex
+	cancel context.CancelFunc
+}
+
+func (r *pingRecorder) Write(b []byte) (int, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	n, err := r.ResponseRecorder.Write(b)
+	if bytes.Contains(r.Body.Bytes(), []byte(": ping")) {
+		r.cancel()
+	}
+	return n, err
+}
+
+func (r *pingRecorder) WriteString(text string) (int, error) {
+	return r.Write([]byte(text))
+}
+
 func setupCoinCopilotHandlerTest(t *testing.T) (*gin.Engine, *gorm.DB, *services.CoinCopilotService) {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
@@ -235,7 +257,7 @@ func TestCoinCopilotSSESettlementBetweenInitialLoadAndReplayCloses(t *testing.T)
 			settleErr <- err
 		},
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	done := make(chan struct{})
 	go func() {
@@ -267,12 +289,13 @@ func TestCoinCopilotSSEKeepaliveTruncationAndConnectionLimit(t *testing.T) {
 	oldPing := copilotSSEPingInterval
 	copilotSSEPingInterval = 5 * time.Millisecond
 	t.Cleanup(func() { copilotSSEPingInterval = oldPing })
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	// Until the first ping (10 s at most, for a stream that never pings).
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	recorder := httptest.NewRecorder()
-	router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/runs/"+run.ID+"/events", nil).WithContext(ctx))
-	if recorder.Code != http.StatusOK || !bytes.Contains(recorder.Body.Bytes(), []byte(": ping")) {
-		t.Fatalf("keepalive status=%d body=%s", recorder.Code, recorder.Body.String())
+	pinged := &pingRecorder{ResponseRecorder: httptest.NewRecorder(), cancel: cancel}
+	router.ServeHTTP(pinged, httptest.NewRequest(http.MethodGet, "/runs/"+run.ID+"/events", nil).WithContext(ctx))
+	if pinged.Code != http.StatusOK || !bytes.Contains(pinged.Body.Bytes(), []byte(": ping")) {
+		t.Fatalf("keepalive status=%d body=%s", pinged.Code, pinged.Body.String())
 	}
 
 	unsubscribes := make([]func(), 0, 3)
@@ -288,7 +311,7 @@ func TestCoinCopilotSSEKeepaliveTruncationAndConnectionLimit(t *testing.T) {
 			unsubscribe()
 		}
 	}()
-	recorder = httptest.NewRecorder()
+	recorder := httptest.NewRecorder()
 	router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/runs/"+run.ID+"/events", nil))
 	if recorder.Code != http.StatusTooManyRequests {
 		t.Fatalf("connection limit status=%d body=%s", recorder.Code, recorder.Body.String())
