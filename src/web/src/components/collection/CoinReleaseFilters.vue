@@ -46,10 +46,8 @@
        menus saying what they filter ("Metal: Silver"), the status as buttons,
        and without the special editions as a chip. -->
   <div v-else class="contents" data-testid="releases-filters">
-    <select v-model="country" :class="PILL" :aria-label="t('collectionOverview.releases.country')" data-testid="releases-country">
-      <option value="">{{ t('collectionOverview.releases.allCountries', { count: total }) }}</option>
-      <option v-for="option in countries" :key="option.key" :value="option.key">{{ withFlagOfCode(option.key, option.name) }} ({{ option.count }})</option>
-    </select>
+    <!-- Its own menu, which a typed letter finds a country in: the flag before each name keeps a browser's from it. -->
+    <CountrySelect v-model="country" pill :options="countryChoices" :label="t('collectionOverview.releases.country')" data-testid="releases-country" />
     <div class="flex items-center rounded-full border border-border-subtle bg-input p-1" role="group" :aria-label="t('collectionOverview.releases.status')" data-testid="releases-status">
       <span class="px-2 text-body text-text-secondary">{{ t('collectionOverview.releases.status') }}:</span>
       <button
@@ -96,14 +94,16 @@
 // metal and without the special editions. In a row under the lists on a
 // wider screen, as the commemorative catalogue's; in the sheet of a phone's
 // floating button, one under another with its name.
+import { computed } from 'vue'
 import type { CoinReleaseMetal } from '@/api/client'
+import CountrySelect, { type CountrySelectOption } from '@/components/CountrySelect.vue'
 import { t } from '@/i18n'
-import { withFlagOfCode } from '@/utils/countryFlags'
+import { flagOfCode, withFlagOfCode } from '@/utils/countryFlags'
 
 const RELEASE_STATUSES = ['all', 'upcoming', 'missing'] as const
 export type ReleaseStatus = (typeof RELEASE_STATUSES)[number]
 
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
   /** The countries of the list shown, with how many coins each has. */
   countries: { key: string; name: string; count: number }[]
   /** The metals of the list shown. */
@@ -122,6 +122,12 @@ const status = defineModel<ReleaseStatus>('status', { required: true })
 const metal = defineModel<CoinReleaseMetal | ''>('metal', { required: true })
 /** Leaves out the special editions: gold coins, and coins in proof or FDC. */
 const noSpecialEditions = defineModel<boolean>('noSpecialEditions', { required: true })
+
+// The row's countries, each with its flag (the euro area's for the joint issues).
+const countryChoices = computed<CountrySelectOption[]>(() => [
+  { value: '', label: t('collectionOverview.releases.allCountries', { count: props.total }) },
+  ...props.countries.map((option) => ({ value: option.key, label: `${option.name} (${option.count})`, flag: flagOfCode(option.key) || undefined })),
+])
 
 /** A menu of the row, as the catalogue's. */
 const PILL = 'form-select !w-auto !rounded-full !py-1.5 text-body'

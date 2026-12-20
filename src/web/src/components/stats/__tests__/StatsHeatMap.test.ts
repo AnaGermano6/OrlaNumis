@@ -53,6 +53,13 @@ describe('StatsHeatMap', () => {
     expect(wrapper.text()).toContain('modern')
     expect(wrapper.find('[title="modern / Sport: 3 coins"]').text()).toBe('3')
     expect(wrapper.find('[title="medieval / History: 1 coins"]').text()).toBe('1')
+    // As the euro grid: never taller than the screen leaves it, scrolling inside
+    // with the themes kept on top and the rows' names on the left.
+    const scroller = wrapper.get('[data-testid="heat-map-scroller"]')
+    expect(scroller.classes()).toEqual(expect.arrayContaining(['overflow-auto', 'max-h-[calc(100dvh-14rem)]', 'md:max-h-[calc(100dvh-16rem)]']))
+    expect(scroller.attributes()).toMatchObject({ role: 'region', tabindex: '0', 'aria-label': 'Collection distribution heat map' })
+    expect(wrapper.findAll('[data-testid="heat-map-theme"]').every((theme) => theme.classes('sticky') && theme.classes('top-0'))).toBe(true)
+    expect(wrapper.findAll('[data-testid="heat-map-row"]').every((row) => row.classes('sticky') && row.classes('left-0'))).toBe(true)
   })
 
   it('opens the gallery with the era and theme filters when a populated heatmap cell is clicked', async () => {

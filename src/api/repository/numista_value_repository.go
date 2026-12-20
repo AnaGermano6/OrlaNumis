@@ -86,6 +86,54 @@ func (r *NumistaValueRepository) SetValue(coin *models.Coin, value float64, at t
 	})
 }
 
+// ValueSnapshot is a coin's value as it was before a change, to put it back:
+// its value and when it was set, its last value history entry and its last
+// Numista check.
+type ValueSnapshot struct {
+	CoinID        uint
+	Value         *float64
+	UpdatedAt     *time.Time
+	LastHistoryID uint
+	Check         *models.NumistaValueCheck
+}
+
+// Snapshot reads what Restore puts back of coin's value.
+func (r *NumistaValueRepository) Snapshot(coin *models.Coin) (ValueSnapshot, error) {
+	snapshot := ValueSnapshot{CoinID: coin.ID, Value: coin.CurrentValue, UpdatedAt: coin.CurrentValueUpdatedAt}
+	var last struct{ ID uint }
+	if err := r.db.Model(&models.CoinValueHistory{}).Select("COALESCE(MAX(id), 0) AS id").Where("coin_id = ?", coin.ID).Scan(&last).Error; err != nil {
+		return snapshot, err
+	}
+	snapshot.LastHistoryID = last.ID
+	var checks []models.NumistaValueCheck
+	if err := r.db.Where("coin_id = ?", coin.ID).Limit(1).Find(&checks).Error; err != nil {
+		return snapshot, err
+	}
+	if len(checks) == 1 {
+		snapshot.Check = &checks[0]
+	}
+	return snapshot, nil
+}
+
+// Restore puts a coin's value back as snapshot read it: its value and date,
+// its value history (the entries added since are taken away) and its last
+// Numista check.
+func (r *NumistaValueRepository) Restore(snapshot ValueSnapshot) error {
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&models.Coin{}).Where("id = ?", snapshot.CoinID).
+			Updates(map[string]any{"current_value": snapshot.Value, "current_value_updated_at": snapshot.UpdatedAt}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("coin_id = ? AND id > ?", snapshot.CoinID, snapshot.LastHistoryID).Delete(&models.CoinValueHistory{}).Error; err != nil {
+			return err
+		}
+		if snapshot.Check == nil {
+			return tx.Where("coin_id = ?", snapshot.CoinID).Delete(&models.NumistaValueCheck{}).Error
+		}
+		return tx.Save(snapshot.Check).Error
+	})
+}
+
 // ConfirmValue records that Numista still gives a coin the value it has.
 func (r *NumistaValueRepository) ConfirmValue(coinID uint, at time.Time) error {
 	return r.db.Model(&models.Coin{}).Where("id = ?", coinID).Update("current_value_updated_at", at).Error

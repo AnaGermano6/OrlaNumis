@@ -214,8 +214,10 @@ func registerProtectedRoutes(api *gin.RouterGroup, d *appDeps) {
 		// The uCoin import asks for every imported coin, so this has its own,
 		// higher limit; each request downloads at most two official images.
 		officialPhotosRateLimit := middleware.AuthenticatedRateLimit(300, time.Minute)
-		officialPhotos := handlers.NewOfficialPhotoHandler(d.coinRepo, d.imageHandler, coinPhotoSearch, d.logger)
+		officialPhotos := handlers.NewOfficialPhotoHandler(d.coinRepo, d.imageHandler, coinPhotoSearch, d.logger).WithCatalog(numistaCatalogSvc)
 		protected.POST("/coins/:id/official-photos", officialPhotosRateLimit, officialPhotos.Add)
+		// Saúde › Completar dados: the official photos, then Numista's, of the sides an item has none of.
+		protected.POST("/coins/:id/complete-photos", officialPhotosRateLimit, officialPhotos.Complete)
 		coinCountryHandler := handlers.NewCoinCountryHandler(d.coinRepo, services.NewCoinCountryService(d.coinRepo, numistaCatalogSvc))
 		protected.GET("/coins/countries", coinCountryHandler.Countries)
 		protected.GET("/coins/extinct-countries", coinCountryHandler.ExtinctCountries)
@@ -314,6 +316,18 @@ func registerProtectedRoutes(api *gin.RouterGroup, d *appDeps) {
 		protected.GET("/coins/monetary-system-suggestions", monetarySystems.Suggestions)
 		mints := handlers.NewMintSuggestionHandler(services.NewMintSuggestionService(d.coinRepo, numistaCatalogSvc), d.logger)
 		protected.GET("/coins/mint-suggestions", mints.Suggestions)
+		// Saúde › Completar dados: what the items lack, from the cached Numista types and Numista's prices.
+		dataSuggestions := handlers.NewDataSuggestionHandler(
+			services.NewDataSuggestionService(d.coinRepo, numistaCatalogSvc),
+			services.NewValueSuggestionService(d.coinRepo, repository.NewNumistaValueRepository(database.DB), numistaMarketValueSvc, d.numistaUsage, d.settingsSvc),
+			d.logger,
+		)
+		protected.GET("/coins/data-suggestions", dataSuggestions.Suggestions)
+		protected.GET("/coins/photo-suggestions", dataSuggestions.Photos)
+		protected.GET("/coins/value-suggestions", dataSuggestions.Values)
+		protected.POST("/coins/value-suggestions/fetch", d.writeRateLimit, dataSuggestions.FetchValues)
+		protected.POST("/coins/value-suggestions/apply", d.writeRateLimit, dataSuggestions.ApplyValues)
+		protected.POST("/coins/value-suggestions/undo", d.writeRateLimit, dataSuggestions.UndoValues)
 
 		// Wishlist availability checking
 		availHandler := handlers.NewAvailabilityHandler(d.availSvc, d.availScheduler, d.availRepo, d.coinRepo).WithCycleRepo(d.availCycleRepo)

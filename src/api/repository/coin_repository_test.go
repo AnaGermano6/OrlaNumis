@@ -888,7 +888,7 @@ func TestCoinRepository_WishlistCoinsWithReferences(t *testing.T) {
 }
 
 // The gallery's face value filter: the face values of the collection with
-// their counts, the most common first, and the coins of one of them.
+// their counts, by unit and amount, and the coins of one of them.
 func TestCoinRepository_DenominationCountsAndFilter(t *testing.T) {
 	db := setupTestDB(t)
 	repo := NewCoinRepository(db)
@@ -911,7 +911,7 @@ func TestCoinRepository_DenominationCountsAndFilter(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Saved a capital first.
-	if fmt.Sprint(counts) != "[{2 Euro 2} {1 Escudo 1}]" {
+	if fmt.Sprint(counts) != "[{1 Escudo 1} {2 Euro 2}]" {
 		t.Fatalf("counts = %v", counts)
 	}
 	coins, total, err := repo.List(1, CoinListFilters{Denomination: "2 euro", Page: 1, Limit: 50})
@@ -948,7 +948,7 @@ func TestCoinRepository_DenominationWrittenInMoreThanOneWay(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fmt.Sprint(counts) != "[{2 euro 3} {1 Florim 2} {10 cêntimos 2} {1 escudo 1}]" {
+	if fmt.Sprint(counts) != "[{10 cêntimos 2} {1 escudo 1} {2 euro 3} {1 Florim 2}]" {
 		t.Fatalf("counts = %v", counts)
 	}
 	collection := false
@@ -957,6 +957,28 @@ func TestCoinRepository_DenominationWrittenInMoreThanOneWay(t *testing.T) {
 		if err != nil || total != want || int64(len(coins)) != want {
 			t.Errorf("%s coins = %d of %d, want %d, %v", denomination, len(coins), total, want, err)
 		}
+	}
+}
+
+// The filter lists each unit's face values together, the units
+// alphabetically and each one's by amount, however the amount is written.
+func TestMergeDenominations_ByUnitAndAmount(t *testing.T) {
+	var written []DenominationCount
+	for _, denomination := range []string{
+		"20 Euro", "10 Euro", "2½ Euro", "1 Euro", "5 Euro", "2 Euro",
+		"10.000 Reis", "100 Reis", "1 Dólar", "¼ Dólar",
+		"10 Escudos", "2.5 Escudos", "1 Escudo", "1/2 Penny", "Sovereign",
+		"5 Pence", "1 Penny", "2 Groszy", "1 Grosz", "5 Dólares",
+	} {
+		written = append(written, DenominationCount{Denomination: denomination, Count: 1})
+	}
+	var got []string
+	for _, count := range mergeDenominations(written) {
+		got = append(got, count.Denomination)
+	}
+	want := "[¼ Dólar 1 Dólar 5 Dólares 1 Escudo 2.5 Escudos 10 Escudos 1 Euro 2 Euro 2½ Euro 5 Euro 10 Euro 20 Euro 1 Grosz 2 Groszy 1/2 Penny 1 Penny 5 Pence 100 Reis 10.000 Reis Sovereign]"
+	if fmt.Sprint(got) != want {
+		t.Fatalf("order = %v\nwant    %s", got, want)
 	}
 }
 
@@ -969,6 +991,14 @@ func TestDenominationKey(t *testing.T) {
 		{"2½ euro", "2.5 euros"},
 		{"2,5 escudos", "2.5 escudos"},
 		{"½ rúpia", "0.5 rupias"},
+		// Irregular plurals.
+		{"2 Pence", "2 penny"},
+		{"2 Pence novos", "2 Penny novo"},
+		{"5 Groszy", "5 grosz"},
+		{"5 Dólares", "5 dólar"},
+		{"5 Reais", "5 real"},
+		{"10 Agorot", "10 agora"},
+		{"5 Lei", "5 leu"},
 	} {
 		if denominationKey(same[0]) != denominationKey(same[1]) {
 			t.Errorf("%q and %q differ: %q, %q", same[0], same[1], denominationKey(same[0]), denominationKey(same[1]))
@@ -979,6 +1009,7 @@ func TestDenominationKey(t *testing.T) {
 		{"2 euro", "2 escudos"},
 		{"10 cêntimos", "10 centavos"},
 		{"1 penny", "1 penny novo"},
+		{"10 Reis", "10 Reais"},
 	} {
 		if denominationKey(other[0]) == denominationKey(other[1]) {
 			t.Errorf("%q and %q are one: %q", other[0], other[1], denominationKey(other[0]))

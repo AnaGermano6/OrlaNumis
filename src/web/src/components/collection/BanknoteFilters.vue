@@ -24,6 +24,11 @@
       <span class="section-label mb-0">{{ t('coinFields.country') }}</span>
       <CountrySelect :model-value="country" :options="countryChoices" :label="t('coinFields.country')" data-testid="banknotes-country" @update:model-value="$emit('update:country', $event)" />
     </div>
+    <!-- The banknotes' face values, by unit and amount, when they have more than one. -->
+    <div v-if="showDenomination" class="flex min-w-0 flex-col gap-1">
+      <span class="section-label mb-0">{{ t('collection.menu.denomination') }}</span>
+      <DenominationFilter :model-value="denomination" :denominations="denominationOptions" @update:model-value="$emit('update:denomination', $event)" />
+    </div>
     <!-- Numista's kinds of banknote in the collection, when it says any. -->
     <label v-if="showClassification" class="flex min-w-0 flex-col gap-1">
       <span class="section-label mb-0">{{ t('banknotes.classification') }}</span>
@@ -78,9 +83,10 @@
 // the banknotes on a wider screen, in the filters sheet on a phone.
 import { computed } from 'vue'
 import { LayoutGrid, List } from 'lucide-vue-next'
-import type { CoinEraCount, CoinThemeCount, CollectionClassification } from '@/api/client'
+import type { CoinDenominationCount, CoinEraCount, CoinThemeCount, CollectionClassification } from '@/api/client'
 import { eraLabel, showsEra, themeLabel } from '@/i18n/coinVocabulary'
 import CountrySelect, { type CountrySelectOption } from '@/components/CountrySelect.vue'
+import DenominationFilter from '@/components/collection/DenominationFilter.vue'
 import { t, type MessageKey } from '@/i18n'
 import { BANKNOTE_GROUPINGS, collectionClassificationLabel, type BanknoteGrouping } from '@/utils/coinAttributes'
 
@@ -98,6 +104,10 @@ const props = withDefaults(defineProps<{
   era?: string
   /** The banknotes' eras, with their counts. */
   eraOptions?: CoinEraCount[]
+  /** '' or one face value, as written ("1000 Escudos"). */
+  denomination?: string
+  /** The banknotes' face values, with their counts, in the server's order. */
+  denominationOptions?: CoinDenominationCount[]
   /** '' or one theme (People…). */
   theme?: string
   /** The banknotes' themes, with their counts. */
@@ -108,7 +118,7 @@ const props = withDefaults(defineProps<{
   stacked?: boolean
   /** The grid or list choice among them (a wider screen has it beside the search). */
   showLayout?: boolean
-}>(), { stacked: false, showLayout: true, era: '', eraOptions: () => [], theme: '', themeOptions: () => [], trade: undefined })
+}>(), { stacked: false, showLayout: true, era: '', eraOptions: () => [], denomination: '', denominationOptions: () => [], theme: '', themeOptions: () => [], trade: undefined })
 
 defineEmits<{
   'update:sortKey': [value: string]
@@ -116,6 +126,7 @@ defineEmits<{
   'update:country': [value: string]
   'update:classification': [value: string]
   'update:era': [value: string]
+  'update:denomination': [value: string]
   'update:theme': [value: string]
   'update:trade': [value: boolean]
   'update:layout': [value: BanknoteLayout]
@@ -136,6 +147,7 @@ const LAYOUTS: { id: BanknoteLayout, label: MessageKey, icon: typeof LayoutGrid 
 const showClassification = computed(() => props.classifications.length > 0 || props.classification !== '')
 const showEra = computed(() => showsEra() && (props.eraOptions.length > 1 || props.era !== ''))
 const showTheme = computed(() => props.themeOptions.length > 0 || props.theme !== '')
+const showDenomination = computed(() => props.denominationOptions.length > 1 || props.denomination !== '')
 // The themes with their counts, and the one chosen elsewhere (the statistics') when the banknotes have none of it.
 const themeChoices = computed((): CoinThemeCount[] =>
   props.theme && !props.themeOptions.some((option) => option.theme === props.theme)
@@ -149,5 +161,5 @@ const eraChoices = computed((): CoinEraCount[] =>
     : props.eraOptions,
 )
 // A column per field on a wide screen.
-const columns = computed(() => ['lg:grid-cols-3', 'lg:grid-cols-4', 'lg:grid-cols-5', 'lg:grid-cols-6', 'lg:grid-cols-7'][Number(showClassification.value) + Number(showTheme.value) + Number(showEra.value) + Number(props.showLayout)])
+const columns = computed(() => ['lg:grid-cols-3', 'lg:grid-cols-4', 'lg:grid-cols-5', 'lg:grid-cols-6', 'lg:grid-cols-7', 'lg:grid-cols-8'][Number(showDenomination.value) + Number(showClassification.value) + Number(showTheme.value) + Number(showEra.value) + Number(props.showLayout)])
 </script>

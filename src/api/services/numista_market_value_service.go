@@ -131,6 +131,33 @@ func (s *NumistaMarketValueService) ForType(ctx context.Context, typeID, issueID
 	return result
 }
 
+// CachedPrices returns a type's prices for its issue (chosen as ForType
+// does) from what the app keeps, with no request to Numista, and when they
+// were fetched; ok is false when the app keeps no recent ones (or not the
+// type's issues). A type with no issues has no prices.
+func (s *NumistaMarketValueService) CachedPrices(typeID, issueID int, dateHint, currency string, now time.Time) (prices []models.NumistaGradePrice, fetchedAt time.Time, ok bool) {
+	issuesEntry := s.cache.find(fmt.Sprintf("issues:%d", typeID))
+	if issuesEntry == nil {
+		return nil, time.Time{}, false
+	}
+	issues, err := parseNumistaIssues([]byte(issuesEntry.Payload))
+	if err != nil {
+		return nil, time.Time{}, false
+	}
+	if len(issues) == 0 {
+		return []models.NumistaGradePrice{}, issuesEntry.FetchedAt, true
+	}
+	selected := chooseNumistaIssue(issues, issueID, dateHint)
+	entry := s.cache.find(fmt.Sprintf("prices:%d:%d:%s", typeID, selected, currency))
+	if entry == nil || now.Sub(entry.FetchedAt) > numistaPricesCacheTTL {
+		return nil, time.Time{}, false
+	}
+	if prices, err = parseNumistaPrices([]byte(entry.Payload)); err != nil {
+		return nil, time.Time{}, false
+	}
+	return prices, entry.FetchedAt, true
+}
+
 // Issues returns a type's issues from the shared cache.
 func (s *NumistaMarketValueService) Issues(ctx context.Context, typeID int) ([]models.NumistaIssueSummary, bool, error) {
 	return cachedNumistaIssues(ctx, s.cache, s.client.Issues, typeID)

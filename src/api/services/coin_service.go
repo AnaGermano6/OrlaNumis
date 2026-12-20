@@ -19,6 +19,9 @@ var (
 	ErrCoinInvalidRarity          = errors.New("rarity is not supported")
 	ErrCoinInvalidMonetarySystem  = errors.New("monetary system must be at most 120 characters")
 	ErrCoinInvalidMint            = errors.New("mint must be at most 200 characters")
+	ErrCoinInvalidDenomination    = errors.New("face value must be at most 200 characters")
+	ErrCoinInvalidCountry         = errors.New("country must be at most 120 characters")
+	ErrCoinInvalidMaterial        = errors.New("material must be at most 20 characters")
 	ErrCoinInvalidCirculation     = errors.New("circulation is not supported")
 	ErrCoinInvalidKind            = errors.New("kind must be coin or banknote")
 	ErrCoinInvalidNoteVariant     = errors.New("note variant must be replacement, specimen or souvenir")
@@ -522,6 +525,36 @@ func (s *CoinService) BulkSetMint(coinIDs []uint, userID uint, mint string) (int
 		return 0, ErrCoinInvalidMint
 	}
 	return s.repo.BulkSetColumn(coinIDs, userID, "mint", mint)
+}
+
+// BulkSetDenomination gives the user's coins among coinIDs one face value,
+// as a coin stores it ("2 Euro"; "" for none), and returns how many changed.
+func (s *CoinService) BulkSetDenomination(coinIDs []uint, userID uint, denomination string) (int64, error) {
+	denomination = strings.Join(strings.Fields(denomination), " ")
+	if len([]rune(denomination)) > 200 {
+		return 0, ErrCoinInvalidDenomination
+	}
+	return s.repo.BulkSetColumn(coinIDs, userID, "denomination", denomination)
+}
+
+// BulkSetCountry gives the user's coins among coinIDs one country ("" for
+// none) and returns how many changed.
+func (s *CoinService) BulkSetCountry(coinIDs []uint, userID uint, country string) (int64, error) {
+	country = models.NormalizeCoinCountry(country)
+	if len([]rune(country)) > 120 {
+		return 0, ErrCoinInvalidCountry
+	}
+	return s.repo.BulkSetColumn(coinIDs, userID, "country", country)
+}
+
+// BulkSetMaterial gives the user's coins among coinIDs one material, as a
+// coin stores it ("Copper-nickel"; "" for none), and returns how many changed.
+func (s *CoinService) BulkSetMaterial(coinIDs []uint, userID uint, material string) (int64, error) {
+	material = strings.Join(strings.Fields(material), " ")
+	if len([]rune(material)) > 20 {
+		return 0, ErrCoinInvalidMaterial
+	}
+	return s.repo.BulkSetColumn(coinIDs, userID, "material", material)
 }
 
 // BulkSetForTrade offers the user's collection coins among coinIDs to trade,

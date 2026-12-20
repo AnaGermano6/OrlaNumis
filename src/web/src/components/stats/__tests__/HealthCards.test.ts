@@ -196,4 +196,36 @@ describe('HealthPriorities', () => {
     await hint.get('button').trigger('click')
     expect(wrapper.emitted('complete-data')).toEqual([['mints']])
   })
+  it('offers «Completar dados» for each other thing missing, at its tab', async () => {
+    mocks.getCoinHealthList.mockResolvedValue({ data: {
+      coins: [item(6, '20 qapik 1993', [['metadata.grade', 'medium', 'edit_metadata']])],
+      pagination: { page: 1, limit: 10, total: 1 },
+      facets: { countries: [], missing: [
+        { value: 'metadata.grade', count: 263 },
+        { value: 'images.coverage', count: 18 },
+        { value: 'valuation.freshness', count: 60 },
+        { value: 'ai.analysis', count: 472 },
+      ] },
+    } })
+    const wrapper = mount(HealthPriorities, { props: { dimension: null }, global: { stubs } })
+    await flushPromises()
+    const missing = wrapper.get('[data-testid="health-priorities-missing"]')
+    for (const [item, testId, button, tab] of [
+      ['metadata.grade', 'health-grade-suggestions', 'Classificar várias', 'grades'],
+      ['images.coverage', 'health-photo-suggestions', 'Procurar fotografias', 'photoSides'],
+      ['valuation.freshness', 'health-value-suggestions', 'Propor avaliações', 'staleValues'],
+    ]) {
+      await missing.setValue(item)
+      await flushPromises()
+      const hint = wrapper.get(`[data-testid="${testId}"]`)
+      expect(hint.text()).toContain('Completar dados')
+      expect(hint.get('button').text()).toBe(button)
+      await hint.get('button').trigger('click')
+      expect(wrapper.emitted('complete-data')?.at(-1)).toEqual([tab])
+    }
+    // The AI's analysis has no tab: nothing is offered.
+    await missing.setValue('ai.analysis')
+    await flushPromises()
+    expect(wrapper.find('[data-testid$="-suggestions"]').exists()).toBe(false)
+  })
 })

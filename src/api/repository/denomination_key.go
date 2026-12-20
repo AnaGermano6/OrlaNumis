@@ -1,7 +1,9 @@
 package repository
 
 import (
+	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -33,9 +35,46 @@ var denominationAccents = strings.NewReplacer(
 	"š", "s", "ś", "s", "ž", "z", "ź", "z", "ż", "z", "ř", "r", "ý", "y", "ÿ", "y",
 )
 
+// denominationPlurals are the units whose plural is not the singular and an
+// "s", as denominationKey writes them (without accents or a last "s"): "2
+// Pence" is a Penny's, "5 Groszy" a Grosz's, "10 Dólares" a Dólar's.
+var denominationPlurals = map[string]string{
+	"pence":     "penny",
+	"groszy":    "grosz",
+	"grosze":    "grosz",
+	"zlote":     "zloty",
+	"zlotych":   "zloty",
+	"agorot":    "agora",
+	"sheqalim":  "sheqel",
+	"shekalim":  "shekel",
+	"lei":       "leu",
+	"leva":      "lev",
+	"stotinki":  "stotinka",
+	"kopiyok":   "kopiyka",
+	"kopiyky":   "kopiyka",
+	"kopeek":    "kopeyka",
+	"kopeyki":   "kopeyka",
+	"lipe":      "lipa",
+	"kune":      "kuna",
+	"lire":      "lira",
+	"centesimi": "centesimo",
+	"pfennige":  "pfennig",
+	"kronor":    "krona",
+	"kronur":    "krona",
+	"koruny":    "koruna",
+	"korun":     "koruna",
+	"paise":     "paisa",
+	"dolare":    "dolar",
+	"reai":      "real",
+	"meticai":   "metical",
+	"bolivare":  "bolivar",
+	"colone":    "colon",
+}
+
 // denominationKey is what tells two ways of writing a face value as one:
-// without case, accents or plural "s", with a decimal point ("2,5" and
-// "2½" are "2.5"), and without the "de euro" after a cent.
+// without case, accents or plural ("s", or an irregular one: "Pence" is
+// "penny"), with a decimal point ("2,5" and "2½" are "2.5"), and without the
+// "de euro" after a cent.
 func denominationKey(denomination string) string {
 	return denominationKeyOf(denomination, true)
 }
@@ -69,14 +108,62 @@ func denominationKeyOf(denomination string, withoutDeEuro bool) string {
 		words = words[:n-2]
 	}
 	for i, word := range words {
-		words[i] = strings.TrimSuffix(word, "s")
+		if singular, ok := denominationPlurals[word]; ok {
+			words[i] = singular
+			continue
+		}
+		word = strings.TrimSuffix(word, "s")
+		if singular, ok := denominationPlurals[word]; ok {
+			word = singular
+		}
+		words[i] = word
 	}
 	return strings.Join(words, " ")
 }
 
+// denominationThousands is an amount written with a point before each three
+// digits of its thousands, as Portuguese writes it: "10.000 Reis".
+var denominationThousands = regexp.MustCompile(`^[1-9][0-9]{0,2}(\.[0-9]{3})+$`)
+
+// denominationOrder is where a face value goes in the filter: by its unit,
+// alphabetically, as denominationKey writes it (without case, accents or
+// plural: "escudo" for "1 Escudo" and "10 Escudos", "centimo" for "10
+// Cêntimos de euro"), then by its amount, the smallest first: 1, 2, 2½, 5,
+// 10 and 20 Euro together. A face value with no amount first ("Sovereign"
+// is its unit only, amount 0).
+func denominationOrder(denomination string) (unit string, amount float64) {
+	words := strings.Fields(denominationKey(denomination))
+	if len(words) == 0 {
+		return "", 0
+	}
+	amount, ok := denominationAmount(words[0])
+	if !ok {
+		return strings.Join(words, " "), 0
+	}
+	return strings.Join(words[1:], " "), amount
+}
+
+// denominationAmount reads a face value's amount as denominationKey writes
+// it: "2.5" (2½ or 2,5), "0.25" (¼), "10.000" (ten thousand), "1/2".
+func denominationAmount(word string) (float64, bool) {
+	if denominationThousands.MatchString(word) {
+		word = strings.ReplaceAll(word, ".", "")
+	}
+	if over, under, ok := strings.Cut(word, "/"); ok {
+		a, errA := strconv.ParseFloat(over, 64)
+		b, errB := strconv.ParseFloat(under, 64)
+		if errA != nil || errB != nil || b == 0 {
+			return 0, false
+		}
+		return a / b, true
+	}
+	amount, err := strconv.ParseFloat(word, 64)
+	return amount, err == nil
+}
+
 // mergeDenominations puts each face value's ways of writing together, named
-// as most of its coins write it, the most common face value first. written
-// comes most common first.
+// as most of its coins write it, in the filter's order (see
+// denominationOrder). written comes most common first.
 func mergeDenominations(written []DenominationCount) []DenominationCount {
 	merged := []DenominationCount{}
 	at := map[string]int{}
@@ -90,8 +177,13 @@ func mergeDenominations(written []DenominationCount) []DenominationCount {
 		merged = append(merged, count)
 	}
 	sort.SliceStable(merged, func(i, j int) bool {
-		if merged[i].Count != merged[j].Count {
-			return merged[i].Count > merged[j].Count
+		unitI, amountI := denominationOrder(merged[i].Denomination)
+		unitJ, amountJ := denominationOrder(merged[j].Denomination)
+		if unitI != unitJ {
+			return unitI < unitJ
+		}
+		if amountI != amountJ {
+			return amountI < amountJ
 		}
 		return merged[i].Denomination < merged[j].Denomination
 	})

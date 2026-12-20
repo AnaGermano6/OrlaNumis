@@ -165,6 +165,43 @@ func (r mintResolver) ofYear(year *int, issues []models.NumistaIssueSummary, min
 	return found, mark, true
 }
 
+// ofWrittenMark is the mint of the issues of year whose mark is the one a
+// coin's mint is written as ("A", "(D)", "mint mark: D"): when they all name
+// the same mint. A mint written by its name gives nothing here.
+func (r mintResolver) ofWrittenMark(written string, year *int, issues []models.NumistaIssueSummary, mints []namedMint) (namedMint, bool) {
+	mark := writtenMark(written)
+	if year == nil || mark == "" {
+		return namedMint{}, false
+	}
+	var found namedMint
+	count := 0
+	for _, issue := range issues {
+		if !issueOfYear(issue, *year) || !strings.EqualFold(writtenMark(issue.MintLetter), mark) {
+			continue
+		}
+		mint, ok := r.ofIssue(issue, mints)
+		if !ok || (count > 0 && mint.key != found.key) {
+			return namedMint{}, false
+		}
+		found, count = mint, count+1
+	}
+	return found, count > 0
+}
+
+// writtenMark is a mint mark as written, without brackets or a "mint mark"
+// label: "(D)" → "D"; "" when it is longer than a mark (a mint's name).
+func writtenMark(text string) string {
+	text = strings.TrimSpace(text)
+	if lower := strings.ToLower(text); strings.HasPrefix(lower, "mint mark:") {
+		text = strings.TrimSpace(text[len("mint mark:"):])
+	}
+	text = strings.TrimSpace(strings.Trim(text, "()[] "))
+	if text == "" || len([]rune(text)) > 4 || strings.Contains(text, " ") {
+		return ""
+	}
+	return text
+}
+
 func issueOfYear(issue models.NumistaIssueSummary, year int) bool {
 	if issue.Year != nil {
 		return *issue.Year == year
@@ -296,15 +333,21 @@ func (s *MintSuggestionService) Suggestions(userID uint) ([]MintSuggestion, erro
 // clues is what the app keeps of the coin's Numista type: its mints and its
 // issues; false when it keeps neither.
 func (s *MintSuggestionService) clues(coin *models.Coin) (MintClues, bool) {
+	return cachedMintClues(s.catalog, coin)
+}
+
+// cachedMintClues is what catalog keeps of the coin's Numista type: its
+// mints and its issues; false when it keeps neither.
+func cachedMintClues(catalog *NumistaCatalogService, coin *models.Coin) (MintClues, bool) {
 	typeID := NumistaTypeIDForCoin(coin)
 	if typeID == 0 {
 		return MintClues{}, false
 	}
 	clues := MintClues{}
-	if detail := s.catalog.cachedTypeDetail(typeID); detail != nil {
+	if detail := catalog.cachedTypeDetail(typeID); detail != nil {
 		clues.Mints = detail.Mints
 	}
-	if entry := s.catalog.cache.find(fmt.Sprintf("issues:%d", typeID)); entry != nil {
+	if entry := catalog.cache.find(fmt.Sprintf("issues:%d", typeID)); entry != nil {
 		if issues, err := parseNumistaIssues([]byte(entry.Payload)); err == nil {
 			clues.Issues = issues
 		}

@@ -1,5 +1,5 @@
-import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount, RouterLinkStub, type VueWrapper } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import CoinReleases from '../CoinReleases.vue'
 import { setLocale } from '@/i18n'
 import type { CoinRelease } from '@/api/client'
@@ -17,6 +17,22 @@ vi.mock('@/composables/useToast', () => ({ useToast: () => ({ showToast: mocks.s
 // Text with the non-breaking spaces of formatted numbers as plain spaces.
 function text(element: { text: () => string }): string {
   return element.text().replace(/\s/g, ' ')
+}
+
+// The row's country menu (its list is in the page's body): what it shows,
+// its options, and choosing the one whose name starts with a text.
+const countryMenu = (wrapper: VueWrapper) => wrapper.get('[data-testid="releases-country"]')
+const countryOptions = () => [...document.querySelectorAll<HTMLElement>('[data-testid="country-select-option"]')]
+async function countryLabels(wrapper: VueWrapper): Promise<string[]> {
+  await countryMenu(wrapper).trigger('click')
+  const labels = countryOptions().map((option) => (option.textContent ?? '').replace(/\s+/g, ' ').trim())
+  await countryMenu(wrapper).trigger('keydown', { key: 'Escape' })
+  return labels
+}
+async function chooseCountry(wrapper: VueWrapper, name: string) {
+  await countryMenu(wrapper).trigger('click')
+  countryOptions().find((option) => option.textContent?.includes(name))!.click()
+  await flushPromises()
 }
 
 function release(fields: Partial<CoinRelease>): CoinRelease {
@@ -39,6 +55,8 @@ const GROUPS = [
 ]
 
 describe('CoinReleases', () => {
+  afterEach(() => { document.body.innerHTML = '' })
+
   beforeEach(() => {
     setLocale('pt-PT')
     mocks.getCoinReleases.mockReset()
@@ -184,8 +202,8 @@ describe('CoinReleases', () => {
     expect(cards[0]!.find('[data-testid="release-image"]').exists()).toBe(true)
     // Where they come from, under the ⓘ; filtered by country as the others.
     expect(wrapper.get('[data-testid="releases-info"]').attributes('title')).toContain('dos países fora do euro (Reino Unido, Suíça, Estados Unidos, Canadá')
-    expect(wrapper.get('[data-testid="releases-country"]').findAll('option').map((option) => text(option))).toEqual(['Todos os países (2)', '🇺🇸 Estados Unidos (1)', '🇬🇧 Reino Unido (1)'])
-    await wrapper.get('[data-testid="releases-country"]').setValue('GB')
+    expect(await countryLabels(wrapper)).toEqual(['Todos os países (2)', '🇺🇸Estados Unidos (1)', '🇬🇧Reino Unido (1)'])
+    await chooseCountry(wrapper, 'Reino Unido')
     expect(wrapper.findAll('[data-testid="release"]').map((card) => card.find('.line-clamp-3').text())).toEqual(['Brexit'])
   })
 
@@ -226,21 +244,23 @@ describe('CoinReleases', () => {
     const wrapper = mount(CoinReleases, { global: { stubs: { RouterLink: RouterLinkStub } } })
     await flushPromises()
 
-    const select = wrapper.get('[data-testid="releases-country"]')
     // The ECB list's countries by name, the joint issue as the euro area.
-    expect(select.findAll('option').map((option) => text(option))).toEqual(['Todos os países (3)', '🇪🇺 Área do euro (1)', '🇱🇹 Lituânia (1)', '🇵🇹 Portugal (1)'])
-    await select.setValue('PT')
+    expect(await countryLabels(wrapper)).toEqual(['Todos os países (3)', '🇪🇺Área do euro (1)', '🇱🇹Lituânia (1)', '🇵🇹Portugal (1)'])
+    await chooseCountry(wrapper, 'Portugal')
     expect(wrapper.findAll('[data-testid="release"]').map((card) => card.find('.line-clamp-3').text())).toEqual(['World scouting'])
-    await select.setValue('EU')
+    await chooseCountry(wrapper, 'Área do euro')
     expect(wrapper.findAll('[data-testid="release"]').map((card) => card.find('.line-clamp-3').text())).toEqual(['35 years of the Erasmus programme'])
 
     await wrapper.get('[data-testid="releases-tab-mints"]').trigger('click')
-    const mints = wrapper.get('[data-testid="releases-country"]')
-    expect((mints.element as HTMLSelectElement).value).toBe('')
-    expect(mints.findAll('option').map((option) => text(option))).toEqual(['Todos os países (5)', '🇫🇷 França (2)', '🇵🇹 Portugal (3)'])
-    await mints.setValue('FR')
+    expect(text(countryMenu(wrapper))).toBe('Todos os países (5)')
+    expect(await countryLabels(wrapper)).toEqual(['Todos os países (5)', '🇫🇷França (2)', '🇵🇹Portugal (3)'])
+    // A typed letter finds a country, though its flag comes first.
+    await countryMenu(wrapper).trigger('click')
+    await countryMenu(wrapper).trigger('keydown', { key: 'f' })
+    await countryMenu(wrapper).trigger('keydown', { key: 'Enter' })
+    await flushPromises()
     expect(wrapper.findAll('[data-testid="release"]').map((card) => card.find('.line-clamp-3').text())).toEqual(['Year of the goat', 'Notre-Dame'])
-    await mints.setValue('PT')
+    await chooseCountry(wrapper, 'Portugal')
     expect(wrapper.findAll('[data-testid="release"]')).toHaveLength(3)
   })
 

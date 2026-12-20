@@ -4,7 +4,8 @@
       ref="button"
       type="button"
       role="combobox"
-      class="form-select flex h-10 w-full items-center gap-2 bg-card !py-0 text-left text-body"
+      class="form-select flex items-center gap-2 text-left text-body"
+      :class="pill ? '!w-auto !rounded-full !py-1.5' : 'h-10 w-full bg-card !py-0'"
       aria-haspopup="listbox"
       :aria-label="label"
       :aria-expanded="open"
@@ -14,6 +15,7 @@
       @click="toggle"
     >
       <CountryFlag v-if="selected?.country" :country="selected.country" class="shrink-0" />
+      <span v-else-if="selected?.flag" class="shrink-0" aria-hidden="true">{{ selected.flag }}</span>
       <span class="min-w-0 flex-1 truncate">{{ selected?.label ?? '' }}</span>
     </button>
     <Teleport to="body">
@@ -41,6 +43,7 @@
           @click="choose(index)"
         >
           <CountryFlag v-if="option.country" :country="option.country" class="shrink-0" />
+          <span v-else-if="option.flag" class="shrink-0" aria-hidden="true">{{ option.flag }}</span>
           <span class="min-w-0 flex-1 truncate">{{ option.label }}</span>
           <Check v-if="option.value === modelValue" :size="14" class="shrink-0 text-gold" aria-hidden="true" />
         </li>
@@ -50,11 +53,15 @@
 </template>
 
 <script setup lang="ts">
-// A country menu whose options show each country's flag: the emoji of a
-// living country, the drawing of one that no longer exists (a browser's own
-// menu shows text only). It works as a select: it opens on a click or the
-// arrow keys, the arrows, Home and End move, a typed letter jumps, Enter or
-// Space chooses, Escape and a click elsewhere close.
+// A menu whose options can show a country's flag: the emoji of a living
+// country, the drawing of one that no longer exists (a browser's own menu
+// shows text only). The galleries' filters of countries and of face values
+// use it. It works as a select: it opens on a click or the arrow keys, the
+// arrows, Home and End move, a typed letter (or number) jumps to the first
+// option that starts with it (with what is typed within half a second, to
+// the first that starts with those), Enter or Space chooses, Escape and a
+// click elsewhere close. Opened by a click it takes the focus, which Safari
+// does not give a button, so the keys typed then reach it.
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { Check } from 'lucide-vue-next'
 import CountryFlag from '@/components/CountryFlag.vue'
@@ -67,6 +74,10 @@ export interface CountrySelectOption {
   label: string
   /** The country whose flag goes beside the label; none for "All countries". */
   country?: string
+  /** A flag's emoji to show, when there is no country's name to find it by (a code's). */
+  flag?: string
+  /** What a typed letter also finds, besides the label: a face value's unit ("Euro" of "1 Euro"). */
+  match?: string
 }
 
 const props = defineProps<{
@@ -74,6 +85,8 @@ const props = defineProps<{
   options: CountrySelectOption[]
   /** The field's name, for screen readers. */
   label: string
+  /** Rounded, as wide as what it shows: a menu of a row of filters. */
+  pill?: boolean
 }>()
 
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
@@ -107,6 +120,7 @@ function show() {
   if (open.value) return
   place()
   open.value = true
+  button.value?.focus({ preventScroll: true })
   active.value = Math.max(0, props.options.findIndex((option) => option.value === props.modelValue))
   void nextTick(reveal)
 }
@@ -146,11 +160,16 @@ function jumpTo(letter: string) {
   clearTimeout(typedTimer)
   typedTimer = setTimeout(() => { typed = '' }, 500)
   const wanted = foldCountryName(typed)
-  const index = props.options.findIndex((option) => foldCountryName(option.label).startsWith(wanted))
+  const index = props.options.findIndex((option) => [option.label, option.match].some((text) => text && foldCountryName(text).startsWith(wanted)))
   if (index >= 0) {
     if (!open.value) show()
     move(index)
   }
+}
+
+// A letter or a number, not a shortcut (⌘F, Ctrl+L).
+function typeable(event: KeyboardEvent): boolean {
+  return event.key.length === 1 && /[\p{L}\p{N}]/u.test(event.key) && !event.metaKey && !event.ctrlKey && !event.altKey
 }
 
 function onKeydown(event: KeyboardEvent) {
@@ -159,7 +178,7 @@ function onKeydown(event: KeyboardEvent) {
     if (key === 'ArrowDown' || key === 'ArrowUp' || key === 'Enter' || key === ' ') {
       event.preventDefault()
       show()
-    } else if (key.length === 1 && /\p{L}/u.test(key)) {
+    } else if (typeable(event)) {
       jumpTo(key)
     }
     return
@@ -174,7 +193,7 @@ function onKeydown(event: KeyboardEvent) {
     case 'Escape': event.preventDefault(); hide(); break
     case 'Tab': hide(); break
     default:
-      if (key.length === 1 && /\p{L}/u.test(key)) jumpTo(key)
+      if (typeable(event)) jumpTo(key)
   }
 }
 

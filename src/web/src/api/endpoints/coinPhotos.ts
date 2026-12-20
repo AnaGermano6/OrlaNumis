@@ -50,6 +50,30 @@ export const searchCoinPhotos = (params: CoinPhotoSearchParams) =>
 export const addOfficialCoinPhotos = (coinId: number, sides: Array<'obverse' | 'reverse'>) =>
   api.post<{ images: CoinImage[] }>(`/coins/${coinId}/official-photos`, { sides })
 
+/**
+ * Gives an item photos of the sides it has none of: the official ones, then,
+ * with numista, the Numista catalogue's (credited in its notes). refused
+ * tells that Numista did not give its photos.
+ */
+export const completeCoinPhotos = (coinId: number, numista: boolean) =>
+  api.post<{ images: CoinImage[]; sources: Array<'official' | 'numista'>; refused: boolean }>(`/coins/${coinId}/complete-photos`, { numista })
+
+/** A photo completeCoinPhotos would add to one side of an item, shown first to be checked. */
+export interface CompletePhotoCandidate {
+  side: 'obverse' | 'reverse'
+  source: 'official' | 'numista'
+  /** Who has it, as the photo search names it (ecb, incm, mdp, moe, cfn, numista). */
+  origin: CoinPhotoCandidate['source']
+  imageUrl: string
+  thumbnail?: string
+  /** The line to keep in the item's notes (importCoinImage's credit). */
+  credit: string
+}
+
+/** The photos completeCoinPhotos would add, adding none: the chosen ones are added with importCoinImage. */
+export const previewCoinPhotos = (coinId: number, numista: boolean) =>
+  api.post<{ candidates: CompletePhotoCandidate[] }>(`/coins/${coinId}/complete-photos`, { numista, preview: true })
+
 /** Saves a found photo as a coin image; the credit is appended to the coin's notes. */
 export const importCoinImage = (
   coinId: number,

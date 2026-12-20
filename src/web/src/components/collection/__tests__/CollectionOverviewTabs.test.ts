@@ -235,8 +235,8 @@ describe('CollectionOverviewTabs', () => {
     // One for the countries' catalogue and the progress beside it.
     expect(jumps('coins')).toEqual(['Metais e materiais', 'Conclusão', 'Décadas', 'Sistemas monetários', 'Temas', 'Governantes'])
     expect(jumps('all')).toEqual(['Décadas', 'Sistemas monetários', 'Temas', 'Governantes'])
-    // A short tab has none.
-    expect(jumps('banknotes')).toEqual([])
+    // The banknotes' too, with the themes to propose until one has a theme.
+    expect(jumps('banknotes')).toEqual(['Décadas', 'Temas', 'Governantes'])
     // At the top of the tab.
     expect(wrapper.get('#overview-panel-coins').element.firstElementChild?.getAttribute('data-testid')).toBe('stats-jumps')
 

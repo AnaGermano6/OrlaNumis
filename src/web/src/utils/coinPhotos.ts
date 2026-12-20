@@ -65,12 +65,12 @@ export function photoCreditLine(side: PhotoSide, photo: CoinPhotoCandidate): str
 }
 
 /** Wikimedia hosts are not in the app's CSP, so their photos go through the image proxy. */
-export function photoLoadVia(photo: CoinPhotoCandidate): 'direct' | 'proxy' {
+export function photoLoadVia(photo: Pick<CoinPhotoCandidate, 'source'>): 'direct' | 'proxy' {
   return photo.source === 'numista' || isMintPhoto(photo) ? 'direct' : 'proxy'
 }
 
 /** A mint's own photo (its shop's), named as the mint names the coin. */
-export function isMintPhoto(photo: CoinPhotoCandidate): boolean {
+export function isMintPhoto(photo: Pick<CoinPhotoCandidate, 'source'>): boolean {
   return photo.source === 'incm' || photo.source === 'mdp' || photo.source === 'moe' || photo.source === 'cfn'
 }
 

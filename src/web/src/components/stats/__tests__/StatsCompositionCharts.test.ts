@@ -48,14 +48,15 @@ describe('StatsCompositionCharts', () => {
     resetCoinVocabulary()
   })
 
-  it("shows the banknotes' decades and rulers, opening their gallery; no catalogue of coins, no themes to propose", () => {
+  it("shows the banknotes' decades and rulers, opening their gallery; no catalogue of coins, the themes to propose", () => {
     const wrapper = mountCharts({ kind: 'banknote', catalogue })
 
     expect(wrapper.find('[data-testid="stats-leaders"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="stats-decades"]').exists()).toBe(true)
     expect(wrapper.getComponent(StatsRulers).props('gallery')).toBe('banknotes')
-    // The app proposes themes from the coins' names: not among the banknotes.
-    expect(wrapper.find('[data-testid="stats-no-themes"]').exists()).toBe(false)
+    // Until a banknote has a theme, the themes the app can propose (the coins' and the banknotes').
+    expect(wrapper.get('[data-testid="stats-no-themes"]').text()).toContain('Ainda nenhuma nota tem tema')
+    expect(wrapper.get('[data-testid="stats-suggest-themes"]').exists()).toBe(true)
     expect(wrapper.find('.stub-heatmap').exists()).toBe(false)
   })
 

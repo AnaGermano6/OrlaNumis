@@ -13,7 +13,8 @@ export const BULK_UNDO_TOAST_MS = 10_000
 export function useBulkUndo() {
   const { showToast } = useToast()
 
-  function announce(message: string, undoKey: string | undefined, reload: () => unknown) {
+  /** undo puts the change back (a bulk action's, unless another is given). */
+  function announce(message: string, undoKey: string | undefined, reload: () => unknown, undo: (key: string) => Promise<unknown> = undoBulkAction) {
     if (!undoKey) {
       showToast(message, 'success')
       return
@@ -22,7 +23,7 @@ export function useBulkUndo() {
       label: t('collection.bulk.undo'),
       run: async () => {
         try {
-          await undoBulkAction(undoKey)
+          await undo(undoKey)
           showToast(t('collection.bulk.undone'), 'success')
           await reload()
         } catch {

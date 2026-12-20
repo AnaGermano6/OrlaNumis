@@ -22,8 +22,8 @@
       <section v-else-if="collectionHealth" class="flex flex-col gap-6">
         <HealthDiagnosis :summary="collectionHealth" :focused="focused" @focus="focused = $event" />
         <HealthPriorities ref="prioritiesRef" :dimension="focused" @clear-dimension="focused = null" @complete-data="openCompleteData" />
-        <!-- Last, what many lack proposed at once: themes and monetary systems. -->
-        <HealthCompleteData ref="completeRef" v-model="completeTab" />
+        <!-- Last, help with what many lack, at once: one tab per item of the priorities' «Tudo o que falta». -->
+        <HealthCompleteData ref="completeRef" v-model="completeTab" @changed="refreshAfterChange" />
       </section>
 
       <CollectionHealthEmptyState v-else />
@@ -38,11 +38,12 @@ import { useCoinsStore } from '@/stores/coins'
 import PullToRefresh from '@/components/PullToRefresh.vue'
 import HealthDiagnosis from '@/components/stats/HealthDiagnosis.vue'
 import HealthPriorities from '@/components/stats/HealthPriorities.vue'
-import HealthCompleteData, { type CompleteDataTab } from '@/components/stats/HealthCompleteData.vue'
+import HealthCompleteData from '@/components/stats/HealthCompleteData.vue'
 import CollectionHealthEmptyState from '@/components/stats/CollectionHealthEmptyState.vue'
 import DesktopPageContext from '@/components/DesktopPageContext.vue'
 import { useBackFallback } from '@/composables/useBackNavigation'
 import { t } from '@/i18n'
+import { COMPLETE_DATA_TABS, type CompleteDataTab } from '@/utils/completeData'
 import type { HealthChecklistDimension } from '@/types'
 
 const store = useCoinsStore()
@@ -58,7 +59,7 @@ const route = useRoute()
 /** The tab ?complete= asks for (the old suggestion pages' addresses lead here with it), if one. */
 function askedTab(): CompleteDataTab | null {
   const complete = route.query.complete
-  return complete === 'themes' || complete === 'monetarySystems' || complete === 'mints' ? complete : null
+  return COMPLETE_DATA_TABS.find((tab) => tab === complete) ?? null
 }
 /** «Completar dados»'s tab. */
 const completeTab = ref<CompleteDataTab>(askedTab() ?? 'themes')
@@ -95,6 +96,13 @@ watch(() => route.query.complete, () => {
   void nextTick(scrollIfAsked)
 })
 watch(readyToScroll, scrollIfAsked, { immediate: true, flush: 'post' })
+
+// Something was completed below: the score and the priorities again,
+// without the page's spinner (which would take the section away).
+function refreshAfterChange() {
+  store.fetchCollectionHealth({ silent: true }).catch(() => {})
+  void prioritiesRef.value?.load()
+}
 
 async function handleRefresh() {
   await Promise.all([store.fetchCollectionHealth().catch(() => {}), prioritiesRef.value?.load()])

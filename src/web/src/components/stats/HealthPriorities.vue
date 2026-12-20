@@ -50,18 +50,10 @@
       </div>
     </div>
 
-    <!-- Those without a theme, a monetary system or a mint: «Completar dados», at the end of the page, suggests one for many at once. -->
-    <p v-if="missing === 'metadata.theme'" class="mb-4 flex flex-wrap items-center gap-2 text-body text-text-secondary" data-testid="health-theme-suggestions">
-      {{ t('stats.health.themeHint') }}
-      <button type="button" class="btn btn-secondary btn-sm" @click="emit('complete-data', 'themes')">{{ t('stats.completeData.suggestThemes') }}</button>
-    </p>
-    <p v-else-if="missing === 'metadata.monetarySystem'" class="mb-4 flex flex-wrap items-center gap-2 text-body text-text-secondary" data-testid="health-monetary-suggestions">
-      {{ t('stats.health.monetarySystemHint') }}
-      <button type="button" class="btn btn-secondary btn-sm" @click="emit('complete-data', 'monetarySystems')">{{ t('stats.completeData.suggestMonetarySystems') }}</button>
-    </p>
-    <p v-else-if="missing === 'metadata.mint'" class="mb-4 flex flex-wrap items-center gap-2 text-body text-text-secondary" data-testid="health-mint-suggestions">
-      {{ t('stats.health.mintHint') }}
-      <button type="button" class="btn btn-secondary btn-sm" @click="emit('complete-data', 'mints')">{{ t('stats.completeData.suggestMints') }}</button>
+    <!-- What «Completar dados», at the end of the page, helps with for many at once: its tab for the item chosen. -->
+    <p v-if="completeHint" class="mb-4 flex flex-wrap items-center gap-2 text-body text-text-secondary" :data-testid="completeHint.testId">
+      {{ t(completeHint.text) }}
+      <button type="button" class="btn btn-secondary btn-sm" @click="emit('complete-data', completeHint.tab)">{{ t(completeHint.button) }}</button>
     </p>
 
     <p v-if="failed" class="m-0 text-body text-text-secondary" role="alert">{{ t('stats.health.prioritiesFailed') }}</p>
@@ -129,7 +121,7 @@ import { computed, defineComponent, h, ref, watch } from 'vue'
 import { Coins, X } from 'lucide-vue-next'
 import { getCoinHealthList } from '@/api/client'
 import AuthenticatedImage from '@/components/AuthenticatedImage.vue'
-import type { CompleteDataTab } from '@/components/stats/HealthCompleteData.vue'
+import { COMPLETE_DATA_TAB_OF, type CompleteDataTab } from '@/utils/completeData'
 import type { CoinHealthItem, HealthChecklistDimension, HealthQuickAction, MissingChecklistItem } from '@/types'
 import { intlLocale, t, type MessageKey } from '@/i18n'
 import { withCountryFlag } from '@/utils/countryFlags'
@@ -145,6 +137,22 @@ const SEVERITY: Record<string, string> = {
   high: 'bg-status-error-bg text-status-error-fg',
   medium: 'bg-status-warning-bg text-status-warning-fg',
   low: 'bg-status-info-bg text-status-info-fg',
+}
+
+// «Completar dados»'s hint for each item it helps with (the AI's aside).
+const COMPLETE_HINTS: Record<string, { text: MessageKey; button: MessageKey; testId: string }> = {
+  'metadata.theme': { text: 'stats.health.themeHint', button: 'stats.completeData.suggestThemes', testId: 'health-theme-suggestions' },
+  'metadata.monetarySystem': { text: 'stats.health.monetarySystemHint', button: 'stats.completeData.suggestMonetarySystems', testId: 'health-monetary-suggestions' },
+  'metadata.mint': { text: 'stats.health.mintHint', button: 'stats.completeData.suggestMints', testId: 'health-mint-suggestions' },
+  'metadata.mintLocation': { text: 'stats.health.mintLocationHint', button: 'stats.completeData.suggestMintLocations', testId: 'health-mint-location-suggestions' },
+  'metadata.denomination': { text: 'stats.health.denominationHint', button: 'stats.completeData.suggestFaceValues', testId: 'health-face-value-suggestions' },
+  'metadata.country': { text: 'stats.health.countryHint', button: 'stats.completeData.suggestCountries', testId: 'health-country-suggestions' },
+  'metadata.material': { text: 'stats.health.materialHint', button: 'stats.completeData.suggestMaterials', testId: 'health-material-suggestions' },
+  'metadata.grade': { text: 'stats.health.gradeHint', button: 'stats.completeData.gradeMany', testId: 'health-grade-suggestions' },
+  'images.any': { text: 'stats.health.photoHint', button: 'stats.completeData.findPhotos', testId: 'health-photo-suggestions' },
+  'images.coverage': { text: 'stats.health.photoHint', button: 'stats.completeData.findPhotos', testId: 'health-photo-suggestions' },
+  'valuation.value': { text: 'stats.health.valueHint', button: 'stats.completeData.suggestValues', testId: 'health-value-suggestions' },
+  'valuation.freshness': { text: 'stats.health.valueHint', button: 'stats.completeData.suggestValues', testId: 'health-value-suggestions' },
 }
 
 const MISSING: Record<string, MessageKey> = {
@@ -186,6 +194,11 @@ const coins = ref<CoinHealthItem[]>([])
 const country = ref('')
 /** The missing item chosen (its key), or '' for any. */
 const missing = ref('')
+const completeHint = computed(() => {
+  const hint = COMPLETE_HINTS[missing.value]
+  const tab: CompleteDataTab | undefined = COMPLETE_DATA_TAB_OF[missing.value]
+  return hint && tab ? { ...hint, tab } : null
+})
 const facets = ref<{ countries: { value: string; count: number }[]; missing: { value: string; count: number }[] }>({ countries: [], missing: [] })
 
 // The countries by name, with their flags and how many coins each would show; the chosen one even with none.
