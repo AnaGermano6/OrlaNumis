@@ -2,6 +2,8 @@ package repository
 
 import (
 	"fmt"
+	"sort"
+	"strings"
 
 	"github.com/briandenicola/ancient-coins-api/models"
 )
@@ -38,7 +40,9 @@ var lackingConditions = map[string]string{
 
 // ListLacking lists the items of userID's collection (coins and banknotes,
 // not the wishlist) that lack item (one of the Lacking… keys), with their
-// references and images, by country, name and id.
+// references and images, by country, name and id, alphabetically without
+// case or accents ("Áustria" with the A's, "Bélgica" before "Bulgária"), as
+// the app's menus list them; SQLite would put an accented letter after z.
 func (r *CoinRepository) ListLacking(userID uint, item string) ([]models.Coin, error) {
 	condition, ok := lackingConditions[item]
 	if !ok {
@@ -50,7 +54,24 @@ func (r *CoinRepository) ListLacking(userID uint, item string) ([]models.Coin, e
 		Where(condition).
 		Preload("References").
 		Preload("Images").
-		Order("country, name, id").
+		Order("id").
 		Find(&coins).Error
-	return coins, err
+	if err != nil {
+		return nil, err
+	}
+	sort.SliceStable(coins, func(i, j int) bool {
+		if a, b := alphabetical(coins[i].Country), alphabetical(coins[j].Country); a != b {
+			return a < b
+		}
+		if a, b := alphabetical(coins[i].Name), alphabetical(coins[j].Name); a != b {
+			return a < b
+		}
+		return coins[i].ID < coins[j].ID
+	})
+	return coins, nil
+}
+
+// alphabetical is text to sort by, without case or accents.
+func alphabetical(text string) string {
+	return denominationAccents.Replace(strings.ToLower(strings.TrimSpace(text)))
 }

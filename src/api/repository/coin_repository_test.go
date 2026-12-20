@@ -889,6 +889,39 @@ func TestCoinRepository_WishlistCoinsWithReferences(t *testing.T) {
 
 // The gallery's face value filter: the face values of the collection with
 // their counts, by unit and amount, and the coins of one of them.
+func TestCoinRepository_ListLackingAlphabetically(t *testing.T) {
+	db := setupTestDB(t)
+	repo := NewCoinRepository(db)
+	for _, coin := range []models.Coin{
+		{Name: "1 lev", Country: "Bulgária"},
+		{Name: "5 francos", Country: "Bélgica"},
+		{Name: "1 rand", Country: "África do Sul"},
+		{Name: "Ébano", Country: "Áustria"},
+		{Name: "10 schilling", Country: "Áustria"},
+		{Name: "2 euro", Country: "Alemanha"},
+		{Name: "Sem país"},
+		{Name: "Graded", Country: "Angola", Grade: "VF"},
+	} {
+		coin.UserID = 1
+		coin.Category = models.CategoryModern
+		if err := repo.Create(&coin); err != nil {
+			t.Fatal(err)
+		}
+	}
+	coins, err := repo.ListLacking(1, LackingGrade)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, coin := range coins {
+		got = append(got, coin.Country+"/"+coin.Name)
+	}
+	want := []string{"/Sem país", "África do Sul/1 rand", "Alemanha/2 euro", "Áustria/10 schilling", "Áustria/Ébano", "Bélgica/5 francos", "Bulgária/1 lev"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("order = %q, want %q", got, want)
+	}
+}
+
 func TestCoinRepository_DenominationCountsAndFilter(t *testing.T) {
 	db := setupTestDB(t)
 	repo := NewCoinRepository(db)
