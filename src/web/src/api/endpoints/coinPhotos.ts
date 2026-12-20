@@ -60,19 +60,31 @@ export const completeCoinPhotos = (coinId: number, numista: boolean) =>
 
 /** A photo completeCoinPhotos would add to one side of an item, shown first to be checked. */
 export interface CompletePhotoCandidate {
-  side: 'obverse' | 'reverse'
-  source: 'official' | 'numista'
-  /** Who has it, as the photo search names it (ecb, incm, mdp, moe, cfn, numista). */
+  /** '' for a Wikimedia Commons photo whose file name names no side: its side is the user's to choose. */
+  side: 'obverse' | 'reverse' | ''
+  source: 'official' | 'numista' | 'commons'
+  /** Who has it, as the photo search names it (ecb, incm, mdp, moe, cfn, numista, wikimedia). */
   origin: CoinPhotoCandidate['source']
   imageUrl: string
   thumbnail?: string
   /** The line to keep in the item's notes (importCoinImage's credit). */
   credit: string
+  /** A Wikimedia Commons photo's file name, to tell what it shows. */
+  title?: string
 }
 
-/** The photos completeCoinPhotos would add, adding none: the chosen ones are added with importCoinImage. */
-export const previewCoinPhotos = (coinId: number, numista: boolean) =>
-  api.post<{ candidates: CompletePhotoCandidate[] }>(`/coins/${coinId}/complete-photos`, { numista, preview: true })
+/**
+ * The photos completeCoinPhotos would add, adding none: the chosen ones are
+ * added with importCoinImage. With commons, Wikimedia Commons photos too,
+ * found by the item's country in English (as Commons names it), face value
+ * and year, to be chosen one by one.
+ */
+export const previewCoinPhotos = (coinId: number, numista: boolean, commons?: { country?: string }) =>
+  api.post<{ candidates: CompletePhotoCandidate[] }>(`/coins/${coinId}/complete-photos`, {
+    numista,
+    preview: true,
+    ...(commons ? { commons: true, country: commons.country } : {}),
+  })
 
 /** Saves a found photo as a coin image; the credit is appended to the coin's notes. */
 export const importCoinImage = (

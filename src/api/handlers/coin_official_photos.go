@@ -221,6 +221,7 @@ func (h *OfficialPhotoHandler) save(ctx context.Context, coin *models.Coin, rawU
 const (
 	photoSourceOfficial = "official"
 	photoSourceNumista  = "numista"
+	photoSourceCommons  = "commons"
 )
 
 // CompletePhotosRequest tells whether to take the Numista catalogue's photos
@@ -232,19 +233,30 @@ type CompletePhotosRequest struct {
 	// Preview lists the photos that would be added (candidates), adding
 	// none: each can then be added with POST /coins/{id}/images/import.
 	Preview bool `json:"preview" example:"false"`
+	// Commons, with preview, also lists Wikimedia Commons photos for the
+	// sides still without one: of the item's country, face value and year,
+	// to be chosen one by one. Country is the item's country in English, as
+	// Commons names its categories ("Germany"); without it, the item's own.
+	Commons bool   `json:"commons" example:"true"`
+	Country string `json:"country,omitempty" example:"Germany"`
 }
 
 // PhotoCandidate is a photo Complete would add to one side of a coin.
 type PhotoCandidate struct {
-	Side string `json:"side" enums:"obverse,reverse" example:"obverse"`
-	// Source is official or numista; Origin who has the photo, as GET
-	// /coin-photos/search names it (ecb, incm, mdp, moe, cfn, numista).
-	Source    string `json:"source" enums:"official,numista" example:"official"`
+	// Side is the side the photo shows; "" for a Commons photo whose title
+	// names none (or both): its side is the user's to choose.
+	Side string `json:"side" enums:"obverse,reverse," example:"obverse"`
+	// Source is official, numista or commons; Origin who has the photo, as
+	// GET /coin-photos/search names it (ecb, incm, mdp, moe, cfn, numista,
+	// wikimedia).
+	Source    string `json:"source" enums:"official,numista,commons" example:"official"`
 	Origin    string `json:"origin" example:"ecb"`
 	ImageURL  string `json:"imageUrl" example:"https://www.ecb.europa.eu/euro/coins/comm/html/img/pt2021.jpg"`
 	Thumbnail string `json:"thumbnail,omitempty"`
 	// Credit is the line to keep in the coin's notes (the import's credit).
 	Credit string `json:"credit" example:"© European Central Bank – https://www.ecb.europa.eu/euro/coins/comm/html/index.en.html"`
+	// Title is a Commons photo's file name, to tell what it shows.
+	Title string `json:"title,omitempty" example:"50 Pfennig 1950 J obverse"`
 }
 
 // CompletePhotosResponse lists the images added and where each came from,
@@ -262,7 +274,7 @@ type CompletePhotosResponse struct {
 // Complete gives a coin photos of the sides it has none of.
 //
 //	@Summary		Complete a coin's photos
-//	@Description	Adds photos of the sides (obverse, reverse) a collection item has none of: the official ones first (the ECB's images of euro coins, a national mint's photos of its collector coins, as POST /coins/{id}/official-photos does), then, with numista, the Numista catalogue's photos of the item's Numista type, each credited in the item's notes (author, licence, Numista page). The type's details come from what the app keeps when it can (else one Numista request). refused tells that the Numista catalogue did not give its photos. With preview, nothing is added: candidates lists the photos that would be, with their credit, to add the ones chosen with POST /coins/{id}/images/import.
+//	@Description	Adds photos of the sides (obverse, reverse) a collection item has none of: the official ones first (the ECB's images of euro coins, a national mint's photos of its collector coins, as POST /coins/{id}/official-photos does), then, with numista, the Numista catalogue's photos of the item's Numista type, each credited in the item's notes (author, licence, Numista page). The type's details come from what the app keeps when it can (else one Numista request). refused tells that the Numista catalogue did not give its photos. With preview, nothing is added: candidates lists the photos that would be, with their credit, to add the ones chosen with POST /coins/{id}/images/import; with commons too, up to 4 Wikimedia Commons photos of the item's country, face value and year for the sides still without one (side "" when the file's title names none), to be chosen one by one.
 //	@Tags			Coins
 //	@Accept			json
 //	@Produce		json
@@ -286,7 +298,7 @@ func (h *OfficialPhotoHandler) Complete(c *gin.Context) {
 		return
 	}
 	if req.Preview {
-		candidates, found := h.candidates(c.Request.Context(), uint(coinID), userID, req.Numista)
+		candidates, found := h.candidates(c.Request.Context(), uint(coinID), userID, req)
 		if !found {
 			c.JSON(http.StatusNotFound, gin.H{"error": "Coin not found"})
 			return
@@ -317,9 +329,11 @@ func (h *OfficialPhotoHandler) Complete(c *gin.Context) {
 
 // candidates are the photos Complete would add to the sides the coin has no
 // image of: the official ones, then, with numista, the Numista catalogue's
-// for the sides still without one. found is false when the user has no such
-// coin.
-func (h *OfficialPhotoHandler) candidates(ctx context.Context, coinID, userID uint, numista bool) (candidates []PhotoCandidate, found bool) {
+// for the sides still without one, then, with commons, Wikimedia Commons
+// photos for those still without one. found is false when the user has no
+// such coin.
+func (h *OfficialPhotoHandler) candidates(ctx context.Context, coinID, userID uint, req CompletePhotosRequest) (candidates []PhotoCandidate, found bool) {
+	numista := req.Numista
 	coin, err := h.coins.FindByID(coinID, userID)
 	if err != nil {
 		return nil, false
@@ -363,8 +377,30 @@ func (h *OfficialPhotoHandler) candidates(ctx context.Context, coinID, userID ui
 			})
 		}
 	}
-	// The obverse first.
+	if req.Commons && h.photos != nil && (!covered[models.ImageTypeObverse] || !covered[models.ImageTypeReverse]) {
+		query := services.CoinPhotoQueryFor(coin)
+		if country := strings.TrimSpace(req.Country); country != "" {
+			query.Country = country
+		}
+		query.Banknote = coin.Kind == models.CoinKindBanknote
+		for _, photo := range h.photos.CommonsPhotos(ctx, query) {
+			// A photo of a side the coin has, or the official or Numista one: left out.
+			if (photo.Side != "" && covered[models.ImageType(photo.Side)]) || !importableCommons(photo.ImageURL) {
+				continue
+			}
+			candidates = append(candidates, PhotoCandidate{
+				Side: photo.Side, Source: photoSourceCommons, Origin: photo.Source,
+				ImageURL: photo.ImageURL, Thumbnail: photo.Thumbnail, Title: photo.Title,
+				Credit: commonsPhotoCredit(photo),
+			})
+		}
+	}
+	// The official and Numista photos, then Commons'; the obverse first.
 	sort.SliceStable(candidates, func(a, b int) bool {
+		commonsA, commonsB := candidates[a].Source == photoSourceCommons, candidates[b].Source == photoSourceCommons
+		if commonsA != commonsB {
+			return commonsB
+		}
 		return candidates[a].Side == string(models.ImageTypeObverse) && candidates[b].Side != string(models.ImageTypeObverse)
 	})
 	return candidates, true
@@ -437,6 +473,29 @@ func numistaPhotoOf(photos []models.NumistaCatalogPhoto, side models.ImageType) 
 
 // numistaPhotoCredit names a Numista photo's author and licence, and the
 // type's page: "© Jane Doe (CC BY-NC) – https://en.numista.com/…".
+// importableCommons tells a Commons photo the import takes.
+func importableCommons(rawURL string) bool {
+	_, ok := importablePhotoURL(rawURL)
+	return ok
+}
+
+// commonsPhotoCredit is a Commons photo's line in the item's notes: its
+// author, licence and page.
+func commonsPhotoCredit(photo models.CoinPhotoCandidate) string {
+	author := strings.TrimSpace(photo.Author)
+	if author == "" {
+		author = "Wikimedia Commons"
+	}
+	credit := "© " + author
+	if license := strings.TrimSpace(photo.License); license != "" {
+		credit += " (" + license + ")"
+	}
+	if photo.PageURL != "" {
+		credit += " – " + photo.PageURL
+	}
+	return credit
+}
+
 func numistaPhotoCredit(photo models.NumistaCatalogPhoto, page string) string {
 	author := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(photo.Copyright), "©"))
 	if author == "" {

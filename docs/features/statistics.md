@@ -9,9 +9,9 @@
 | View | Route | Purpose |
 |---|---|---|
 | Summary | `/stats` | The whole collection, its coins and its banknotes, each in a tab: their numbers, highlights, condition and what they are made of; the coins' tab also their gold, silver and other materials, and how much of the euro coins the collection has (the old `/stats/distribution` address opens it) |
-| Timeline | `/stats/timeline` | When each coin joined the collection |
+| Timeline | `/stats/timeline` | When each coin or banknote joined the collection, by month of purchase; one year of purchase can be chosen (`?kind=banknote&year=2025` keeps both, so coming back from an item finds the same view) |
 | Map | `/stats/mint-map` | Mint geography for coins with a mapped mint |
-| Health | `/stats/health` | Collection health score, what to fix, and **Complete data** (one tab for each thing many items lack: themes, monetary systems, mints, places on the map, face values, countries, materials, grades, photos and valuations) |
+| Health | `/stats/health` | Collection health score, what to fix, and **Complete data** (one tab for each thing many items lack: themes, monetary systems, mints, places on the map, face values, countries, materials, grades, photos and valuations; and what does not agree in an item) |
 
 ## Summary
 
@@ -53,14 +53,11 @@ named in the app's language.
 The checklist also asks, as low items listed last, for the theme («Sem
 tema») and, for a coin whose mint is written, for the mint's place on the
 map («Casa da moeda fora do mapa»); neither changes the score, so a score
-does not drop with an update, and a few mints are not on the map. Choosing
-anything among what is missing but the AI's analysis («Sem tema», «Estado
-de conservação em falta», «Sem fotografia»…) offers **Complete data**, at
-the end of the page, at its tab.
+does not drop with an update, and a few mints are not on the map.
 
-Below the score, a list of what needs attention, with quick actions (edit metadata, upload images, run a valuation, run an AI analysis). Administrators see the health of every collection in **Administration → Health**.
+Each part of the score but the AI's has a link beside it («Corrigir metadados», «Adicionar fotos», «Atualizar valores») that opens **Complete data**, below, at the first tab of that part with something missing that lowers the score (the themes and the mints' places on the map do not count, so they open only when nothing else of the metadata is missing). Each item's own health page (`/coin/{id}/health`) lists what it lacks, the AI's analysis included, with a way to fix it. Administrators see the health of every collection in **Administration → Health**.
 
-Last, **Complete data** («Completar dados») helps with what many coins and banknotes lack, to confirm at once: one tab for each item of the priorities' «Tudo o que falta» but the AI's (without an AI provider those are never asked for). The themes, monetary systems and mints are always there; the others while some item lacks what they complete: the mints on the map, face values, countries, materials, grades, photos (none; obverse and reverse) and valuations (none; old). Each tab tells how many items lack it («Fotografias (344)»). A tab's list is asked for when it is shown; once a tab applies something (or it is undone), the tabs are counted again and the score and the priorities above are read again. `/stats/health?complete=monetarySystems` (or any tab: `themes`, `mints`, `mintLocations`, `faceValues`, `countries`, `materials`, `grades`, `photos`, `photoSides`, `values`, `staleValues`) opens it at that tab; the addresses of the pages they had before, `/stats/themes` and `/stats/monetary-systems`, lead there.
+Below the score, **Complete data** («Completar dados») helps with what many coins and banknotes lack, to confirm at once: one tab for each thing the health check can find missing but the AI's analysis (without an AI provider that is never asked for). The themes, monetary systems and mints are always there; the others while some item lacks what they complete: the mints on the map, face values, countries, materials, grades, consistency (what does not agree), photos (none; obverse and reverse) and valuations (none; old). Each tab tells how many items lack it («Fotografias (344)»). The tabs go by part of the score: on a wider screen, «Metadados», «Imagens» and «Avaliação» (while more than one has tabs), then the tabs of the part shown; a part opens as its diagnosis link does. On a narrow screen, one menu lists every tab, by part. A tab's list is asked for when it is shown; once a tab applies something (or it is undone), the tabs are counted again and the score is read again. `/stats/health?complete=monetarySystems` (or any tab: `themes`, `mints`, `mintLocations`, `faceValues`, `countries`, `materials`, `grades`, `coherence`, `photos`, `photoSides`, `values`, `staleValues`) opens it at that tab; the addresses of the pages they had before, `/stats/themes` and `/stats/monetary-systems`, lead there.
 
 ## Map
 
@@ -107,11 +104,28 @@ Both come ticked. The mint is written the way the collection writes it (or by it
 
 **Photos** lists the coins and banknotes with no photo, **Obverse and reverse** those with one only. For the ticked ones, one at a time, the app finds the official photos of the sides they have none of (the ECB's images of euro coins, a mint's photos of its collector coins, as on the coin's page) and then, unless unticked, the Numista catalogue's photos of their Numista type. With **See the photos before adding them** (on by default) they are shown first, all ticked: only those kept ticked are added, with **Add**. Each photo's author, licence and page are written in the coin's notes (Numista's photos are its members'). What was added shows under each coin, with its source, to check: a wrong photo can be taken away at once. When Numista does not give its photos (bot protection, which also keeps their previews out of some browsers), it is not asked again and only the official ones are looked for. **Choose photos**, on each coin, opens the photo search of its page: official sources, Numista, Wikimedia Commons, or the user's own photos.
 
+With the photos seen first, **Wikimedia Commons' photos too** also looks on Wikimedia Commons for the sides still without a photo, by the item's country (in English, as Commons names its categories), face value and year: only files whose title or categories give its country and face value, and whose title gives its year (a category's years span other coins), never of another part of its country ("East Germany" for Germany), with its subject for a euro coin that has one; four at most, the best first, the Numista type read only from what the app keeps. None comes chosen: each shows its file name and a menu, **Leave out**, **Obverse** or **Reverse** (the sides the item has no photo of), and choosing a side leaves out any other photo chosen for it. Its author, licence and page go in the item's notes. Without the photos seen first, Commons is not looked at: its photos are anyone's, and a file's name only hints at its side.
+
 ## Complete data: valuations
 
 **Valuations** lists the coins and banknotes without a value, **Old valuations** those valued more than 180 days ago (as the health check counts), each with Numista's price for its grade in the collection's currency when the app keeps a recent one (30 days). The others can be asked of Numista from the tab, 10 coins a request (up to two Numista requests each: the type's issues and the issue's prices), with a button to stop; asking stops when this month's requests are nearly spent, as the daily update of values does, and starts again next month. Coins without a grade Numista prices, or not linked to Numista, are left out and counted. **Apply** makes the ticked prices their current value: the value replaced stays in the coin's value history, and the same price marks the value as recent; the daily update does not check them again for 30 days. It can be undone from its toast for 10 seconds: each value, its date, its value history and the daily update's check go back as they were. When the daily update of values (Admin › Schedules) is off, the tabs say so: old values are then only renewed here; an administrator gets a link to switch it on.
 
+With a Numista key set, the tabs say how many requests the app can still make to Numista this month before it pauses (each price takes one or two); none once paused.
+
 A monetary system from Numista is always written by its Portuguese name: Numista names a currency in the language a type is read in ("Dollar (1858-date)" in English, "Dólar (1858-hoje)" in Portuguese), so the app learns each currency's Portuguese name from the types it keeps in Portuguese and uses it whatever the language a type was read in. A currency never read in Portuguese keeps its name, with "-hoje)" for "-date)" ("Rand (1961-hoje)"; Numista's Portuguese pages leave some names untranslated, "New Shekel (1986-hoje)"). The same holds in the forms' prefill from Numista and Admin › Complete from Numista.
+
+## Complete data: consistency
+
+**Consistency** («Coerência»), among the metadata's tabs, lists the coins and banknotes in which something surely does not agree, by country and name, each with what and a link to correct it on its edit page (nothing is changed from the tab):
+
+- **A year still to come** — after next year (a coin of next year may be announced already).
+- **A euro item before 1999** — its face value or monetary system is the euro.
+- **A purchase date** more than a year before its year (a pre-order is a year at most), or still to come.
+- **Its name** — the year right after the face value it starts with, or that face value, is not the item's ("5 francos 1993" with 50 Francos, or with 1992).
+- **Its Numista type's years** — its year is before the first of the issues the app keeps of its type, or after the last when Numista would list it (two years before they were fetched), with the type's title and a link to it on Numista. A type with an undated issue (its year is a convention: the year of an event, of issue) or dated in another calendar (an Ottoman coin's AH year) is left out; a date on the coin and its year of striking both count ("1975 (76)").
+- **Another item of its Numista type** with another face value or country, with a link to it.
+
+No Numista request is made. The tab shows while some item has something to correct and does not count for the score; «Corrigir metadados» opens it when nothing else of the metadata is missing.
 
 ## API Endpoints
 
@@ -124,8 +138,9 @@ GET    /api/coins/monetary-system-suggestions  # A monetary system for each item
 GET    /api/coins/mint-suggestions    # A mint for each coin with none, from its Numista type and issues (nothing saved)
 GET    /api/coins/data-suggestions?field=denomination|country|material|mintLocation|grade  # From the cached Numista types (nothing saved); grade: the items to grade
 GET    /api/coins/photo-suggestions?kind=none|oneSide  # The items lacking photos
-POST   /api/coins/{id}/complete-photos  # The official photos, then Numista's, of the sides an item has none of (preview: only listed)
-GET    /api/coins/value-suggestions?kind=missing|stale  # Numista's price for each item's grade, as the app keeps it
+GET    /api/coins/coherence-checks    # What surely does not agree in the items (nothing changed)
+POST   /api/coins/{id}/complete-photos  # The official photos, then Numista's, of the sides an item has none of (preview: only listed; commons: Wikimedia Commons' too)
+GET    /api/coins/value-suggestions?kind=missing|stale  # Numista's price for each item's grade, as the app keeps it, and the requests left this month
 POST   /api/coins/value-suggestions/fetch  # Ask Numista the prices of up to 10 items
 POST   /api/coins/value-suggestions/apply  # Make Numista's prices the items' values (with undoKey, to undo)
 POST   /api/coins/value-suggestions/undo   # Put back the values the last application replaced

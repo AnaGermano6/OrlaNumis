@@ -324,6 +324,7 @@ func registerProtectedRoutes(api *gin.RouterGroup, d *appDeps) {
 		)
 		protected.GET("/coins/data-suggestions", dataSuggestions.Suggestions)
 		protected.GET("/coins/photo-suggestions", dataSuggestions.Photos)
+		protected.GET("/coins/coherence-checks", dataSuggestions.Coherence)
 		protected.GET("/coins/value-suggestions", dataSuggestions.Values)
 		protected.POST("/coins/value-suggestions/fetch", d.writeRateLimit, dataSuggestions.FetchValues)
 		protected.POST("/coins/value-suggestions/apply", d.writeRateLimit, dataSuggestions.ApplyValues)

@@ -54,6 +54,7 @@ and update the tables below from `docs/openapi.json`.
 | `GET` | `/coins` | List coins |
 | `POST` | `/coins` | Create a coin |
 | `POST` | `/coins/bulk` | Bulk coin action |
+| `GET` | `/coins/coherence-checks` | Check the collection's coherence |
 | `GET` | `/coins/data-suggestions` | Suggest missing data |
 | `GET` | `/coins/export` | Export coins as a spreadsheet |
 | `GET` | `/coins/countries` | List collection countries |

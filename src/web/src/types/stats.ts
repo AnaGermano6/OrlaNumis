@@ -98,8 +98,9 @@ export interface CoinHealthListResponse {
     total: number
   }
   /**
-   * For the priority list: its coins by country ("" for none) and by missing
-   * item's key, each counted with the other filter on.
+   * With the priority scope: its coins by country ("" for none) and by
+   * missing item's key, each counted with the other filter on («Completar
+   * dados» counts its tabs with them).
    */
   facets?: {
     countries: { value: string; count: number }[]

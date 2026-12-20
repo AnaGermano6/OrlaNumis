@@ -68,6 +68,10 @@ type ValueSuggestions struct {
 	// QuotaPaused tells that this month's Numista requests are nearly spent:
 	// no price is asked for until next month.
 	QuotaPaused bool `json:"quotaPaused"`
+	// RequestsLeft is how many more requests this app may make to Numista
+	// this month before it stops asking (a price takes one or two); absent
+	// when no Numista key is set. Only this app's own requests are counted.
+	RequestsLeft *int `json:"requestsLeft,omitempty" example:"540"`
 	// DailyUpdates tells whether the daily update of values from Numista
 	// (Admin › Schedules) is on: off, old values are only renewed by hand.
 	DailyUpdates bool `json:"dailyUpdates"`
@@ -118,6 +122,19 @@ type ValueSuggestionService struct {
 // NewValueSuggestionService creates the service.
 func NewValueSuggestionService(coins *repository.CoinRepository, values *repository.NumistaValueRepository, market *NumistaMarketValueService, usage numistaUsageReader, settings *SettingsService) *ValueSuggestionService {
 	return &ValueSuggestionService{coins: coins, values: values, market: market, usage: usage, settings: settings, now: time.Now, last: map[uint]*valueChange{}}
+}
+
+// numistaKeySet tells whether a Numista key is set, to ask prices with.
+func (s *ValueSuggestionService) numistaKeySet() bool {
+	if s.settings == nil {
+		return false
+	}
+	for _, key := range s.settings.NumistaAPIKeys() {
+		if key != "" {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *ValueSuggestionService) currency() string {
@@ -176,7 +193,15 @@ func (s *ValueSuggestionService) Suggestions(userID uint, kind string) (ValueSug
 		result.DailyUpdates = s.settings.GetSetting(SettingNumistaValuesEnabled) == "true"
 	}
 	if s.usage != nil {
-		result.QuotaPaused = s.usage.Usage().BackgroundPaused
+		usage := s.usage.Usage()
+		result.QuotaPaused = usage.BackgroundPaused
+		if s.numistaKeySet() {
+			left := max(0, usage.PauseAt-usage.Requests)
+			if usage.BackgroundPaused {
+				left = 0
+			}
+			result.RequestsLeft = &left
+		}
 	}
 	coins, err := s.lacking(userID, kind)
 	if err != nil {

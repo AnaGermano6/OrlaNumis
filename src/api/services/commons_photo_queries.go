@@ -123,13 +123,19 @@ func commonsRelevance(coin CoinPhotoQuery, photo models.CoinPhotoCandidate) (kee
 		return false, 0
 	}
 	if valueHit {
-		score += 4
+		score += commonsValueScore
 	}
 	if yearHit {
-		score += 2
+		score += commonsYearScore
 	}
 	return true, score
 }
+
+// What a Commons photo's face value and year add to its relevance.
+const (
+	commonsValueScore = 4
+	commonsYearScore  = 2
+)
 
 // commonsCountryWord is the part of a country's name its coins' titles and
 // categories share ("Austria" in "Austrian 5 euro"), without "the".
@@ -222,7 +228,16 @@ func englishDenomination(denomination string) string {
 	if match == nil {
 		return text
 	}
-	number, unit := match[1], strings.ToLower(match[2])
+	number, unit := plainNumber(match[1]), strings.ToLower(match[2])
+	if english, ok := englishUnits[unit]; ok {
+		unit = english
+	}
+	return number + " " + unit
+}
+
+// plainNumber writes a face value's number as a decimal: "2,5" and "2½"
+// as 2.5, "10.000" as 10000.
+func plainNumber(number string) string {
 	number = denominationThousands.ReplaceAllString(number, "$1$2")
 	number = strings.ReplaceAll(number, ",", ".")
 	for fraction, decimal := range map[string]string{"½": ".5", "¼": ".25", "¾": ".75"} {
@@ -234,8 +249,5 @@ func englishDenomination(denomination string) string {
 			number = whole + decimal
 		}
 	}
-	if english, ok := englishUnits[unit]; ok {
-		unit = english
-	}
-	return number + " " + unit
+	return number
 }

@@ -4587,6 +4587,37 @@ const docTemplate = `{
                 }
             }
         },
+        "/coins/coherence-checks": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Lists the collection items (coins and banknotes, not the wishlist) in which something surely does not agree, by country and name, each with what: a year after next year (futureYear); a euro item dated before 1999 (euroBefore1999); bought more than a year before its year (boughtBeforeMade) or on a day still to come (boughtInFuture); a name whose year or face value, right at its start, is not the item's (nameYear, nameValue); a year outside its Numista type's issues as the app keeps them (typeYears: a type with an undated issue or dated in another calendar is not checked, nor a year after its last issue the app keeps that Numista may not list yet); another item of its Numista type with another face value or country (sameTypeValue, sameTypeCountry, with that item). found is what the item says, expected the other side. checked counts the items checked. No Numista request is made and nothing is changed: each item is corrected on its own page.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Coins"
+                ],
+                "summary": "Check the collection's coherence",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/services.CoherenceChecks"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/coins/countries": {
             "get": {
                 "security": [
@@ -6727,7 +6758,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Adds photos of the sides (obverse, reverse) a collection item has none of: the official ones first (the ECB's images of euro coins, a national mint's photos of its collector coins, as POST /coins/{id}/official-photos does), then, with numista, the Numista catalogue's photos of the item's Numista type, each credited in the item's notes (author, licence, Numista page). The type's details come from what the app keeps when it can (else one Numista request). refused tells that the Numista catalogue did not give its photos. With preview, nothing is added: candidates lists the photos that would be, with their credit, to add the ones chosen with POST /coins/{id}/images/import.",
+                "description": "Adds photos of the sides (obverse, reverse) a collection item has none of: the official ones first (the ECB's images of euro coins, a national mint's photos of its collector coins, as POST /coins/{id}/official-photos does), then, with numista, the Numista catalogue's photos of the item's Numista type, each credited in the item's notes (author, licence, Numista page). The type's details come from what the app keeps when it can (else one Numista request). refused tells that the Numista catalogue did not give its photos. With preview, nothing is added: candidates lists the photos that would be, with their credit, to add the ones chosen with POST /coins/{id}/images/import; with commons too, up to 4 Wikimedia Commons photos of the item's country, face value and year for the sides still without one (side \"\" when the file's title names none), to be chosen one by one.",
                 "consumes": [
                     "application/json"
                 ],
@@ -14668,6 +14699,15 @@ const docTemplate = `{
         "handlers.CompletePhotosRequest": {
             "type": "object",
             "properties": {
+                "commons": {
+                    "description": "Commons, with preview, also lists Wikimedia Commons photos for the\nsides still without one: of the item's country, face value and year,\nto be chosen one by one. Country is the item's country in English, as\nCommons names its categories (\"Germany\"); without it, the item's own.",
+                    "type": "boolean",
+                    "example": true
+                },
+                "country": {
+                    "type": "string",
+                    "example": "Germany"
+                },
                 "numista": {
                     "description": "Numista also adds the Numista catalogue's photos of the coin's type\nfor the sides no official source has.",
                     "type": "boolean",
@@ -15621,24 +15661,32 @@ const docTemplate = `{
                     "example": "ecb"
                 },
                 "side": {
+                    "description": "Side is the side the photo shows; \"\" for a Commons photo whose title\nnames none (or both): its side is the user's to choose.",
                     "type": "string",
                     "enum": [
                         "obverse",
-                        "reverse"
+                        "reverse",
+                        ""
                     ],
                     "example": "obverse"
                 },
                 "source": {
-                    "description": "Source is official or numista; Origin who has the photo, as GET\n/coin-photos/search names it (ecb, incm, mdp, moe, cfn, numista).",
+                    "description": "Source is official, numista or commons; Origin who has the photo, as\nGET /coin-photos/search names it (ecb, incm, mdp, moe, cfn, numista,\nwikimedia).",
                     "type": "string",
                     "enum": [
                         "official",
-                        "numista"
+                        "numista",
+                        "commons"
                     ],
                     "example": "official"
                 },
                 "thumbnail": {
                     "type": "string"
+                },
+                "title": {
+                    "description": "Title is a Commons photo's file name, to tell what it shows.",
+                    "type": "string",
+                    "example": "50 Pfennig 1950 J obverse"
                 }
             }
         },
@@ -19554,6 +19602,110 @@ const docTemplate = `{
                 }
             }
         },
+        "services.CoherenceChecks": {
+            "type": "object",
+            "properties": {
+                "checked": {
+                    "type": "integer",
+                    "example": 472
+                },
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/services.CoherenceItem"
+                    }
+                }
+            }
+        },
+        "services.CoherenceIssue": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string",
+                    "enum": [
+                        "futureYear",
+                        "euroBefore1999",
+                        "boughtBeforeMade",
+                        "boughtInFuture",
+                        "nameYear",
+                        "nameValue",
+                        "typeYears",
+                        "sameTypeValue",
+                        "sameTypeCountry"
+                    ],
+                    "example": "typeYears"
+                },
+                "expected": {
+                    "type": "string",
+                    "example": "1941"
+                },
+                "found": {
+                    "type": "string",
+                    "example": "1946"
+                },
+                "numistaTypeId": {
+                    "description": "The Numista type (typeYears) and its title.",
+                    "type": "integer",
+                    "example": 18129
+                },
+                "otherCoinId": {
+                    "description": "The other item of the same type (sameTypeValue, sameTypeCountry).",
+                    "type": "integer",
+                    "example": 1488
+                },
+                "otherName": {
+                    "type": "string",
+                    "example": "1 franco 1941 – França"
+                },
+                "typeTitle": {
+                    "type": "string",
+                    "example": "1 Franc (aluminium, heavy type)"
+                }
+            }
+        },
+        "services.CoherenceItem": {
+            "type": "object",
+            "properties": {
+                "coinId": {
+                    "type": "integer",
+                    "example": 1487
+                },
+                "country": {
+                    "type": "string",
+                    "example": "França"
+                },
+                "denomination": {
+                    "type": "string",
+                    "example": "1 Franco"
+                },
+                "imagePath": {
+                    "type": "string",
+                    "example": "uploads/coins/1487/obverse.jpg"
+                },
+                "issues": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/services.CoherenceIssue"
+                    }
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "coin",
+                        "banknote"
+                    ],
+                    "example": "coin"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "1 franco 1946 – França"
+                },
+                "year": {
+                    "type": "integer",
+                    "example": 1946
+                }
+            }
+        },
         "services.CoinCopilotCapability": {
             "type": "object",
             "properties": {
@@ -20914,6 +21066,11 @@ const docTemplate = `{
                 "quotaPaused": {
                     "description": "QuotaPaused tells that this month's Numista requests are nearly spent:\nno price is asked for until next month.",
                     "type": "boolean"
+                },
+                "requestsLeft": {
+                    "description": "RequestsLeft is how many more requests this app may make to Numista\nthis month before it stops asking (a price takes one or two); absent\nwhen no Numista key is set. Only this app's own requests are counted.",
+                    "type": "integer",
+                    "example": 540
                 },
                 "suggestions": {
                     "type": "array",

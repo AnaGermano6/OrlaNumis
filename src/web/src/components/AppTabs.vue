@@ -32,8 +32,9 @@
 <script setup lang="ts" generic="T extends string">
 // A row of tabs, one panel showing at a time. Each tab is
 // "<idPrefix>-tab-<id>" and names its panel, "<idPrefix>-panel-<id>", which
-// the page lays out. The arrow keys, Home and End go from tab to tab.
-import { ref } from 'vue'
+// the page lays out. The arrow keys, Home and End go from tab to tab. A tab
+// chosen past the edge of a narrow row (from a link) is scrolled into it.
+import { onMounted, ref, watch } from 'vue'
 
 const props = withDefaults(defineProps<{
   tabs: { id: T; label: string }[]
@@ -49,6 +50,19 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{ 'update:modelValue': [id: T] }>()
 
 const root = ref<HTMLElement | null>(null)
+
+// The chosen tab within the row: only the row scrolls, sideways, not the page.
+function showChosen() {
+  const row = root.value
+  const tab = row?.querySelector<HTMLElement>('[aria-selected="true"]')
+  if (!row || !tab) return
+  const rowBox = row.getBoundingClientRect()
+  const tabBox = tab.getBoundingClientRect()
+  if (tabBox.left < rowBox.left) row.scrollLeft -= rowBox.left - tabBox.left
+  else if (tabBox.right > rowBox.right) row.scrollLeft += tabBox.right - rowBox.right
+}
+watch([() => props.modelValue, () => props.tabs.length], showChosen, { flush: 'post' })
+onMounted(showChosen)
 
 function onKeydown(event: KeyboardEvent) {
   const ids = props.tabs.map((item) => item.id)

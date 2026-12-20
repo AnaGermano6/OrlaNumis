@@ -25,6 +25,11 @@
         <input v-model="review" type="checkbox" class="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-[var(--accent-gold)]" :disabled="working" data-testid="photo-suggestions-review" />
         <span>{{ t('stats.photoSuggestions.review') }}</span>
       </label>
+      <!-- Commons' photos are anyone's: never added unseen, each one's side chosen by hand. -->
+      <label class="flex items-start gap-2 text-body text-text-secondary" :class="review ? 'cursor-pointer' : 'opacity-60'">
+        <input v-model="withCommons" type="checkbox" class="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-[var(--accent-gold)]" :disabled="working || !review" data-testid="photo-suggestions-commons" />
+        <span>{{ t('stats.photoSuggestions.withCommons') }}</span>
+      </label>
 
       <div class="flex flex-wrap items-center justify-between gap-3">
         <CountrySelect
@@ -75,7 +80,32 @@
           <!-- Found, to check before they are added: each one ticked is added. -->
           <ul v-if="row.candidates.length" class="m-0 mt-2 grid list-none grid-cols-2 gap-3 p-0 ps-7 sm:grid-cols-[repeat(auto-fill,minmax(9rem,10rem))]" data-testid="photo-suggestion-candidates">
             <li v-for="candidate in row.candidates" :key="candidate.imageUrl">
-              <label class="flex h-full cursor-pointer flex-col gap-1.5 rounded-sm border p-1.5" :class="candidate.chosen ? 'border-gold bg-gold-glow' : 'border-border-subtle'">
+              <!-- A Commons photo: its side is chosen, or it is left out (as it comes). -->
+              <div v-if="candidate.source === 'commons'" class="flex h-full flex-col gap-1.5 rounded-sm border p-1.5" :class="candidate.chosen ? 'border-gold bg-gold-glow' : 'border-border-subtle'" data-testid="photo-candidate-commons">
+                <CatalogPhoto
+                  v-if="!candidate.unavailable"
+                  :url="candidate.thumbnail || candidate.imageUrl"
+                  :via="loadVia(candidate)"
+                  :alt="candidate.title || t('stats.photoSuggestions.fromCommons')"
+                  :credit="candidate.credit"
+                  fluid
+                  @unavailable="candidate.unavailable = true"
+                />
+                <span v-else class="flex aspect-square w-full items-center justify-center rounded-sm border border-border-subtle p-2 text-center text-chip text-text-muted">{{ t('stats.photoSuggestions.noPreview') }}</span>
+                <span class="truncate text-chip text-text-muted" :title="candidate.title">{{ candidate.title }}</span>
+                <select
+                  class="form-select !py-1 text-chip"
+                  :value="candidate.chosen ? candidate.side : ''"
+                  :aria-label="`${t('stats.photoSuggestions.commonsSide')}: ${candidate.title ?? ''}`"
+                  :disabled="working"
+                  data-testid="photo-candidate-side"
+                  @change="chooseSide(row, candidate, ($event.target as HTMLSelectElement).value)"
+                >
+                  <option value="">{{ t('stats.photoSuggestions.leaveOut') }}</option>
+                  <option v-for="side in openSides(row)" :key="side" :value="side">{{ sideName(side) }}</option>
+                </select>
+              </div>
+              <label v-else class="flex h-full cursor-pointer flex-col gap-1.5 rounded-sm border p-1.5" :class="candidate.chosen ? 'border-gold bg-gold-glow' : 'border-border-subtle'">
                 <CatalogPhoto
                   v-if="!candidate.unavailable"
                   :url="candidate.thumbnail || candidate.imageUrl"
@@ -87,8 +117,15 @@
                 />
                 <span v-else class="flex aspect-square w-full items-center justify-center rounded-sm border border-border-subtle p-2 text-center text-chip text-text-muted">{{ t('stats.photoSuggestions.noPreview') }}</span>
                 <span class="flex items-center gap-1.5 text-chip text-text-primary">
-                  <input v-model="candidate.chosen" type="checkbox" class="h-4 w-4 shrink-0 cursor-pointer accent-[var(--accent-gold)]" :disabled="working" data-testid="photo-candidate-chosen" />
-                  {{ sideName(candidate.side) }} · {{ t(candidate.source === 'numista' ? 'stats.photoSuggestions.fromNumista' : 'stats.photoSuggestions.fromOfficial') }}
+                  <input
+                    :checked="candidate.chosen"
+                    type="checkbox"
+                    class="h-4 w-4 shrink-0 cursor-pointer accent-[var(--accent-gold)]"
+                    :disabled="working"
+                    data-testid="photo-candidate-chosen"
+                    @change="choose(row, candidate, ($event.target as HTMLInputElement).checked)"
+                  />
+                  {{ sideName(candidate.side) }} · {{ sourceName(candidate.source) }}
                 </span>
               </label>
             </li>
@@ -99,7 +136,7 @@
               <AuthenticatedImage :media-path="added.image.filePath" :alt="sideName(added.image.imageType)" class="h-16 w-16 rounded-sm object-contain" />
               <span class="flex flex-col gap-1 text-chip">
                 <span class="text-text-primary">{{ sideName(added.image.imageType) }}</span>
-                <span class="text-text-muted">{{ t(added.source === 'numista' ? 'stats.photoSuggestions.fromNumista' : 'stats.photoSuggestions.fromOfficial') }}</span>
+                <span class="text-text-muted">{{ sourceName(added.source) }}</span>
                 <button type="button" class="self-start text-status-error-fg underline-offset-2 hover:underline" :data-testid="`photo-remove-${added.image.id}`" @click="remove(row, added.image)">
                   {{ t('stats.photoSuggestions.remove') }}
                 </button>
@@ -154,11 +191,12 @@
 // The collection's coins and banknotes with no photo (kind none) or one only
 // (oneSide). For the ticked ones, one at a time, the server finds the
 // official photos of the sides they lack (the ECB's, a mint's), then, if
-// wanted, the Numista catalogue's photos of their type. Seen first (unless
-// unticked), the ones kept are added, credited in their notes; what was
-// added shows under each coin, to be taken away if wrong. Each can also be
-// given photos by hand, from the photo search of its page (Wikimedia
-// Commons too).
+// wanted, the Numista catalogue's photos of their type, and, when they are
+// seen first, Wikimedia Commons photos of their country, face value and
+// year, which come unchosen, each one's side to be picked. Seen first
+// (unless unticked), the ones kept are added, credited in their notes; what
+// was added shows under each coin, to be taken away if wrong. Each can also
+// be given photos by hand, from the photo search of its page.
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { Coins } from 'lucide-vue-next'
@@ -181,13 +219,18 @@ import { useToast } from '@/composables/useToast'
 import { intlLocale, t } from '@/i18n'
 import type { Coin, CoinImage } from '@/types'
 import { coinPhotoDetails, photoLoadVia } from '@/utils/coinPhotos'
+import { countryEnglishName } from '@/utils/countryFlags'
 import { formatNumistaYear } from '@/utils/numistaCatalog'
 
 const props = defineProps<{ kind: 'none' | 'oneSide' }>()
 // Saúde counts again what is missing once photos are added or taken away.
 const emit = defineEmits<{ changed: [] }>()
 
+type Side = 'obverse' | 'reverse'
+type Source = CompletePhotoCandidate['source']
+
 interface Candidate extends CompletePhotoCandidate {
+  // Kept to be added; a Commons photo only once its side is chosen.
   chosen: boolean
   // The browser could not show it (Numista's photos may be refused it).
   unavailable: boolean
@@ -196,7 +239,7 @@ interface Candidate extends CompletePhotoCandidate {
 interface Row extends PhotoSuggestion {
   checked: boolean
   state: 'idle' | 'working' | 'done' | 'none' | 'failed' | 'review' | 'manual'
-  added: { image: CoinImage; source: 'official' | 'numista' }[]
+  added: { image: CoinImage; source: Source }[]
   // Found and not added yet: to check first.
   candidates: Candidate[]
 }
@@ -211,6 +254,8 @@ const rows = ref<Row[]>([])
 const loading = ref(true)
 const failed = ref(false)
 const withNumista = ref(true)
+// Commons' photos are looked for too (only when seen first).
+const withCommons = ref(false)
 // The photos found are shown before they are added.
 const review = ref(true)
 // The item given photos by hand.
@@ -253,6 +298,40 @@ function loadVia(candidate: Candidate): 'direct' | 'proxy' {
 
 function sideName(side: string): string {
   return side === 'reverse' ? t('stats.photoSuggestions.reverse') : t('stats.photoSuggestions.obverse')
+}
+
+function sourceName(source: Source): string {
+  if (source === 'numista') return t('stats.photoSuggestions.fromNumista')
+  if (source === 'commons') return t('stats.photoSuggestions.fromCommons')
+  return t('stats.photoSuggestions.fromOfficial')
+}
+
+// The sides an item has no photo of: those a Commons photo can be added as.
+function openSides(row: Row): Side[] {
+  return (['obverse', 'reverse'] as const).filter((side) => !row.sides.includes(side) && !row.added.some((added) => added.image.imageType === side))
+}
+
+// One photo per side: choosing one leaves out the others of that side.
+function leaveOutOthers(row: Row, candidate: Candidate) {
+  for (const other of row.candidates) {
+    if (other !== candidate && other.chosen && other.side === candidate.side) other.chosen = false
+  }
+}
+
+function choose(row: Row, candidate: Candidate, chosen: boolean) {
+  candidate.chosen = chosen
+  if (chosen) leaveOutOthers(row, candidate)
+}
+
+// A Commons photo added as a side, or left out ('').
+function chooseSide(row: Row, candidate: Candidate, side: string) {
+  if (side !== 'obverse' && side !== 'reverse') {
+    candidate.chosen = false
+    return
+  }
+  candidate.side = side
+  candidate.chosen = true
+  leaveOutOthers(row, candidate)
 }
 
 function tick(checked: boolean) {
@@ -312,8 +391,11 @@ async function findPhotos() {
     if (stop.value) break
     row.state = 'working'
     try {
-      const { data } = await previewCoinPhotos(row.coinId, withNumista.value && !refused.value && row.numista)
-      row.candidates = (data.candidates ?? []).map((candidate) => ({ ...candidate, chosen: true, unavailable: false }))
+      const numista = withNumista.value && !refused.value && row.numista
+      const { data } = withCommons.value
+        ? await previewCoinPhotos(row.coinId, numista, { country: countryEnglishName(row.country) })
+        : await previewCoinPhotos(row.coinId, numista)
+      row.candidates = (data.candidates ?? []).map((candidate) => ({ ...candidate, chosen: candidate.source !== 'commons', unavailable: false }))
       row.state = row.candidates.length ? 'review' : 'none'
       row.checked = false
     } catch {
@@ -346,7 +428,7 @@ async function addChosen() {
     // The first photo of an item with none leads.
     let hasPrimary = row.sides.length > 0 || row.added.length > 0
     for (const candidate of row.candidates.filter((item) => item.chosen)) {
-      if (candidate.source === 'numista' && refused.value) continue
+      if ((candidate.source === 'numista' && refused.value) || !candidate.side) continue
       try {
         const { data: image } = await importCoinImage(row.coinId, { url: candidate.imageUrl, imageType: candidate.side, isPrimary: !hasPrimary, credit: candidate.credit })
         hasPrimary = true

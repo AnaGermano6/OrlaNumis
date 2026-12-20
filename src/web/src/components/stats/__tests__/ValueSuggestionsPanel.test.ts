@@ -125,10 +125,27 @@ describe('ValueSuggestionsPanel', () => {
   })
 
   it('does not ask when the quota is spent', async () => {
-    mocks.getValueSuggestions.mockResolvedValue(list([row(1, 'unknown')], { quotaPaused: true }))
+    mocks.getValueSuggestions.mockResolvedValue(list([row(1, 'unknown')], { quotaPaused: true, requestsLeft: 0 }))
     const wrapper = mount(ValueSuggestionsPanel, { props: { kind: 'missing' } })
     await flushPromises()
     expect(wrapper.get('[data-testid="value-suggestions-ask"]').text()).toContain('quase gastos')
     expect(wrapper.get('[data-testid="value-suggestions-fetch"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.find('[data-testid="value-suggestions-requests-left"]').exists()).toBe(false)
+  })
+
+  it("tells how many requests to Numista are left this month, when it is known", async () => {
+    mocks.getValueSuggestions.mockResolvedValue(list([row(1, 'unknown')], { requestsLeft: 540 }))
+    const wrapper = mount(ValueSuggestionsPanel, { props: { kind: 'missing' } })
+    await flushPromises()
+    expect(wrapper.get('[data-testid="value-suggestions-requests-left"]').text())
+      .toBe('Este mês a app ainda pode fazer 540 pedidos ao Numista; cada preço gasta um ou dois.')
+
+    // No Numista key: nothing said.
+    mocks.getValueSuggestions.mockResolvedValue(list([row(1, 'unknown')]))
+    const none = mount(ValueSuggestionsPanel, { props: { kind: 'missing' } })
+    await flushPromises()
+    expect(none.find('[data-testid="value-suggestions-requests-left"]').exists()).toBe(false)
+    wrapper.unmount()
+    none.unmount()
   })
 })

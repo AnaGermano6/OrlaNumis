@@ -3,6 +3,7 @@ package handlers
 import (
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/briandenicola/ancient-coins-api/services"
 	"github.com/gin-gonic/gin"
@@ -96,6 +97,25 @@ func (h *DataSuggestionHandler) Photos(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, PhotoSuggestionsResponse{Items: items})
+}
+
+// Coherence lists what does not agree in the collection's items.
+//
+//	@Summary		Check the collection's coherence
+//	@Description	Lists the collection items (coins and banknotes, not the wishlist) in which something surely does not agree, by country and name, each with what: a year after next year (futureYear); a euro item dated before 1999 (euroBefore1999); bought more than a year before its year (boughtBeforeMade) or on a day still to come (boughtInFuture); a name whose year or face value, right at its start, is not the item's (nameYear, nameValue); a year outside its Numista type's issues as the app keeps them (typeYears: a type with an undated issue or dated in another calendar is not checked, nor a year after its last issue the app keeps that Numista may not list yet); another item of its Numista type with another face value or country (sameTypeValue, sameTypeCountry, with that item). found is what the item says, expected the other side. checked counts the items checked. No Numista request is made and nothing is changed: each item is corrected on its own page.
+//	@Tags			Coins
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Success		200	{object}	services.CoherenceChecks
+//	@Failure		500	{object}	ErrorResponse
+//	@Router			/coins/coherence-checks [get]
+func (h *DataSuggestionHandler) Coherence(c *gin.Context) {
+	result, err := h.svc.Coherence(c.GetUint("userId"), time.Now())
+	if err != nil {
+		h.fail(c, "Coherence checks", err)
+		return
+	}
+	c.JSON(http.StatusOK, result)
 }
 
 // Values proposes the collection's values from Numista's prices.

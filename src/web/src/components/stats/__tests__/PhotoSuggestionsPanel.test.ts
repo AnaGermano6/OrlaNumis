@@ -144,6 +144,56 @@ describe('PhotoSuggestionsPanel', () => {
     expect(wrapper.emitted('changed')).toHaveLength(1)
   })
 
+  it("offers Commons' photos only when seen first, unchosen, one per side, each added as the side picked", async () => {
+    mocks.getPhotoSuggestions.mockResolvedValue({ data: { items: [{ coinId: 7, kind: 'coin', name: '50 pfennig 1950 J', country: 'Alemanha', year: 1950, denomination: '50 Pfennig', sides: [], numista: false }] } })
+    mocks.previewCoinPhotos.mockResolvedValue({ data: { candidates: [
+      { side: 'obverse', source: 'official', origin: 'ecb', imageUrl: 'https://www.ecb.europa.eu/o.jpg', credit: '© European Central Bank' },
+      { side: 'reverse', source: 'commons', origin: 'wikimedia', imageUrl: 'https://upload.wikimedia.org/wikipedia/commons/r.jpg', title: '50 Pfennig (1950) - Rückseite', credit: '© Jane (CC BY-SA 4.0) – https://commons.wikimedia.org/wiki/File:R.jpg' },
+      { side: '', source: 'commons', origin: 'wikimedia', imageUrl: 'https://upload.wikimedia.org/wikipedia/commons/b.jpg', title: 'Germany 50 Pfennig 1950', credit: '© Wikimedia Commons' },
+    ] } })
+    mocks.importCoinImage.mockResolvedValueOnce({ data: image(30, 'obverse') }).mockResolvedValueOnce({ data: image(31, 'reverse') })
+    const wrapper = mount(PhotoSuggestionsPanel, { props: { kind: 'none' }, global: { stubs } })
+    await flushPromises()
+    const commons = wrapper.get('[data-testid="photo-suggestions-commons"]')
+    expect((commons.element as HTMLInputElement).checked).toBe(false)
+    // Never added unseen.
+    await wrapper.get('[data-testid="photo-suggestions-review"]').setValue(false)
+    expect((commons.element as HTMLInputElement).disabled).toBe(true)
+    await wrapper.get('[data-testid="photo-suggestions-review"]').setValue(true)
+    await commons.setValue(true)
+
+    await rows(wrapper)[0]!.get('input').setValue(true)
+    await wrapper.get('[data-testid="photo-suggestions-apply"]').trigger('click')
+    await flushPromises()
+    // Looked for by the country's English name, as Commons names it.
+    expect(mocks.previewCoinPhotos).toHaveBeenCalledWith(7, false, { country: 'Germany' })
+    expect(wrapper.findAll('[data-testid="photo-candidate-commons"]').map((card) => card.text())).toEqual([
+      expect.stringContaining('50 Pfennig (1950) - Rückseite'),
+      expect.stringContaining('Germany 50 Pfennig 1950'),
+    ])
+    // The official one chosen, Commons' not.
+    expect(wrapper.get('[data-testid="photo-suggestions-apply-bar"]').text()).toContain('1 fotografia escolhida')
+    const sides = () => wrapper.findAll('[data-testid="photo-candidate-side"]')
+    expect(sides().map((select) => (select.element as HTMLSelectElement).value)).toEqual(['', ''])
+    expect(sides()[0]!.findAll('option').map((option) => option.text())).toEqual(['Não juntar', 'Anverso', 'Reverso'])
+
+    // One photo per side: the second as the reverse leaves the first out; as the obverse, the official one.
+    await sides()[0]!.setValue('reverse')
+    await sides()[1]!.setValue('reverse')
+    expect(sides().map((select) => (select.element as HTMLSelectElement).value)).toEqual(['', 'reverse'])
+    await sides()[0]!.setValue('obverse')
+    expect((wrapper.get('[data-testid="photo-candidate-chosen"]').element as HTMLInputElement).checked).toBe(false)
+    expect(wrapper.get('[data-testid="photo-suggestions-apply-bar"]').text()).toContain('2 fotografias escolhidas')
+
+    await wrapper.get('[data-testid="photo-suggestions-add"]').trigger('click')
+    await flushPromises()
+    expect(mocks.importCoinImage.mock.calls).toEqual([
+      [7, { url: 'https://upload.wikimedia.org/wikipedia/commons/r.jpg', imageType: 'obverse', isPrimary: true, credit: '© Jane (CC BY-SA 4.0) – https://commons.wikimedia.org/wiki/File:R.jpg' }],
+      [7, { url: 'https://upload.wikimedia.org/wikipedia/commons/b.jpg', imageType: 'reverse', isPrimary: false, credit: '© Wikimedia Commons' }],
+    ])
+    expect(rows(wrapper)[0]!.get('[data-testid="photo-suggestion-added"]').text()).toContain('Wikimedia Commons')
+  })
+
   it('gives an item photos by hand, from the photo search of its page', async () => {
     mocks.getPhotoSuggestions.mockResolvedValue({ data: { items: [{ ...ITEMS[0]!, numistaTypeId: 6684 }] } })
     const wrapper = mount(PhotoSuggestionsPanel, { props: { kind: 'none' }, global: { stubs } })

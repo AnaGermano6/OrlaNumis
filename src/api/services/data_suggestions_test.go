@@ -207,9 +207,21 @@ func TestValueSuggestionService_ProposesFetchesAndApplies(t *testing.T) {
 	stale := f.coin(t, models.Coin{Name: "Old value", UserID: 1, Grade: "XF", DateRange: "1968", CurrentValue: valuePtr(1), CurrentValueUpdatedAt: &old}, "2933")
 	f.coin(t, models.Coin{Name: "Recent value", UserID: 1, Grade: "XF", DateRange: "1968", CurrentValue: valuePtr(1), CurrentValueUpdatedAt: &recent}, "2933")
 
+	// No Numista key: no count of the requests left.
+	if list, _ := svc.Suggestions(1, ValueKindMissing); list.RequestsLeft != nil {
+		t.Fatalf("requests left with no key = %d", *list.RequestsLeft)
+	}
+	if err := f.svc.settings.SetSetting(SettingNumistaAPIKey, "test-key"); err != nil {
+		t.Fatal(err)
+	}
+
 	missing, err := svc.Suggestions(1, ValueKindMissing)
 	if err != nil || len(missing.Suggestions) != 1 || missing.WithoutGrade != 1 || missing.Unlinked != 1 || missing.Currency == "" || missing.QuotaPaused {
 		t.Fatalf("missing = %+v (%v)", missing, err)
+	}
+	// 1000 made, the app stops asking at 1800.
+	if missing.RequestsLeft == nil || *missing.RequestsLeft != 800 {
+		t.Fatalf("requests left = %v", missing.RequestsLeft)
 	}
 	if row := missing.Suggestions[0]; row.CoinID != escudos.ID || row.Status != ValueStatusUnknown || row.Price != nil {
 		t.Fatalf("not asked yet: %+v", row)
@@ -291,8 +303,8 @@ func TestValueSuggestionService_ProposesFetchesAndApplies(t *testing.T) {
 	if err != nil || fetched.Status != models.NumistaDataStatusQuotaLimited || fetched.Fetched != 0 || f.client.priceCalls != 1 {
 		t.Fatalf("quota spent = %+v (%v)", fetched, err)
 	}
-	if list, _ := svc.Suggestions(1, ValueKindMissing); !list.QuotaPaused {
-		t.Fatal("the list tells the quota is spent")
+	if list, _ := svc.Suggestions(1, ValueKindMissing); !list.QuotaPaused || list.RequestsLeft == nil || *list.RequestsLeft != 0 {
+		t.Fatalf("the list tells the quota is spent: %+v", list)
 	}
 	if _, err := svc.Suggestions(1, "all"); err != ErrUnknownValueKind {
 		t.Fatalf("unknown kind: %v", err)

@@ -502,6 +502,8 @@ export interface ValueSuggestions {
   unlinked: number
   /** This month's Numista requests are nearly spent: no price is asked for until next month. */
   quotaPaused: boolean
+  /** How many more requests the app may make to Numista this month before it stops asking; absent with no key. */
+  requestsLeft?: number
   /** The daily update of values from Numista (Admin › Agendamentos) is on. */
   dailyUpdates?: boolean
 }
@@ -543,6 +545,34 @@ export interface PhotoSuggestion {
   numista: boolean
   numistaTypeId?: number
 }
+
+/** One thing that does not agree in an item: found is what the item says, expected the other side. */
+export interface CoherenceIssue {
+  code: 'futureYear' | 'euroBefore1999' | 'boughtBeforeMade' | 'boughtInFuture' | 'nameYear' | 'nameValue' | 'typeYears' | 'sameTypeValue' | 'sameTypeCountry'
+  found: string
+  expected?: string
+  /** The Numista type whose years the item's year is not among (typeYears). */
+  numistaTypeId?: number
+  typeTitle?: string
+  /** The other item of the same Numista type (sameTypeValue, sameTypeCountry). */
+  otherCoinId?: number
+  otherName?: string
+}
+
+/** An item of the collection in which something does not agree. */
+export interface CoherenceItem {
+  coinId: number
+  kind: 'coin' | 'banknote'
+  name: string
+  country?: string
+  year?: number | null
+  denomination?: string
+  imagePath?: string
+  issues: CoherenceIssue[]
+}
+
+/** What surely does not agree in the collection's items; nothing is changed. */
+export const getCoherenceChecks = () => api.get<{ items: CoherenceItem[]; checked: number }>('/coins/coherence-checks')
 
 /** The items with no photo (none) or one only (oneSide). */
 export const getPhotoSuggestions = (kind: 'none' | 'oneSide') =>

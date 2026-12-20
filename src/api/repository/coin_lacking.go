@@ -48,6 +48,17 @@ func (r *CoinRepository) ListLacking(userID uint, item string) ([]models.Coin, e
 	if !ok {
 		return nil, fmt.Errorf("unknown item %q", item)
 	}
+	return r.listCollectionWhere(userID, condition)
+}
+
+// ListCollectionItems lists every item of userID's collection (coins and
+// banknotes, not the wishlist), with their references and images, in
+// ListLacking's order.
+func (r *CoinRepository) ListCollectionItems(userID uint) ([]models.Coin, error) {
+	return r.listCollectionWhere(userID, "1 = 1")
+}
+
+func (r *CoinRepository) listCollectionWhere(userID uint, condition string) ([]models.Coin, error) {
 	var coins []models.Coin
 	err := r.db.Model(&models.Coin{}).
 		Scopes(ActiveCollection(userID)).

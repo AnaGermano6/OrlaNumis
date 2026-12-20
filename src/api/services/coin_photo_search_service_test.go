@@ -339,3 +339,70 @@ func TestCoinPhotoSearch_MintChoicesAndCommonsOfTheSubject(t *testing.T) {
 		t.Fatalf("a choice = %+v", choice)
 	}
 }
+
+// Shaped like a real formatversion=2 response with categories; made up.
+const pfennigCommonsResponse = `{"query": {"pages": [
+	{"title": "File:East Germany 50 Pfennig 1950 A.jpg", "index": 1, "imageinfo": [{"mime": "image/jpeg", "url": "https://upload.wikimedia.org/wikipedia/commons/a/a1/East.jpg",
+		"extmetadata": {"Categories": {"value": "Pfennig coins of East Germany"}}}]},
+	{"title": "File:50 Pfennig (1950) - Vorderseite.jpg", "index": 2, "imageinfo": [{"mime": "image/jpeg", "url": "https://upload.wikimedia.org/wikipedia/commons/b/b1/Vs.jpg",
+		"descriptionurl": "https://commons.wikimedia.org/wiki/File:Vs.jpg",
+		"extmetadata": {"Categories": {"value": "Pfennig coins of West Germany"}, "Artist": {"value": "Jane"}, "LicenseShortName": {"value": "CC BY-SA 4.0"}}}]},
+	{"title": "File:50 Pfennig (1972) - Rückseite.jpg", "index": 3, "imageinfo": [{"mime": "image/jpeg", "url": "https://upload.wikimedia.org/wikipedia/commons/c/c1/Rs72.jpg",
+		"extmetadata": {"Categories": {"value": "Pfennig coins of West Germany|1950 coins"}}}]},
+	{"title": "File:50 Pfennig (1950) - Rückseite.jpg", "index": 4, "imageinfo": [{"mime": "image/jpeg", "url": "https://upload.wikimedia.org/wikipedia/commons/d/d1/Rs.jpg",
+		"extmetadata": {"Categories": {"value": "Pfennig coins of West Germany"}}}]},
+	{"title": "File:Germany 50 Pfennig 1950 obverse and reverse.jpg", "index": 5, "imageinfo": [{"mime": "image/jpeg", "url": "https://upload.wikimedia.org/wikipedia/commons/e/e1/Both.jpg",
+		"extmetadata": {"Categories": {"value": "Coins of Germany"}}}]},
+	{"title": "File:1950-Germania-50-pfennig-r.jpg", "index": 6, "imageinfo": [{"mime": "image/jpeg", "url": "https://upload.wikimedia.org/wikipedia/commons/f/f1/R.jpg",
+		"extmetadata": {"Categories": {"value": "Coins of Germany"}}}]},
+	{"title": "File:Germany 50 Pfennig 1950 J.jpg", "index": 7, "imageinfo": [{"mime": "image/jpeg", "url": "https://upload.wikimedia.org/wikipedia/commons/g/g1/J.jpg",
+		"extmetadata": {"Categories": {"value": "Coins of Germany"}}}]}
+]}}`
+
+// For an item among many, only photos of its country, face value and year
+// (in the title), not of East Germany's coins, at most four, each with the
+// side its title names.
+func TestCommonsPhotos_SureOnesForBulk(t *testing.T) {
+	svc, commons, _ := newPhotoSearchFixture()
+	commons.responses[`deepcat:"Coins of Germany" 50 pfennig 1950 filetype:bitmap`] = pfennigCommonsResponse
+
+	got := svc.CommonsPhotos(context.Background(), CoinPhotoQuery{Query: "ignored", Year: 1950, Country: "Germany", Denomination: "50 Pfennig"})
+	var titles []string
+	for _, photo := range got {
+		titles = append(titles, photo.Side+":"+photo.Title)
+	}
+	if strings.Join(titles, " | ") != "obverse:50 Pfennig (1950) - Vorderseite | reverse:50 Pfennig (1950) - Rückseite | :Germany 50 Pfennig 1950 obverse and reverse | reverse:1950-Germania-50-pfennig-r" {
+		t.Fatalf("photos = %q", titles)
+	}
+	if got[0].Author != "Jane" || got[0].License != "CC BY-SA 4.0" || got[0].PageURL != "https://commons.wikimedia.org/wiki/File:Vs.jpg" {
+		t.Fatalf("credit = %+v", got[0])
+	}
+	for _, query := range commons.queries {
+		if strings.Contains(query, "ignored") {
+			t.Fatalf("the typed text is not searched: %q", commons.queries)
+		}
+	}
+
+	// Without a face value, nothing is searched.
+	commons.queries = nil
+	if got := svc.CommonsPhotos(context.Background(), CoinPhotoQuery{Query: "50 Pfennig 1950", Country: "Germany", Year: 1950}); len(got) != 0 || len(commons.queries) != 0 {
+		t.Fatalf("without a face value: %+v %q", got, commons.queries)
+	}
+}
+
+func TestCommonsPhotoSide(t *testing.T) {
+	for title, want := range map[string]string{
+		"50 Pfennig (1950) - Vorderseite":         "obverse",
+		"Belgian coin of 5 francs 1975 - reverse": "reverse",
+		"Diritto 1 peseta 1975":                   "obverse",
+		"1975-Spagna--1-peseta-d":                 "obverse",
+		"1975-Spagna--1-peseta-r":                 "reverse",
+		"Germany 50 Pfennig 1950 D":               "",
+		"Coin obverse and reverse 1950":           "",
+		"10 centavos 2012":                        "",
+	} {
+		if got := commonsPhotoSide(title); got != want {
+			t.Errorf("commonsPhotoSide(%q) = %q, want %q", title, got, want)
+		}
+	}
+}

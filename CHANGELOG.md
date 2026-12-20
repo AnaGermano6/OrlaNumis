@@ -13,9 +13,10 @@ Versions follow [Semantic Versioning](https://semver.org).
   no mapa», «Valores faciais», «Países», «Materiais», «Estados de
   conservação», «Fotografias», «Anverso e reverso», «Avaliações» and
   «Avaliações desatualizadas». Each shows while some item lacks it, with
-  how many do («Fotografias (344)»), and any item of «Tudo o que falta»
-  opens its tab. After a change, or its undoing, the tabs are counted
-  again and the score and priorities above are read again.
+  how many do («Fotografias (344)»). The tabs go by part of the score:
+  «Metadados», «Imagens» and «Avaliação», then that part's tabs; on a
+  narrow screen one menu lists them all, by part. After a change, or its
+  undoing, the tabs are counted again and the score is read again.
 - Face values, countries and materials are proposed from the Numista type
   each item is linked to, as the app keeps it, with no Numista request;
   a mint written but on no place of the map gets the place its type tells
@@ -34,6 +35,26 @@ Versions follow [Semantic Versioning](https://semver.org).
   their author, licence and page in the item's notes. «Escolher
   fotografias», on each item, opens the photo search of its page (official
   sources, Numista, Wikimedia Commons or the user's own).
+- With «Ver as fotografias antes de as juntar», «Fotografias» and «Anverso
+  e reverso» can also look on Wikimedia Commons («Também fotografias da
+  Wikimedia Commons»), for the sides still without a photo: only files
+  that give the item's country and face value, and its year in their
+  name, never of another part of the country (East Germany's for
+  Germany's), four at most. None comes chosen: each has a menu, «Não
+  juntar», «Anverso» or «Reverso», and one photo per side is kept. Its
+  author, licence and page go in the item's notes.
+- **Completar dados › Coerência**, among the metadata's tabs, lists what
+  surely does not agree in an item, with a link to correct it: a year
+  still to come; a euro item before 1999; a purchase date more than a year
+  before its year, or still to come; a name whose year or face value is
+  not the item's; a year outside the issues the app keeps of its Numista
+  type (types with undated issues or dated in another calendar are left
+  out); another item of its Numista type with another face value or
+  country. It shows while some item has something to correct, and does
+  not count for the score.
+- «Avaliações» and «Avaliações desatualizadas» say how many Numista
+  requests the app can still make this month, each price taking one or
+  two.
 - «Avaliações» and «Avaliações desatualizadas» give Numista's price for
   each coin's grade when the app keeps a recent one, and ask Numista the
   others 10 at a time, stopping when this month's requests are nearly
@@ -42,13 +63,20 @@ Versions follow [Semantic Versioning](https://semver.org).
   daily update of values is off, the tabs say so, with a link to
   Administração › Agendamentos for an administrator.
 - The banknote gallery has the face value filter of the coin gallery.
+- **Cronologia da coleção** has a menu of the years of purchase, newest
+  first, each with how many items were bought in it («2025 (12)»), to show
+  one year only: its months and its totals (items, invested, value). The
+  year and the coins or banknotes shown stay in the address, so coming back
+  from an item finds the same view.
 - The banknotes' tab of Estatísticas has the themes card, to propose
   themes, until a banknote has one, and shortcuts at its top.
 - **API:** `GET /coins/data-suggestions`, `GET /coins/photo-suggestions`,
-  `POST /coins/{id}/complete-photos` (with `preview`, which only lists),
-  `GET /coins/value-suggestions` and `POST /coins/value-suggestions/fetch`,
-  `/apply` and `/undo`; `POST /coins/bulk` takes the actions
-  `denomination`, `country` and `material`.
+  `GET /coins/coherence-checks`, `POST /coins/{id}/complete-photos` (with
+  `preview`, which only lists, and `commons`, Wikimedia Commons' photos
+  too), `GET /coins/value-suggestions` (with `requestsLeft`) and
+  `POST /coins/value-suggestions/fetch`, `/apply` and `/undo`;
+  `POST /coins/bulk` takes the actions `denomination`, `country` and
+  `material`.
 
 ### Changed
 
@@ -61,6 +89,19 @@ Versions follow [Semantic Versioning](https://semver.org).
 - The new releases' country filter finds a country by a typed letter.
 - The heat map is never taller than the screen: the rest scrolls inside,
   the themes kept on top and the rows' names on the left, as the euro grid.
+- The diagnosis' links in Saúde («Corrigir metadados», «Adicionar fotos»,
+  «Atualizar valores») open «Completar dados» at the first tab of that
+  part with something missing that lowers the score: «Corrigir metadados»
+  opens «Temas» or «Casas da moeda no mapa», which do not count, only when
+  nothing else is missing. The AI's analyses have no link there: each
+  item's page analyses it.
+
+### Removed
+
+- **Ações prioritárias** in Saúde, the list of the items to fix one at a
+  time and its quick review: «Completar dados» fills the same fields, for
+  many at once, and each item's own health page still lists what it lacks,
+  with a way to fix it.
 
 ### Fixed
 
@@ -68,6 +109,9 @@ Versions follow [Semantic Versioning](https://semver.org).
   typed to find a country.
 - Escape in the galleries' country menu closed the whole filters panel;
   it closes the menu only.
+- On a narrow screen, a tab opened by a link or an address («Completar
+  dados» at «Avaliações») stayed past the edge of its row; the row now
+  scrolls to it.
 
 ## [1.11.0] - 2026-12-18
 

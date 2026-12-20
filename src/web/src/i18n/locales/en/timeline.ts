@@ -2,6 +2,8 @@ export default {
   title: 'Collection Timeline',
   allCoins: 'All Coins',
   allBanknotes: 'All Banknotes',
+  allYears: 'All Years',
+  year: 'Purchase year',
   loading: 'Loading timeline...',
   empty: {
     title: 'No timeline data',

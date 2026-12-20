@@ -30,10 +30,16 @@
       <template v-else>
         <!-- The prices the app does not keep yet: asked for here, a few at a time, within the month's quota. -->
         <div v-if="unknown.length" class="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border-subtle p-4" data-testid="value-suggestions-ask">
-          <span class="text-body text-text-secondary">
-            <template v-if="quotaPaused">{{ t('stats.valueSuggestions.quotaPaused') }}</template>
-            <template v-else-if="asking">{{ t('stats.valueSuggestions.asking', { done: askedCount, count: askTotal }) }}</template>
-            <template v-else>{{ t('stats.valueSuggestions.toAsk', { count: unknown.length }) }}</template>
+          <span class="flex flex-col gap-1 text-body text-text-secondary">
+            <span>
+              <template v-if="quotaPaused">{{ t('stats.valueSuggestions.quotaPaused') }}</template>
+              <template v-else-if="asking">{{ t('stats.valueSuggestions.asking', { done: askedCount, count: askTotal }) }}</template>
+              <template v-else>{{ t('stats.valueSuggestions.toAsk', { count: unknown.length }) }}</template>
+            </span>
+            <!-- What is left of the month's requests, before asking (each price takes one or two). -->
+            <span v-if="requestsLeft !== null && !quotaPaused && !asking" class="text-chip text-text-muted" data-testid="value-suggestions-requests-left">
+              {{ t('stats.valueSuggestions.requestsLeft', { count: requestsLeft }) }}
+            </span>
           </span>
           <div class="flex gap-2">
             <button v-if="asking" type="button" class="btn btn-secondary btn-sm" data-testid="value-suggestions-stop" @click="stopAsking = true">{{ t('stats.valueSuggestions.stop') }}</button>
@@ -143,6 +149,8 @@ const currency = ref('')
 const withoutGrade = ref(0)
 const unlinked = ref(0)
 const quotaPaused = ref(false)
+/** The requests the app may still make to Numista this month; null when not known. */
+const requestsLeft = ref<number | null>(null)
 const loading = ref(true)
 const failed = ref(false)
 const applying = ref(false)
@@ -178,6 +186,7 @@ async function load() {
     withoutGrade.value = data.withoutGrade ?? 0
     unlinked.value = data.unlinked ?? 0
     quotaPaused.value = data.quotaPaused === true
+    requestsLeft.value = data.requestsLeft ?? null
     dailyUpdates.value = data.dailyUpdates !== false
   } catch {
     failed.value = true

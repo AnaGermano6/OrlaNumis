@@ -31,16 +31,14 @@
         </li>
       </ul>
 
-      <!-- What to do about each: the priority list, of that part only. -->
+      <!-- What to do about each: «Completar dados», below, at its tab (the AI's analyses have none). -->
       <ul class="m-0 flex list-none flex-col items-start gap-3 p-0 lg:items-end lg:pl-6">
-        <li v-for="part in parts" :key="part.key">
+        <li v-for="part in links" :key="part.key">
           <button
             type="button"
             class="inline-flex cursor-pointer items-center gap-1.5 rounded-sm text-base text-text-primary hover:text-gold focus-visible:outline-2 focus-visible:outline-gold focus-visible:outline-offset-2"
-            :class="focused === part.dimension ? 'text-gold' : ''"
-            :aria-pressed="focused === part.dimension"
             :data-testid="`health-focus-${part.dimension}`"
-            @click="emit('focus', focused === part.dimension ? null : part.dimension)"
+            @click="emit('complete', part.dimension)"
           >
             {{ part.action }} <ArrowRight :size="16" aria-hidden="true" />
           </button>
@@ -53,21 +51,18 @@
 <script setup lang="ts">
 // The collection's health at a glance: its score as a gauge, out of 100, with
 // its grade; each part of it (metadata, images, valuations, AI analyses when
-// an AI provider counts them); and for each, a way to the coins that miss
-// something of it. The ⓘ says how much each part weighs.
+// an AI provider counts them); and for each but the AI's, a way to complete
+// it («Completar dados»). The ⓘ says how much each part weighs.
 import { computed } from 'vue'
 import { ArrowRight, Info } from 'lucide-vue-next'
 import type { CollectionHealthSummary, HealthChecklistDimension } from '@/types'
 import { t } from '@/i18n'
 import { formatShare } from '@/utils/numberFormat'
+import { COMPLETE_DATA_PARTS } from '@/utils/completeData'
 
-const props = defineProps<{
-  summary: CollectionHealthSummary
-  /** The part the priority list shows, if one. */
-  focused: HealthChecklistDimension | null
-}>()
+const props = defineProps<{ summary: CollectionHealthSummary }>()
 
-const emit = defineEmits<{ focus: [dimension: HealthChecklistDimension | null] }>()
+const emit = defineEmits<{ complete: [dimension: HealthChecklistDimension] }>()
 
 /** Half a circle, left to right over the top. */
 const ARC = 'M 10 60 A 50 50 0 0 1 110 60'
@@ -77,7 +72,7 @@ const PARTS = [
   { key: 'metadata', dimension: 'metadata', label: () => t('health.dimensions.metadata'), action: () => t('stats.health.focus.metadata'), color: 'var(--cat-extra-4)' },
   { key: 'imageCoverage', dimension: 'images', label: () => t('stats.health.dimensions.imageCoverage'), action: () => t('stats.health.focus.images'), color: 'var(--cat-modern)' },
   { key: 'valuationFreshness', dimension: 'valuation', label: () => t('stats.health.dimensions.valuationFreshness'), action: () => t('stats.health.focus.valuation'), color: 'var(--color-positive)' },
-  { key: 'aiCoverage', dimension: 'ai', label: () => t('stats.health.dimensions.aiCoverage'), action: () => t('stats.health.focus.ai'), color: 'var(--cat-roman)' },
+  { key: 'aiCoverage', dimension: 'ai', label: () => t('stats.health.dimensions.aiCoverage'), action: null, color: 'var(--cat-roman)' },
 ] as const
 
 // A part with no weight (AI analyses, while no AI provider is set up) does not count, so it is not shown.
@@ -87,10 +82,13 @@ const parts = computed(() => PARTS
     key: part.key,
     dimension: part.dimension as HealthChecklistDimension,
     label: part.label(),
-    action: part.action(),
+    action: part.action?.() ?? '',
     color: part.color,
     value: props.summary.dimensions?.[part.key] ?? 0,
   })))
+
+/** The parts «Completar dados» has tabs for, each with its link. */
+const links = computed(() => parts.value.filter((part) => (COMPLETE_DATA_PARTS as readonly string[]).includes(part.dimension)))
 
 const weightsHint = computed(() => t('stats.health.weightsHint', {
   weights: PARTS

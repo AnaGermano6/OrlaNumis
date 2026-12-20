@@ -2,23 +2,32 @@
   <PullToRefresh :on-refresh="loadCoins">
     <div class="container">
       <DesktopPageContext :title="t('timeline.title')">
-        <div class="page-header max-sm:flex-wrap">
+        <!-- The menus go below the title when both do not fit beside it. -->
+        <div class="page-header !flex-wrap">
           <h1 class="flex items-center gap-2 text-lg text-heading sm:text-xl">
             <Clock :size="24" />
             {{ t('timeline.title') }}
           </h1>
-          <div class="flex gap-2 max-sm:w-full sm:justify-end">
-            <select v-model="kind" class="form-input form-select min-w-[150px] max-sm:w-full sm:w-auto" data-testid="timeline-kind">
+          <div class="flex gap-2 max-sm:w-full sm:ms-auto sm:justify-end">
+            <select v-model="kind" class="form-input form-select min-w-[11rem] max-sm:min-w-0 max-sm:flex-1 sm:w-auto" data-testid="timeline-kind">
               <option value="coin">{{ t('timeline.allCoins') }}</option>
               <option value="banknote">{{ t('timeline.allBanknotes') }}</option>
+            </select>
+            <select v-model="year" class="form-input form-select min-w-[11rem] max-sm:min-w-0 max-sm:flex-1 sm:w-auto" :aria-label="t('timeline.year')" data-testid="timeline-year">
+              <option value="">{{ t('timeline.allYears') }}</option>
+              <option v-for="entry in years" :key="entry.year" :value="String(entry.year)">{{ entry.year }} ({{ entry.count }})</option>
             </select>
           </div>
         </div>
         <template #desktop>
-          <div class="mb-6 flex justify-end">
-            <select v-model="kind" class="form-input form-select min-w-[150px]" data-testid="timeline-kind">
+          <div class="mb-6 flex justify-end gap-2">
+            <select v-model="kind" class="form-input form-select !w-auto min-w-[11rem]" data-testid="timeline-kind">
               <option value="coin">{{ t('timeline.allCoins') }}</option>
               <option value="banknote">{{ t('timeline.allBanknotes') }}</option>
+            </select>
+            <select v-model="year" class="form-input form-select !w-auto min-w-[11rem]" :aria-label="t('timeline.year')" data-testid="timeline-year">
+              <option value="">{{ t('timeline.allYears') }}</option>
+              <option v-for="entry in years" :key="entry.year" :value="String(entry.year)">{{ entry.year }} ({{ entry.count }})</option>
             </select>
           </div>
         </template>
@@ -108,7 +117,8 @@
 
 <script setup lang="ts">
 import { formatCurrency } from '@/utils/format'
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { Clock, Image as ImageIcon } from 'lucide-vue-next'
 import { t, intlLocale } from '@/i18n'
 import { themeLabel } from '@/i18n/coinVocabulary'
@@ -119,10 +129,27 @@ import PullToRefresh from '@/components/PullToRefresh.vue'
 import AuthenticatedImage from '@/components/AuthenticatedImage.vue'
 import DesktopPageContext from '@/components/DesktopPageContext.vue'
 
+const route = useRoute()
+const router = useRouter()
+
 const loading = ref(true)
 const allCoins = ref<Coin[]>([])
-// The timeline shows the coins or the banknotes, never both at once.
-const kind = ref<CoinKind>('coin')
+// The timeline shows the coins or the banknotes, never both at once, of
+// every year or of one year of purchase ('' for all). Both are kept in the
+// address (?kind=banknote&year=2025), so that coming back from an item finds
+// the timeline as it was.
+const kind = ref<CoinKind>(route.query.kind === 'banknote' ? 'banknote' : 'coin')
+const year = ref(typeof route.query.year === 'string' && /^\d{4}$/.test(route.query.year) ? route.query.year : '')
+
+watch([kind, year], ([kindValue, yearValue]) => {
+  const query = { ...route.query }
+  if (kindValue === 'banknote') query.kind = kindValue
+  else delete query.kind
+  if (yearValue) query.year = yearValue
+  else delete query.year
+  if (query.kind === route.query.kind && query.year === route.query.year) return
+  void router.replace({ query })
+})
 
 function getPrimaryImage(coin: Coin): string | null {
   if (!coin.images || coin.images.length === 0) return null
@@ -146,7 +173,12 @@ function monthYearKey(dateStr: string): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
 }
 
-const filteredCoins = computed(() => {
+function purchaseYear(coin: Coin): number {
+  return new Date(coin.purchaseDate!).getFullYear()
+}
+
+// The coins or the banknotes with a purchase date, newest first.
+const kindCoins = computed(() => {
   const coins = allCoins.value.filter(c => !c.isWishlist && c.purchaseDate && (c.kind ?? 'coin') === kind.value)
   return coins.sort((a, b) => {
     const da = new Date(b.purchaseDate!).getTime()
@@ -154,6 +186,20 @@ const filteredCoins = computed(() => {
     return da - db
   })
 })
+
+// The years they were bought in, newest first, with how many each.
+const years = computed(() => {
+  const counts = new Map<number, number>()
+  for (const coin of kindCoins.value) counts.set(purchaseYear(coin), (counts.get(purchaseYear(coin)) ?? 0) + 1)
+  return [...counts.entries()].sort(([a], [b]) => b - a).map(([value, count]) => ({ year: value, count }))
+})
+
+// A year none was bought in (of the other kind, or in an old address): every year.
+watch([years, loading], () => {
+  if (!loading.value && year.value && !years.value.some((entry) => String(entry.year) === year.value)) year.value = ''
+})
+
+const filteredCoins = computed(() => (year.value ? kindCoins.value.filter((coin) => String(purchaseYear(coin)) === year.value) : kindCoins.value))
 
 const timelineGroups = computed(() => {
   const groups: { label: string; key: string; coins: Coin[] }[] = []

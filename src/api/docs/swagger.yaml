@@ -1153,6 +1153,17 @@ definitions:
     type: object
   handlers.CompletePhotosRequest:
     properties:
+      commons:
+        description: |-
+          Commons, with preview, also lists Wikimedia Commons photos for the
+          sides still without one: of the item's country, face value and year,
+          to be chosen one by one. Country is the item's country in English, as
+          Commons names its categories ("Germany"); without it, the item's own.
+        example: true
+        type: boolean
+      country:
+        example: Germany
+        type: string
       numista:
         description: |-
           Numista also adds the Numista catalogue's photos of the coin's type
@@ -1817,21 +1828,31 @@ definitions:
         example: ecb
         type: string
       side:
+        description: |-
+          Side is the side the photo shows; "" for a Commons photo whose title
+          names none (or both): its side is the user's to choose.
         enum:
         - obverse
         - reverse
+        - ""
         example: obverse
         type: string
       source:
         description: |-
-          Source is official or numista; Origin who has the photo, as GET
-          /coin-photos/search names it (ecb, incm, mdp, moe, cfn, numista).
+          Source is official, numista or commons; Origin who has the photo, as
+          GET /coin-photos/search names it (ecb, incm, mdp, moe, cfn, numista,
+          wikimedia).
         enum:
         - official
         - numista
+        - commons
         example: official
         type: string
       thumbnail:
+        type: string
+      title:
+        description: Title is a Commons photo's file name, to tell what it shows.
+        example: 50 Pfennig 1950 J obverse
         type: string
     type: object
   handlers.PhotoSuggestionsResponse:
@@ -4614,6 +4635,83 @@ definitions:
       year:
         type: integer
     type: object
+  services.CoherenceChecks:
+    properties:
+      checked:
+        example: 472
+        type: integer
+      items:
+        items:
+          $ref: '#/definitions/services.CoherenceItem'
+        type: array
+    type: object
+  services.CoherenceIssue:
+    properties:
+      code:
+        enum:
+        - futureYear
+        - euroBefore1999
+        - boughtBeforeMade
+        - boughtInFuture
+        - nameYear
+        - nameValue
+        - typeYears
+        - sameTypeValue
+        - sameTypeCountry
+        example: typeYears
+        type: string
+      expected:
+        example: "1941"
+        type: string
+      found:
+        example: "1946"
+        type: string
+      numistaTypeId:
+        description: The Numista type (typeYears) and its title.
+        example: 18129
+        type: integer
+      otherCoinId:
+        description: The other item of the same type (sameTypeValue, sameTypeCountry).
+        example: 1488
+        type: integer
+      otherName:
+        example: 1 franco 1941 – França
+        type: string
+      typeTitle:
+        example: 1 Franc (aluminium, heavy type)
+        type: string
+    type: object
+  services.CoherenceItem:
+    properties:
+      coinId:
+        example: 1487
+        type: integer
+      country:
+        example: França
+        type: string
+      denomination:
+        example: 1 Franco
+        type: string
+      imagePath:
+        example: uploads/coins/1487/obverse.jpg
+        type: string
+      issues:
+        items:
+          $ref: '#/definitions/services.CoherenceIssue'
+        type: array
+      kind:
+        enum:
+        - coin
+        - banknote
+        example: coin
+        type: string
+      name:
+        example: 1 franco 1946 – França
+        type: string
+      year:
+        example: 1946
+        type: integer
+    type: object
   services.CoinCopilotCapability:
     properties:
       enabled:
@@ -5658,6 +5756,13 @@ definitions:
           QuotaPaused tells that this month's Numista requests are nearly spent:
           no price is asked for until next month.
         type: boolean
+      requestsLeft:
+        description: |-
+          RequestsLeft is how many more requests this app may make to Numista
+          this month before it stops asking (a price takes one or two); absent
+          when no Numista key is set. Only this app's own requests are counted.
+        example: 540
+        type: integer
       suggestions:
         items:
           $ref: '#/definitions/services.ValueSuggestion'
@@ -9034,7 +9139,10 @@ paths:
         page). The type''s details come from what the app keeps when it can (else
         one Numista request). refused tells that the Numista catalogue did not give
         its photos. With preview, nothing is added: candidates lists the photos that
-        would be, with their credit, to add the ones chosen with POST /coins/{id}/images/import.'
+        would be, with their credit, to add the ones chosen with POST /coins/{id}/images/import;
+        with commons too, up to 4 Wikimedia Commons photos of the item''s country,
+        face value and year for the sides still without one (side "" when the file''s
+        title names none), to be chosen one by one.'
       parameters:
       - description: Coin ID
         in: path
@@ -9977,6 +10085,37 @@ paths:
       security:
       - BearerAuth: []
       summary: Undo a bulk change
+      tags:
+      - Coins
+  /coins/coherence-checks:
+    get:
+      description: 'Lists the collection items (coins and banknotes, not the wishlist)
+        in which something surely does not agree, by country and name, each with what:
+        a year after next year (futureYear); a euro item dated before 1999 (euroBefore1999);
+        bought more than a year before its year (boughtBeforeMade) or on a day still
+        to come (boughtInFuture); a name whose year or face value, right at its start,
+        is not the item''s (nameYear, nameValue); a year outside its Numista type''s
+        issues as the app keeps them (typeYears: a type with an undated issue or dated
+        in another calendar is not checked, nor a year after its last issue the app
+        keeps that Numista may not list yet); another item of its Numista type with
+        another face value or country (sameTypeValue, sameTypeCountry, with that item).
+        found is what the item says, expected the other side. checked counts the items
+        checked. No Numista request is made and nothing is changed: each item is corrected
+        on its own page.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/services.CoherenceChecks'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Check the collection's coherence
       tags:
       - Coins
   /coins/countries:
