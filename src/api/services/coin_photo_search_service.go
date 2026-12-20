@@ -269,6 +269,126 @@ func (s *CoinPhotoSearchService) SearchCoin(ctx context.Context, coin CoinPhotoQ
 	return result
 }
 
+// commonsBulkLimit is how many Commons photos are proposed for one item
+// among many (Saúde › Completar dados › Fotografias).
+const commonsBulkLimit = 4
+
+// CommonsPhotos are the Wikimedia Commons photos sure enough to propose for
+// an item among many, each to be checked before it is added: of a coin (or
+// banknote) of the item's country and face value, as their titles or
+// categories say, and of its year in their titles when it has one (a
+// category's years, "Coins of Belgium (1948-1993)", span other coins); not
+// of another part of its country ("East Germany" for Germany's); of its
+// subject too, when a euro coin has one. The best first, at most commonsBulkLimit, each with
+// the side its title names (obverse, reverse), "" when it names none or
+// both. Without the item's country or face value, none: a search by name
+// alone finds too many other coins. The Numista type is read from the cache
+// only. coin.Country should be in English, as Commons names its categories.
+func (s *CoinPhotoSearchService) CommonsPhotos(ctx context.Context, coin CoinPhotoQuery) []models.CoinPhotoCandidate {
+	photos := []models.CoinPhotoCandidate{}
+	if s.commons == nil || englishDenomination(coin.Denomination) == "" || strings.TrimSpace(coin.Country) == "" {
+		return photos
+	}
+	coin.Query, coin.CachedTypesOnly = "", true
+	topic := commonsTopicWords(coin, s.numistaType(ctx, coin))
+	// The face value always; the year too when the item has one.
+	enough := commonsValueScore
+	if coin.Year > 0 {
+		enough += commonsYearScore
+	}
+	type ranked struct {
+		photo models.CoinPhotoCandidate
+		score int
+	}
+	var kept []ranked
+	seen := map[string]bool{}
+	for _, query := range commonsPhotoQueries(coin) {
+		found, err := s.searchCommons(ctx, query)
+		if err != nil {
+			continue
+		}
+		for _, photo := range found {
+			keep, score := commonsRelevance(coin, photo)
+			if !keep || score < enough || seen[photo.ImageURL] {
+				continue
+			}
+			if len(topic) > 0 && len(mintMatchedWords(topic, photo.Title+" "+photo.Categories)) == 0 {
+				continue
+			}
+			if (coin.Year > 0 && !commonsTitleHasYear(photo.Title, coin.Year)) || commonsOtherPart(coin.Country, photo.Title+" | "+photo.Categories) {
+				continue
+			}
+			seen[photo.ImageURL] = true
+			photo.Side = commonsPhotoSide(photo.Title)
+			kept = append(kept, ranked{photo, score})
+		}
+	}
+	sort.SliceStable(kept, func(i, j int) bool { return kept[i].score > kept[j].score })
+	for _, entry := range kept {
+		if len(photos) == commonsBulkLimit {
+			break
+		}
+		photos = append(photos, entry.photo)
+	}
+	return photos
+}
+
+var (
+	commonsObverseWords = regexp.MustCompile(`(?i)\b(obverse|obv|avers|anverso|vorderseite|front|droit|diritto|dritto)\b`)
+	commonsReverseWords = regexp.MustCompile(`(?i)\b(reverse|rev|revers|reverso|ruckseite|rückseite|back|rovescio)\b`)
+)
+
+// commonsTitleHasYear tells whether a Commons file's title has the year, as
+// a word of its own ("50 Pfennig (1950)", "1975-Spagna--1-peseta").
+func commonsTitleHasYear(title string, year int) bool {
+	text := strings.NewReplacer("_", " ", "-", " ").Replace(title)
+	return regexp.MustCompile(`\b` + strconv.Itoa(year) + `\b`).MatchString(text)
+}
+
+// commonsOtherPart tells whether a Commons file is of another part of the
+// item's country, or another country named after it: "East Germany",
+// "North Korea", "South Sudan" for an item of Germany, Korea or Sudan (West
+// Germany's coins are Germany's).
+func commonsOtherPart(country, text string) bool {
+	word := foldASCII(commonsCountryWord(country))
+	own := foldASCII(country)
+	folded := foldASCII(strings.NewReplacer("_", " ", "-", " ").Replace(text))
+	for _, compass := range []string{"east", "north", "south"} {
+		if strings.Contains(own, compass) {
+			continue
+		}
+		if regexp.MustCompile(`\b` + compass + `\s+` + regexp.QuoteMeta(word) + `\b`).MatchString(folded) {
+			return true
+		}
+	}
+	return false
+}
+
+// A file named, as some collections do, with the side's initial last, in
+// lower case after a hyphen ("1975-Spagna--1-peseta-d": diritto, the
+// obverse; "-r", rovescio), not a mint's capital letter ("1950 D").
+var commonsSideInitial = regexp.MustCompile(`-([dr])$`)
+
+// commonsPhotoSide is the side a Commons file's title names: obverse,
+// reverse, or "" when it names none, or both (a photo of the two sides).
+func commonsPhotoSide(title string) string {
+	if initial := commonsSideInitial.FindStringSubmatch(strings.TrimSpace(title)); initial != nil {
+		if initial[1] == "d" {
+			return string(models.ImageTypeObverse)
+		}
+		return string(models.ImageTypeReverse)
+	}
+	text := strings.NewReplacer("_", " ", "-", " ").Replace(title)
+	obverse, reverse := commonsObverseWords.MatchString(text), commonsReverseWords.MatchString(text)
+	switch {
+	case obverse && !reverse:
+		return string(models.ImageTypeObverse)
+	case reverse && !obverse:
+		return string(models.ImageTypeReverse)
+	}
+	return ""
+}
+
 func (s *CoinPhotoSearchService) searchCommons(ctx context.Context, query string) ([]models.CoinPhotoCandidate, error) {
 	digest := sha256.Sum256([]byte(strings.ToLower(query)))
 	// v2: the searches kept carry each file's categories.

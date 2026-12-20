@@ -451,6 +451,133 @@ export interface MintSuggestion {
 /** A mint for each coin of the collection with none, from its Numista type and issues as the app keeps them; nothing is saved. */
 export const getMintSuggestions = () => api.get<{ suggestions: MintSuggestion[] }>('/coins/mint-suggestions')
 
+/** What Saúde › Completar dados proposes from the cached Numista types, or lists to give a grade to. */
+export type DataSuggestionField = 'denomination' | 'country' | 'material' | 'mintLocation' | 'grade'
+
+export interface DataSuggestion {
+  coinId: number
+  kind: 'coin' | 'banknote'
+  name: string
+  country?: string
+  year?: number | null
+  denomination?: string
+  /** The item's primary (or obverse, or first) image, if any. */
+  imagePath?: string
+  /** What the item will store (a material as stored, "Copper-nickel"; a mint as the collection writes it); none for the grade. */
+  value?: string
+  /** The mint the item has, which names no place on the map (mintLocation only). */
+  written?: string
+  /** For the grade: linked to Numista with no value (missing) or an old one (stale), to price once graded. */
+  needsValue?: 'missing' | 'stale'
+}
+
+/** Proposals for one field (no Numista request), and the items lacking it that got none, to fix by hand. */
+export const getDataSuggestions = (field: DataSuggestionField) =>
+  api.get<{ suggestions: DataSuggestion[]; unresolved: number; unresolvedItems?: DataSuggestion[] }>('/coins/data-suggestions', { params: { field } })
+
+export interface ValueSuggestion {
+  coinId: number
+  kind: 'coin' | 'banknote'
+  name: string
+  country?: string
+  year?: number | null
+  denomination?: string
+  imagePath?: string
+  grade: string
+  currentValue?: number | null
+  /** When the value was last set (or the item bought). */
+  valueDate?: string | null
+  /** Numista's price for the item's grade (status price), fetched at priceDate. */
+  price?: number | null
+  priceDate?: string | null
+  /** A price kept by the app, none for the grade, or Numista still to be asked. */
+  status: 'price' | 'noPrice' | 'unknown'
+}
+
+export interface ValueSuggestions {
+  suggestions: ValueSuggestion[]
+  currency: string
+  /** Left out: no grade Numista prices, or no Numista type. */
+  withoutGrade: number
+  unlinked: number
+  /** This month's Numista requests are nearly spent: no price is asked for until next month. */
+  quotaPaused: boolean
+  /** How many more requests the app may make to Numista this month before it stops asking; absent with no key. */
+  requestsLeft?: number
+  /** The daily update of values from Numista (Admin › Agendamentos) is on. */
+  dailyUpdates?: boolean
+}
+
+/** The items with no value (missing) or an old one (stale), with Numista's price for their grade when the app keeps it. */
+export const getValueSuggestions = (kind: 'missing' | 'stale') =>
+  api.get<ValueSuggestions>('/coins/value-suggestions', { params: { kind } })
+
+/** The most items one request asks Numista the prices of. */
+export const VALUE_FETCH_BATCH = 10
+
+/** Asks Numista the prices of up to VALUE_FETCH_BATCH of the items; status tells why it stopped, if it did. */
+export const fetchValueSuggestions = (coinIds: number[]) =>
+  api.post<{ fetched: number; status: string }>('/coins/value-suggestions/fetch', { coinIds })
+
+/**
+ * Makes Numista's price for their grade the items' current value (the one
+ * replaced stays in the value history). With an undoKey, undoable tells
+ * whether undoValueSuggestions can put the values back.
+ */
+export const applyValueSuggestions = (coinIds: number[], undoKey?: string) =>
+  api.post<{ updated: number; confirmed: number; skipped: number; undoable?: boolean }>('/coins/value-suggestions/apply', { coinIds, undoKey })
+
+/** Puts back the values the last application of prices (its undoKey) replaced. */
+export const undoValueSuggestions = (undoKey: string) =>
+  api.post<{ restored: number }>('/coins/value-suggestions/undo', { undoKey })
+
+export interface PhotoSuggestion {
+  coinId: number
+  kind: 'coin' | 'banknote'
+  name: string
+  country?: string
+  year?: number | null
+  denomination?: string
+  imagePath?: string
+  /** The sides the item has a photo of. */
+  sides: Array<'obverse' | 'reverse'>
+  /** It has a Numista type (numistaTypeId), whose catalogue photos may be added. */
+  numista: boolean
+  numistaTypeId?: number
+}
+
+/** One thing that does not agree in an item: found is what the item says, expected the other side. */
+export interface CoherenceIssue {
+  code: 'futureYear' | 'euroBefore1999' | 'boughtBeforeMade' | 'boughtInFuture' | 'nameYear' | 'nameValue' | 'typeYears' | 'sameTypeValue' | 'sameTypeCountry'
+  found: string
+  expected?: string
+  /** The Numista type whose years the item's year is not among (typeYears). */
+  numistaTypeId?: number
+  typeTitle?: string
+  /** The other item of the same Numista type (sameTypeValue, sameTypeCountry). */
+  otherCoinId?: number
+  otherName?: string
+}
+
+/** An item of the collection in which something does not agree. */
+export interface CoherenceItem {
+  coinId: number
+  kind: 'coin' | 'banknote'
+  name: string
+  country?: string
+  year?: number | null
+  denomination?: string
+  imagePath?: string
+  issues: CoherenceIssue[]
+}
+
+/** What surely does not agree in the collection's items; nothing is changed. */
+export const getCoherenceChecks = () => api.get<{ items: CoherenceItem[]; checked: number }>('/coins/coherence-checks')
+
+/** The items with no photo (none) or one only (oneSide). */
+export const getPhotoSuggestions = (kind: 'none' | 'oneSide') =>
+  api.get<{ items: PhotoSuggestion[] }>('/coins/photo-suggestions', { params: { kind } })
+
 /** A theme for each item of the collection with none, from its words; nothing is saved. */
 export const getThemeSuggestions = () => api.get<{ suggestions: ThemeSuggestion[] }>('/coins/theme-suggestions')
 

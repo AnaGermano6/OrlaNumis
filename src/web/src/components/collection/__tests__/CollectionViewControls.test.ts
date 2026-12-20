@@ -83,11 +83,12 @@ describe('CollectionViewControls', () => {
     expect(menu.text()).toBe('All countries')
     await menu.trigger('click')
     const options = [...document.querySelectorAll<HTMLElement>('[data-testid="country-select-option"]')]
-    expect(options.map((option) => option.textContent?.trim())).toEqual(['All countries', 'Extinct countries (1)', '🇭🇷Croácia (4)', 'Jugoslávia (1)'])
+    // The extinct countries in their alphabetical place, by their name.
+    expect(options.map((option) => option.textContent?.trim())).toEqual(['All countries', '🇭🇷Croácia (4)', 'Extinct countries (1)', 'Jugoslávia (1)'])
     // Yugoslavia has no emoji: its flag is drawn.
     expect(options[3]!.querySelector('img[data-testid="country-flag-image"]')).not.toBeNull()
 
-    options[2]!.click()
+    options[1]!.click()
     await wrapper.vm.$nextTick()
     expect(wrapper.emitted('update:country')).toEqual([['Croácia']])
     expect(document.querySelector('[data-testid="country-select-list"]')).toBeNull()

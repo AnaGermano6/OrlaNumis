@@ -14,9 +14,9 @@ type BulkActionRequest struct {
 	CoinIDs []uint `json:"coinIds" binding:"required"`
 	Action  string `json:"action" binding:"required"`
 	SetID   *uint  `json:"setId"`
-	// Value is the grade, theme, rarity, presentation, monetary system or
-	// mint of those actions ("" takes it away), and "true" or "false" for the
-	// trade action.
+	// Value is the grade, theme, rarity, presentation, monetary system, mint,
+	// face value, country or material of those actions ("" takes it away),
+	// and "true" or "false" for the trade action.
 	Value *string `json:"value"`
 	// UndoKey, on the set and value actions, keeps what the change replaces
 	// so POST /coins/bulk/undo can put it back; the requests of one change
@@ -66,7 +66,7 @@ func NewBulkHandler(coinRepo *repository.CoinRepository, setRepo *repository.Set
 // BulkAction performs a bulk operation on the selected coins.
 //
 //	@Summary		Bulk coin action
-//	@Description	Performs a bulk action on selected coins: set (add them to a set), delete, export, grade (give them one grade: UNC, AU, XF, VF, F, VG, G, BNC, PRF or P, "" for none), theme (one of Admin › Propriedades' themes, "" for none), rarity (common, uncommon, scarce, rare, very_rare or extremely_rare, "" for none), presentation (loose, coincard, capsule, flip, proof_set, blister or slab, "" for none), monetarySystem (as a coin stores it, "Escudo (1911-2001)", at most 120 characters; "" for none), mint (as a coin stores it, "Imprensa Nacional - Casa da Moeda", at most 200 characters, each coin linked to the mint location it names; "" for none) or trade ("true" offers the collection's ones to trade, all their copies on the trade list; "false" stops offering them). With an undoKey, the set and value actions answer undoable: true when the change can be undone with POST /coins/bulk/undo (for 10 minutes, while it is the user's last bulk change).
+//	@Description	Performs a bulk action on selected coins: set (add them to a set), delete, export, grade (give them one grade: UNC, AU, XF, VF, F, VG, G, BNC, PRF or P, "" for none), theme (one of Admin › Propriedades' themes, "" for none), rarity (common, uncommon, scarce, rare, very_rare or extremely_rare, "" for none), presentation (loose, coincard, capsule, flip, proof_set, blister or slab, "" for none), monetarySystem (as a coin stores it, "Escudo (1911-2001)", at most 120 characters; "" for none), mint (as a coin stores it, "Imprensa Nacional - Casa da Moeda", at most 200 characters, each coin linked to the mint location it names; "" for none), denomination (the face value, "2 Euro", at most 200 characters; "" for none), country (at most 120 characters; "" for none), material ("Copper-nickel", at most 20 characters; "" for none) or trade ("true" offers the collection's ones to trade, all their copies on the trade list; "false" stops offering them). With an undoKey, the set and value actions answer undoable: true when the change can be undone with POST /coins/bulk/undo (for 10 minutes, while it is the user's last bulk change).
 //	@Tags			Coins
 //	@Accept			json
 //	@Produce		json
@@ -131,7 +131,7 @@ func (h *BulkHandler) BulkAction(c *gin.Context) {
 		}
 		c.JSON(http.StatusOK, gin.H{"coins": coins, "total": len(coins)})
 
-	case "grade", "theme", "rarity", "presentation", "monetarySystem", "mint", "trade":
+	case "grade", "theme", "rarity", "presentation", "monetarySystem", "mint", "denomination", "country", "material", "trade":
 		if req.Value == nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "value is required for the " + req.Action + " action"})
 			return
@@ -155,6 +155,12 @@ func (h *BulkHandler) BulkAction(c *gin.Context) {
 			update, field = h.coinService.BulkSetMonetarySystem, "monetary_system"
 		case "mint":
 			update = h.coinService.BulkSetMint
+		case "denomination":
+			update = h.coinService.BulkSetDenomination
+		case "country":
+			update = h.coinService.BulkSetCountry
+		case "material":
+			update = h.coinService.BulkSetMaterial
 		default:
 			field = "for_trade"
 			if *req.Value != "true" && *req.Value != "false" {
@@ -171,7 +177,9 @@ func (h *BulkHandler) BulkAction(c *gin.Context) {
 		switch {
 		case errors.Is(err, services.ErrCoinInvalidGrade), errors.Is(err, services.ErrCoinInvalidTheme),
 			errors.Is(err, services.ErrCoinInvalidRarity), errors.Is(err, services.ErrCoinInvalidPresentation),
-			errors.Is(err, services.ErrCoinInvalidMonetarySystem), errors.Is(err, services.ErrCoinInvalidMint):
+			errors.Is(err, services.ErrCoinInvalidMonetarySystem), errors.Is(err, services.ErrCoinInvalidMint),
+			errors.Is(err, services.ErrCoinInvalidDenomination), errors.Is(err, services.ErrCoinInvalidCountry),
+			errors.Is(err, services.ErrCoinInvalidMaterial):
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		case err != nil:
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update coins"})
@@ -180,14 +188,14 @@ func (h *BulkHandler) BulkAction(c *gin.Context) {
 		}
 
 	default:
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid action. Must be: set, delete, export, grade, theme, rarity, presentation, monetarySystem, mint or trade"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid action. Must be: set, delete, export, grade, theme, rarity, presentation, monetarySystem, mint, denomination, country, material or trade"})
 	}
 }
 
 // UndoBulkAction puts back what the user's last bulk change replaced.
 //
 //	@Summary		Undo a bulk change
-//	@Description	Puts back what the user's last bulk change (a set or value action sent with this undoKey) replaced: the coins' grades, themes, rarities, presentations, monetary systems, mints or trade-list places, or takes them out of the set they were added to. Only the last change, within 10 minutes, once; 410 when it is no longer there.
+//	@Description	Puts back what the user's last bulk change (a set or value action sent with this undoKey) replaced: the coins' grades, themes, rarities, presentations, monetary systems, mints, face values, countries, materials or trade-list places, or takes them out of the set they were added to. Only the last change, within 10 minutes, once; 410 when it is no longer there.
 //	@Tags			Coins
 //	@Accept			json
 //	@Produce		json

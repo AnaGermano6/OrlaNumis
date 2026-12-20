@@ -179,6 +179,8 @@ same key.
   prices, the rest) and how many were made in the background (catalogue,
   market values, daily values). The count by kind began on 22 October 2026;
   October's earlier requests were counted from the cache and are shown apart.
+  Stats › Health › Complete data › Valuations tells anyone with a key how
+  many requests are left before the pause (none once paused).
 - **Kept answers:** every answer is kept in the database, so restarts and
   repeated views ask nothing:
   - types, a type's issues, an issue's prices and the list of issuers: 30 days;

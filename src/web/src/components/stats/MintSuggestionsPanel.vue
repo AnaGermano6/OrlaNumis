@@ -99,6 +99,12 @@ interface Row extends MintSuggestion {
 const { showToast } = useToast()
 // Applied, with «Anular» for a while: undone, the suggestions come back.
 const { announce } = useBulkUndo()
+// Saúde counts again what is missing after a change, and after it is undone.
+const emit = defineEmits<{ changed: [] }>()
+async function reloadAfterUndo() {
+  emit('changed')
+  await load()
+}
 const rows = ref<Row[]>([])
 const loading = ref(true)
 const failed = ref(false)
@@ -172,7 +178,8 @@ async function apply() {
     if (applied.size) {
       rows.value = rows.value.filter((row) => !applied.has(row.coinId))
       if (filter.value && !rows.value.some((row) => row.mint === filter.value)) filter.value = ''
-      announce(t('stats.mintSuggestions.applied', { count: applied.size }), undoable ? undoKey : undefined, load)
+      announce(t('stats.mintSuggestions.applied', { count: applied.size }), undoable ? undoKey : undefined, reloadAfterUndo)
+      emit('changed')
     }
   }
 }

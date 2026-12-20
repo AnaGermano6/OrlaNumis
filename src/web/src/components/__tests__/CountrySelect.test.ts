@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import CountrySelect from '../CountrySelect.vue'
 
 const OPTIONS = [
@@ -51,10 +51,62 @@ describe('CountrySelect', () => {
     expect(wrapper.emitted('update:modelValue')).toEqual([['Jugoslávia']])
     expect(list()).toBeNull()
 
+    // Escape closes the menu only, not the dialog it is in (the filters').
+    const dialogEscape = vi.fn()
+    document.addEventListener('keydown', dialogEscape)
     await button.trigger('click')
     await button.trigger('keydown', { key: 'Escape' })
     expect(list()).toBeNull()
+    expect(dialogEscape).not.toHaveBeenCalled()
+    // Closed, the next Escape is the dialog's.
+    await button.trigger('keydown', { key: 'Escape' })
+    expect(dialogEscape).toHaveBeenCalledTimes(1)
+    document.removeEventListener('keydown', dialogEscape)
     expect(wrapper.emitted('update:modelValue')).toHaveLength(1)
+    wrapper.unmount()
+  })
+
+  it('takes the focus when a click opens it, as Safari gives none to a button, so the keys typed then reach it', async () => {
+    const wrapper = render()
+    const button = wrapper.get('button')
+    expect(document.activeElement).not.toBe(button.element)
+    await button.trigger('click')
+    expect(document.activeElement).toBe(button.element)
+    // A shortcut is not a letter typed.
+    await button.trigger('keydown', { key: 'p', metaKey: true })
+    expect(button.attributes('aria-activedescendant')).toBe(options()[0]!.id)
+    await button.trigger('keydown', { key: 'p' })
+    expect(button.attributes('aria-activedescendant')).toBe(options()[3]!.id)
+    wrapper.unmount()
+  })
+
+  it("finds an option by what it matches besides its label, a number too, and shows a code's flag", async () => {
+    const wrapper = mount(CountrySelect, {
+      props: {
+        modelValue: '',
+        label: 'Valor facial',
+        pill: true,
+        options: [
+          { value: '', label: 'Todos os valores' },
+          { value: '1 Escudo', label: '1 Escudo (3)', match: 'Escudo' },
+          { value: '1 Euro', label: '1 Euro (4)', match: 'Euro' },
+          { value: '2 Euro', label: '2 Euro (9)', match: 'Euro' },
+          { value: 'EU', label: 'Área do euro (1)', flag: '🇪🇺' },
+        ],
+      },
+      attachTo: document.body,
+    })
+    const button = wrapper.get('button')
+    expect(button.classes()).toContain('!rounded-full')
+    await button.trigger('click')
+    await button.trigger('keydown', { key: 'e' })
+    expect(button.attributes('aria-activedescendant')).toBe(options()[1]!.id)
+    await button.trigger('keydown', { key: 'u' })
+    expect(button.attributes('aria-activedescendant')).toBe(options()[2]!.id)
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    await button.trigger('keydown', { key: '2' })
+    expect(button.attributes('aria-activedescendant')).toBe(options()[3]!.id)
+    expect(options()[4]!.textContent?.replace(/\s+/g, ' ').trim()).toBe('🇪🇺Área do euro (1)')
     wrapper.unmount()
   })
 

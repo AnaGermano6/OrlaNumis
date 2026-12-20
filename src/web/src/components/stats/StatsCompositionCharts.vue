@@ -28,13 +28,13 @@
       </template>
     </StatsBarChart>
 
-    <!-- The themes, once an item has one; until then, those the app can propose from the coins' names (not among the banknotes). -->
-    <div v-if="showsThemes" class="flex min-w-0 scroll-mt-24 flex-col" data-jump="themes">
+    <!-- The themes, once an item has one; until then, those the app can propose from the items' names. -->
+    <div class="flex min-w-0 scroll-mt-24 flex-col" data-jump="themes">
       <StatsThemes v-if="stats.byTheme?.length" :themes="stats.byTheme" />
       <section v-else class="card flex flex-wrap items-center justify-between gap-3" data-testid="stats-no-themes">
         <div class="min-w-0">
-          <h2 class="m-0 text-lg">{{ t('stats.themeSuggestions.noThemesTitle') }}</h2>
-          <p class="m-0 mt-1 text-body text-text-secondary">{{ t('stats.themeSuggestions.noThemesBody') }}</p>
+          <h2 class="m-0 text-lg">{{ t(kind === 'banknote' ? 'stats.themeSuggestions.noBanknoteThemesTitle' : 'stats.themeSuggestions.noThemesTitle') }}</h2>
+          <p class="m-0 mt-1 text-body text-text-secondary">{{ t(kind === 'banknote' ? 'stats.themeSuggestions.noBanknoteThemesBody' : 'stats.themeSuggestions.noThemesBody') }}</p>
         </div>
         <RouterLink :to="{ path: '/stats/health', query: { complete: 'themes' } }" class="btn btn-primary" data-testid="stats-suggest-themes">{{ t('stats.completeData.suggestThemes') }}</RouterLink>
       </section>
@@ -108,8 +108,6 @@ const heatMapBy = computed<'era' | 'period' | null>(() => {
 })
 // Every ruler with its country; from an older server, its first ten without.
 const rulers = computed(() => stats.value.rulers ?? stats.value.byRuler?.map((entry) => ({ ...entry, country: '' })) ?? [])
-// No proposal of themes for the coins among the banknotes.
-const showsThemes = computed(() => (stats.value.byTheme?.length ?? 0) > 0 || props.kind !== 'banknote')
 
 /** Loads the heat map again (a pull to refresh). */
 async function fetchDistribution() {

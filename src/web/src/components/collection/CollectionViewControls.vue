@@ -98,8 +98,7 @@
 // rarity filters of the collection, shared by the desktop and PWA headers.
 import { LayoutGrid, List } from 'lucide-vue-next'
 import { computed } from 'vue'
-import { EXTINCT_COUNTRIES, extinctQuery } from '@/utils/countryFilter'
-import { extinctCountryName } from '@/utils/setAlbum'
+import { countryMenuChoices } from '@/utils/countryFilter'
 import CountrySelect, { type CountrySelectOption } from '@/components/CountrySelect.vue'
 import type { CoinCountryCount, CoinEraCount, CoinPeriodCount, CoinThemeCount, CollectionClassification } from '@/api/client'
 import { eraLabel, showsEra, themeLabel } from '@/i18n/coinVocabulary'
@@ -193,14 +192,10 @@ function periodLabel(option: CoinPeriodCount): string {
   return `${option.period} ${years}`
 }
 
-// "All countries", "Extinct countries" when there are any (and the one of
-// them chosen elsewhere, the statistics' page), then each country with its count.
-const countryChoices = computed((): CountrySelectOption[] => [
-  { value: '', label: t('collection.view.allCountries') },
-  ...(props.extinctCountries ? [{ value: EXTINCT_COUNTRIES, label: t('collection.view.extinctCountries', { count: props.extinctCountries }) }] : []),
-  ...(props.country !== EXTINCT_COUNTRIES && extinctQuery(props.country) ? [{ value: props.country, label: extinctCountryName(extinctQuery(props.country)) }] : []),
-  ...props.countryOptions.map((option) => ({ value: option.country, label: `${option.country} (${option.count})`, country: option.country })),
-])
+// "All countries" (and the country that no longer exists chosen elsewhere,
+// the statistics' page), then each country with its count and, in its
+// alphabetical place among them, "Extinct countries" when there are any.
+const countryChoices = computed((): CountrySelectOption[] => countryMenuChoices(props.countryOptions, props.extinctCountries, props.country))
 
 // The themes with their counts, and the one chosen elsewhere (the statistics') when the coins have none of it.
 const themeChoices = computed((): CoinThemeCount[] =>

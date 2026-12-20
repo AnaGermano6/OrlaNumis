@@ -51,6 +51,8 @@
         v-model:group-by="groupBy"
         v-model:country="country"
         v-model:classification="classification"
+        v-model:denomination="denomination"
+        :denomination-options="denominationOptions"
         :era="era"
         @update:era="chooseEra"
         :theme="theme"
@@ -92,6 +94,8 @@
           v-model:group-by="groupBy"
           v-model:country="country"
           v-model:classification="classification"
+          v-model:denomination="denomination"
+          :denomination-options="denominationOptions"
           :era="era"
           @update:era="chooseEra"
           :theme="theme"
@@ -239,7 +243,7 @@
 // adds a banknote.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { bulkAction, newBulkUndoKey, getCoinCountries, getCoinIds, getCoinEras, getCoinThemes, getCoins, getCollectionSummary, getSets, type CoinCountryCount, type CoinEraCount, type CoinThemeCount, type CollectionClassification } from '@/api/client'
+import { bulkAction, newBulkUndoKey, getCoinCountries, getCoinDenominations, getCoinIds, getCoinEras, getCoinThemes, getCoins, getCollectionSummary, getSets, type CoinCountryCount, type CoinDenominationCount, type CoinEraCount, type CoinThemeCount, type CollectionClassification } from '@/api/client'
 import { normalizeCoinSetType, type Coin, type CollectionSetOption } from '@/types'
 import { CheckSquare, FileSpreadsheet, LayoutGrid, List, X } from 'lucide-vue-next'
 import BulkActionBar from '@/components/BulkActionBar.vue'
@@ -267,8 +271,7 @@ import type { CountrySelectOption } from '@/components/CountrySelect.vue'
 import ExportDialog from '@/components/collection/ExportDialog.vue'
 import { rememberBrowseSequence } from '@/utils/browseSequence'
 import { hasCountryFlag } from '@/utils/countryFlags'
-import { byCountryName, extinctCountryFilter, extinctQuery, isExtinctFilter } from '@/utils/countryFilter'
-import { extinctCountryName } from '@/utils/setAlbum'
+import { byCountryName, countryMenuChoices, extinctCountryFilter, extinctQuery, isExtinctFilter } from '@/utils/countryFilter'
 
 // Every banknote is loaded, to show each country's together: pages of 100, up to 2000.
 const PAGE_SIZE = 100
@@ -311,9 +314,14 @@ const classification = ref('')
 const era = ref(typeof route.query.era === 'string' ? route.query.era : '')
 // One theme, from the filters or the statistics' themes: "?theme=People".
 const theme = ref(typeof route.query.theme === 'string' ? route.query.theme : '')
+// One face value, as written: "?denomination=1000 Escudos".
+const denomination = ref(typeof route.query.denomination === 'string' ? route.query.denomination : '')
+const denominationOptions = ref<CoinDenominationCount[]>([])
 const eraOptions = ref<CoinEraCount[]>([])
 const themeOptions = ref<CoinThemeCount[]>([])
 const classifications = ref<CollectionClassification[]>([])
+// How many of the banknotes' countries no longer exist (USSR, Yugoslavia…).
+const extinctCountries = ref(0)
 const groupBy = ref<BanknoteGrouping>(readGroupBy())
 const sortKey = ref('updated_at_desc')
 const layout = ref<BanknoteLayout>(readLayout())
@@ -323,15 +331,12 @@ const layoutOptions = computed(() => [
 ])
 
 // "All countries", the country that no longer exists chosen on its page,
-// then each country with its flag and count.
-const countryChoices = computed((): CountrySelectOption[] => [
-  { value: '', label: t('collection.view.allCountries') },
-  ...(extinctQuery(country.value) ? [{ value: country.value, label: extinctCountryName(extinctQuery(country.value)) }] : []),
-  ...countries.value.map((option) => ({ value: option.country, label: `${option.country} (${option.count})`, country: option.country })),
-])
-const filtered = computed(() => Boolean(search.value.trim() || country.value || repeated.value || trade.value || circulation.value || ungraded.value || classification.value || era.value || theme.value))
+// then each country with its flag and count and, in its alphabetical place
+// among them, "Extinct countries" when the banknotes have any.
+const countryChoices = computed((): CountrySelectOption[] => countryMenuChoices(countries.value, extinctCountries.value, country.value))
+const filtered = computed(() => Boolean(search.value.trim() || country.value || repeated.value || trade.value || circulation.value || ungraded.value || classification.value || denomination.value || era.value || theme.value))
 // How many filters are on (not the search), shown on the phone's filter button.
-const activeFilterCount = computed(() => [country.value, repeated.value, trade.value, circulation.value, ungraded.value, classification.value, era.value, theme.value].filter(Boolean).length)
+const activeFilterCount = computed(() => [country.value, repeated.value, trade.value, circulation.value, ungraded.value, classification.value, denomination.value, era.value, theme.value].filter(Boolean).length)
 // The spreadsheet of the banknotes shown, or of the whole collection.
 const showExport = ref(false)
 // By country (by name), year (oldest first) or rarity, as the coin gallery; those without one last.
@@ -393,7 +398,7 @@ function deselectAll() {
 
 // Another search or filter shows other banknotes: those selected for the one
 // before go, so an action never reaches banknotes out of sight.
-watch([search, country, period, repeated, trade, circulation, ungraded, classification, era, theme], () => {
+watch([search, country, period, repeated, trade, circulation, ungraded, classification, denomination, era, theme], () => {
   if (selectedIds.value.size) selectedIds.value = new Set()
 })
 
@@ -421,7 +426,7 @@ async function deleteSelected() {
     leaveSelectMode()
     void load()
     void loadCountries()
-    void loadClassifications()
+    void loadSummary()
     void loadEras()
   } catch {
     await showAlert(t('banknotes.bulk.deleteFailed'), { title: t('common.error') })
@@ -547,6 +552,7 @@ function chooseTheme(value: string) {
 function clearFilters() {
   country.value = ''
   classification.value = ''
+  denomination.value = ''
   era.value = ''
   theme.value = ''
   period.value = ''
@@ -564,6 +570,7 @@ function clearFilters() {
   delete query.era
   delete query.theme
   delete query.period
+  delete query.denomination
   void router.replace({ query })
 }
 
@@ -615,6 +622,7 @@ function listParams() {
     circulation: circulation.value || undefined,
     ungraded: ungraded.value ? 'true' : undefined,
     classification: classification.value || undefined,
+    denomination: denomination.value || undefined,
     era: era.value || undefined,
     theme: theme.value || undefined,
     sort,
@@ -660,8 +668,13 @@ async function loadCountries() {
   }
 }
 
-// The banknotes' eras and themes, for their filters.
+// The banknotes' face values, eras and themes, for their filters.
 async function loadEras() {
+  try {
+    denominationOptions.value = (await getCoinDenominations('banknote')).data ?? []
+  } catch {
+    denominationOptions.value = []
+  }
   try {
     eraOptions.value = (await getCoinEras('banknote')).data ?? []
   } catch {
@@ -674,12 +687,17 @@ async function loadEras() {
   }
 }
 
-// Numista's kinds of banknote in the collection, from its cached types.
-async function loadClassifications() {
+// From the banknotes' summary: Numista's kinds of banknote in the
+// collection (from its cached types), and how many of their countries no
+// longer exist.
+async function loadSummary() {
   try {
-    classifications.value = (await getCollectionSummary('banknote')).data.classifications ?? []
+    const { data } = await getCollectionSummary('banknote')
+    classifications.value = data.classifications ?? []
+    extinctCountries.value = data.extinctCountries ?? 0
   } catch {
     classifications.value = []
+    extinctCountries.value = 0
   }
 }
 
@@ -688,7 +706,7 @@ watch(search, () => {
   clearTimeout(searchTimer)
   searchTimer = setTimeout(() => void load(), 300)
 })
-watch([country, period, sortKey, repeated, trade, circulation, ungraded, classification, era, theme], () => void load())
+watch([country, period, sortKey, repeated, trade, circulation, ungraded, classification, denomination, era, theme], () => void load())
 
 // Another country chosen: the address no longer keeps the one it opened with, nor its period.
 watch(country, (value) => {
@@ -706,7 +724,7 @@ watch(country, (value) => {
 onMounted(() => {
   void load()
   void loadCountries()
-  void loadClassifications()
+  void loadSummary()
   void loadEras()
 })
 onBeforeUnmount(() => {

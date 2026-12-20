@@ -149,7 +149,7 @@ func (h *CoinCountryHandler) Periods(c *gin.Context) {
 // Denominations lists the collection's face values with coin counts.
 //
 //	@Summary		List collection face values
-//	@Description	Returns each face value of the user's collection coins (excluding the wishlist) with how many coins have it, the most common first; one written in more than one way ("2 euro", "2 Euros") is listed once, as most of its coins write it, and the coin list's face value filter keeps all of them.
+//	@Description	Returns each face value of the user's collection coins (excluding the wishlist) with how many coins have it, by unit (alphabetically, without case, accents or plural) and amount, the smallest first (1, 2, 2½, 5, 10 Euro together); one written in more than one way ("2 euro", "2 Euros") is listed once, as most of its coins write it, and the coin list's face value filter keeps all of them.
 //	@Tags			Coins
 //	@Produce		json
 //	@Param			kind	query		string	false	"Only coins or only banknotes (every item when omitted)"	Enums(coin, banknote)

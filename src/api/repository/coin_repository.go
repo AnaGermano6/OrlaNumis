@@ -862,10 +862,10 @@ func (r *CoinRepository) GetPeriodDistribution(userID uint, kind string) ([]Dist
 }
 
 // bulkColumns are the columns BulkSetColumn may set.
-var bulkColumns = map[string]bool{"grade": true, "theme": true, "rarity": true, "presentation": true, "monetary_system": true, "mint": true}
+var bulkColumns = map[string]bool{"grade": true, "theme": true, "rarity": true, "presentation": true, "monetary_system": true, "mint": true, "denomination": true, "country": true, "material": true}
 
 // BulkSetColumn sets one column (the grade, theme, rarity, presentation,
-// monetary system or mint) of the user's coins among coinIDs to value, and
+// monetary system, mint, face value, country or material) of the user's coins among coinIDs to value, and
 // returns how many changed: a coin that has it already, or is another
 // user's, is left alone. A mint links each coin to the mint location it
 // names, as a coin saved with it is.
@@ -1214,7 +1214,8 @@ type DenominationCount struct {
 }
 
 // DenominationCounts lists the face values of the user's collection coins
-// (not the wishlist's) of a kind ("" for every item), the most common first.
+// (not the wishlist's) of a kind ("" for every item), by unit and amount
+// (1, 2, 2½, 5, 10 Euro together; see denominationOrder).
 // A face value written in more than one way ("2 euro", "2 Euros") is listed
 // once, as most of its coins write it.
 func (r *CoinRepository) DenominationCounts(userID uint, kind string) ([]DenominationCount, error) {

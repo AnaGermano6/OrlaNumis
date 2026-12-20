@@ -116,9 +116,9 @@ definitions:
         type: string
       value:
         description: |-
-          Value is the grade, theme, rarity, presentation, monetary system or
-          mint of those actions ("" takes it away), and "true" or "false" for the
-          trade action.
+          Value is the grade, theme, rarity, presentation, monetary system, mint,
+          face value, country or material of those actions ("" takes it away),
+          and "true" or "false" for the trade action.
         type: string
     required:
     - action
@@ -1151,6 +1151,56 @@ definitions:
     - proposal_id
     - token
     type: object
+  handlers.CompletePhotosRequest:
+    properties:
+      commons:
+        description: |-
+          Commons, with preview, also lists Wikimedia Commons photos for the
+          sides still without one: of the item's country, face value and year,
+          to be chosen one by one. Country is the item's country in English, as
+          Commons names its categories ("Germany"); without it, the item's own.
+        example: true
+        type: boolean
+      country:
+        example: Germany
+        type: string
+      numista:
+        description: |-
+          Numista also adds the Numista catalogue's photos of the coin's type
+          for the sides no official source has.
+        example: true
+        type: boolean
+      preview:
+        description: |-
+          Preview lists the photos that would be added (candidates), adding
+          none: each can then be added with POST /coins/{id}/images/import.
+        example: false
+        type: boolean
+    type: object
+  handlers.CompletePhotosResponse:
+    properties:
+      candidates:
+        items:
+          $ref: '#/definitions/handlers.PhotoCandidate'
+        type: array
+      images:
+        items:
+          $ref: '#/definitions/models.CoinImage'
+        type: array
+      refused:
+        description: |-
+          Refused tells that the Numista catalogue did not give its photos (e.g.
+          bot protection): they cannot be added from here.
+        type: boolean
+      sources:
+        description: 'Sources are where each image came from: official or numista.'
+        example:
+        - official
+        - numista
+        items:
+          type: string
+        type: array
+    type: object
   handlers.ConversationSummary:
     properties:
       createdAt:
@@ -1764,6 +1814,54 @@ definitions:
         example: Password changed
         type: string
     type: object
+  handlers.PhotoCandidate:
+    properties:
+      credit:
+        description: Credit is the line to keep in the coin's notes (the import's
+          credit).
+        example: © European Central Bank – https://www.ecb.europa.eu/euro/coins/comm/html/index.en.html
+        type: string
+      imageUrl:
+        example: https://www.ecb.europa.eu/euro/coins/comm/html/img/pt2021.jpg
+        type: string
+      origin:
+        example: ecb
+        type: string
+      side:
+        description: |-
+          Side is the side the photo shows; "" for a Commons photo whose title
+          names none (or both): its side is the user's to choose.
+        enum:
+        - obverse
+        - reverse
+        - ""
+        example: obverse
+        type: string
+      source:
+        description: |-
+          Source is official, numista or commons; Origin who has the photo, as
+          GET /coin-photos/search names it (ecb, incm, mdp, moe, cfn, numista,
+          wikimedia).
+        enum:
+        - official
+        - numista
+        - commons
+        example: official
+        type: string
+      thumbnail:
+        type: string
+      title:
+        description: Title is a Commons photo's file name, to tell what it shows.
+        example: 50 Pfennig 1950 J obverse
+        type: string
+    type: object
+  handlers.PhotoSuggestionsResponse:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/services.PhotoSuggestion'
+        type: array
+    type: object
   handlers.ProposeUpdateRequest:
     properties:
       changes:
@@ -1937,6 +2035,21 @@ definitions:
         example: admin
         type: string
     type: object
+  handlers.ValueSuggestionsRequest:
+    properties:
+      coinIds:
+        items:
+          type: integer
+        maxItems: 200
+        minItems: 1
+        type: array
+      undoKey:
+        example: k1
+        maxLength: 64
+        type: string
+    required:
+    - coinIds
+    type: object
   handlers.ValueSummary:
     properties:
       avgCurrentValue:
@@ -1951,6 +2064,12 @@ definitions:
       totalPurchasePrice:
         example: 1250
         type: number
+    type: object
+  handlers.ValueUndoResponse:
+    properties:
+      restored:
+        example: 8
+        type: integer
     type: object
   handlers.WishlistMatch:
     properties:
@@ -4516,6 +4635,83 @@ definitions:
       year:
         type: integer
     type: object
+  services.CoherenceChecks:
+    properties:
+      checked:
+        example: 472
+        type: integer
+      items:
+        items:
+          $ref: '#/definitions/services.CoherenceItem'
+        type: array
+    type: object
+  services.CoherenceIssue:
+    properties:
+      code:
+        enum:
+        - futureYear
+        - euroBefore1999
+        - boughtBeforeMade
+        - boughtInFuture
+        - nameYear
+        - nameValue
+        - typeYears
+        - sameTypeValue
+        - sameTypeCountry
+        example: typeYears
+        type: string
+      expected:
+        example: "1941"
+        type: string
+      found:
+        example: "1946"
+        type: string
+      numistaTypeId:
+        description: The Numista type (typeYears) and its title.
+        example: 18129
+        type: integer
+      otherCoinId:
+        description: The other item of the same type (sameTypeValue, sameTypeCountry).
+        example: 1488
+        type: integer
+      otherName:
+        example: 1 franco 1941 – França
+        type: string
+      typeTitle:
+        example: 1 Franc (aluminium, heavy type)
+        type: string
+    type: object
+  services.CoherenceItem:
+    properties:
+      coinId:
+        example: 1487
+        type: integer
+      country:
+        example: França
+        type: string
+      denomination:
+        example: 1 Franco
+        type: string
+      imagePath:
+        example: uploads/coins/1487/obverse.jpg
+        type: string
+      issues:
+        items:
+          $ref: '#/definitions/services.CoherenceIssue'
+        type: array
+      kind:
+        enum:
+        - coin
+        - banknote
+        example: coin
+        type: string
+      name:
+        example: 1 franco 1946 – França
+        type: string
+      year:
+        example: 1946
+        type: integer
+    type: object
   services.CoinCopilotCapability:
     properties:
       enabled:
@@ -4797,6 +4993,72 @@ definitions:
         type: string
       status:
         type: string
+    type: object
+  services.DataSuggestion:
+    properties:
+      coinId:
+        example: 1715
+        type: integer
+      country:
+        example: Portugal
+        type: string
+      denomination:
+        example: 2 Euro
+        type: string
+      imagePath:
+        description: ImagePath is the item's primary (or obverse, or first) image,
+          if any.
+        example: uploads/coins/1715/obverse.jpg
+        type: string
+      kind:
+        enum:
+        - coin
+        - banknote
+        example: coin
+        type: string
+      name:
+        example: 2 euro 2021 – Presidência Portuguesa do Conselho da União Europeia
+        type: string
+      needsValue:
+        description: |-
+          NeedsValue tells, for the grade, that the item is linked to Numista
+          and has no value (missing) or an old one (stale): once graded, Numista
+          can price it.
+        enum:
+        - missing
+        - stale
+        example: missing
+        type: string
+      value:
+        description: |-
+          Value is what the item will store: its face value, country, material
+          ("Copper-nickel") or mint (as the collection writes it, linked to its
+          place on the map); none for the grade, which the user picks.
+        example: Imprensa Nacional - Casa da Moeda
+        type: string
+      written:
+        description: |-
+          Written is the mint the item has, which names no place on the map
+          (mintLocation only).
+        example: Lisboa
+        type: string
+      year:
+        example: 2021
+        type: integer
+    type: object
+  services.DataSuggestions:
+    properties:
+      suggestions:
+        items:
+          $ref: '#/definitions/services.DataSuggestion'
+        type: array
+      unresolved:
+        example: 3
+        type: integer
+      unresolvedItems:
+        items:
+          $ref: '#/definitions/services.DataSuggestion'
+        type: array
     type: object
   services.EuroCirculationYear:
     properties:
@@ -5191,6 +5453,46 @@ definitions:
         example: 1968
         type: integer
     type: object
+  services.PhotoSuggestion:
+    properties:
+      coinId:
+        example: 1715
+        type: integer
+      country:
+        example: Portugal
+        type: string
+      denomination:
+        example: 2 Euro
+        type: string
+      imagePath:
+        example: uploads/coins/1715/obverse.jpg
+        type: string
+      kind:
+        enum:
+        - coin
+        - banknote
+        example: coin
+        type: string
+      name:
+        example: 2 euro 2021 – Presidência Portuguesa do Conselho da União Europeia
+        type: string
+      numista:
+        description: |-
+          Numista tells whether the item has a Numista type, whose catalogue
+          photos may be added; NumistaTypeID is that type.
+        type: boolean
+      numistaTypeId:
+        example: 6684
+        type: integer
+      sides:
+        description: Sides are the sides (obverse, reverse) the item has a photo of.
+        items:
+          type: string
+        type: array
+      year:
+        example: 2021
+        type: integer
+    type: object
   services.PreciousMetals:
     properties:
       gold:
@@ -5363,6 +5665,115 @@ definitions:
           the update can be started from the app.
         type: boolean
     type: object
+  services.ValueApplyResult:
+    properties:
+      confirmed:
+        example: 1
+        type: integer
+      skipped:
+        example: 1
+        type: integer
+      undoable:
+        type: boolean
+      updated:
+        example: 8
+        type: integer
+    type: object
+  services.ValueFetchResult:
+    properties:
+      fetched:
+        example: 10
+        type: integer
+      status:
+        example: ok
+        type: string
+    type: object
+  services.ValueSuggestion:
+    properties:
+      coinId:
+        example: 1715
+        type: integer
+      country:
+        example: Portugal
+        type: string
+      currentValue:
+        description: |-
+          CurrentValue is the item's value, if any, and ValueDate when it was
+          last set (or the item bought, for a value set before that was kept).
+        example: 2.5
+        type: number
+      denomination:
+        example: 2 Euro
+        type: string
+      grade:
+        example: UNC
+        type: string
+      imagePath:
+        example: uploads/coins/1715/obverse.jpg
+        type: string
+      kind:
+        enum:
+        - coin
+        - banknote
+        example: coin
+        type: string
+      name:
+        example: 2 euro 2021 – Presidência Portuguesa do Conselho da União Europeia
+        type: string
+      price:
+        description: |-
+          Price is Numista's price for the item's grade (status price), fetched
+          at PriceDate.
+        example: 3.2
+        type: number
+      priceDate:
+        type: string
+      status:
+        enum:
+        - price
+        - noPrice
+        - unknown
+        example: price
+        type: string
+      valueDate:
+        type: string
+      year:
+        example: 2021
+        type: integer
+    type: object
+  services.ValueSuggestions:
+    properties:
+      currency:
+        example: EUR
+        type: string
+      dailyUpdates:
+        description: |-
+          DailyUpdates tells whether the daily update of values from Numista
+          (Admin › Schedules) is on: off, old values are only renewed by hand.
+        type: boolean
+      quotaPaused:
+        description: |-
+          QuotaPaused tells that this month's Numista requests are nearly spent:
+          no price is asked for until next month.
+        type: boolean
+      requestsLeft:
+        description: |-
+          RequestsLeft is how many more requests this app may make to Numista
+          this month before it stops asking (a price takes one or two); absent
+          when no Numista key is set. Only this app's own requests are counted.
+        example: 540
+        type: integer
+      suggestions:
+        items:
+          $ref: '#/definitions/services.ValueSuggestion'
+        type: array
+      unlinked:
+        example: 2
+        type: integer
+      withoutGrade:
+        example: 12
+        type: integer
+    type: object
   services.WishlistURLAnalysis:
     properties:
       existingCoinId:
@@ -5453,7 +5864,7 @@ info:
   description: REST API for managing a personal coin collection. Supports coin CRUD,
     image uploads, AI-powered analysis, user management, and admin features.
   title: Orla Numis API
-  version: 1.11.0
+  version: 1.12.0
 paths:
   /admin/availability-cycles:
     get:
@@ -8716,6 +9127,54 @@ paths:
       summary: Queue coin image analysis
       tags:
       - Analysis
+  /coins/{id}/complete-photos:
+    post:
+      consumes:
+      - application/json
+      description: 'Adds photos of the sides (obverse, reverse) a collection item
+        has none of: the official ones first (the ECB''s images of euro coins, a national
+        mint''s photos of its collector coins, as POST /coins/{id}/official-photos
+        does), then, with numista, the Numista catalogue''s photos of the item''s
+        Numista type, each credited in the item''s notes (author, licence, Numista
+        page). The type''s details come from what the app keeps when it can (else
+        one Numista request). refused tells that the Numista catalogue did not give
+        its photos. With preview, nothing is added: candidates lists the photos that
+        would be, with their credit, to add the ones chosen with POST /coins/{id}/images/import;
+        with commons too, up to 4 Wikimedia Commons photos of the item''s country,
+        face value and year for the sides still without one (side "" when the file''s
+        title names none), to be chosen one by one.'
+      parameters:
+      - description: Coin ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Whether to take Numista's photos too
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.CompletePhotosRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handlers.CompletePhotosResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Complete a coin's photos
+      tags:
+      - Coins
   /coins/{id}/grade:
     post:
       description: Queues asynchronous AI-powered coin grade estimation for a coin
@@ -9560,11 +10019,13 @@ paths:
         or slab, "" for none), monetarySystem (as a coin stores it, "Escudo (1911-2001)",
         at most 120 characters; "" for none), mint (as a coin stores it, "Imprensa
         Nacional - Casa da Moeda", at most 200 characters, each coin linked to the
-        mint location it names; "" for none) or trade ("true" offers the collection''s
-        ones to trade, all their copies on the trade list; "false" stops offering
-        them). With an undoKey, the set and value actions answer undoable: true when
-        the change can be undone with POST /coins/bulk/undo (for 10 minutes, while
-        it is the user''s last bulk change).'
+        mint location it names; "" for none), denomination (the face value, "2 Euro",
+        at most 200 characters; "" for none), country (at most 120 characters; ""
+        for none), material ("Copper-nickel", at most 20 characters; "" for none)
+        or trade ("true" offers the collection''s ones to trade, all their copies
+        on the trade list; "false" stops offering them). With an undoKey, the set
+        and value actions answer undoable: true when the change can be undone with
+        POST /coins/bulk/undo (for 10 minutes, while it is the user''s last bulk change).'
       parameters:
       - description: Bulk action request
         in: body
@@ -9595,9 +10056,9 @@ paths:
       - application/json
       description: 'Puts back what the user''s last bulk change (a set or value action
         sent with this undoKey) replaced: the coins'' grades, themes, rarities, presentations,
-        monetary systems, mints or trade-list places, or takes them out of the set
-        they were added to. Only the last change, within 10 minutes, once; 410 when
-        it is no longer there.'
+        monetary systems, mints, face values, countries, materials or trade-list places,
+        or takes them out of the set they were added to. Only the last change, within
+        10 minutes, once; 410 when it is no longer there.'
       parameters:
       - description: The change's undo key
         in: body
@@ -9624,6 +10085,37 @@ paths:
       security:
       - BearerAuth: []
       summary: Undo a bulk change
+      tags:
+      - Coins
+  /coins/coherence-checks:
+    get:
+      description: 'Lists the collection items (coins and banknotes, not the wishlist)
+        in which something surely does not agree, by country and name, each with what:
+        a year after next year (futureYear); a euro item dated before 1999 (euroBefore1999);
+        bought more than a year before its year (boughtBeforeMade) or on a day still
+        to come (boughtInFuture); a name whose year or face value, right at its start,
+        is not the item''s (nameYear, nameValue); a year outside its Numista type''s
+        issues as the app keeps them (typeYears: a type with an undated issue or dated
+        in another calendar is not checked, nor a year after its last issue the app
+        keeps that Numista may not list yet); another item of its Numista type with
+        another face value or country (sameTypeValue, sameTypeCountry, with that item).
+        found is what the item says, expected the other side. checked counts the items
+        checked. No Numista request is made and nothing is changed: each item is corrected
+        on its own page.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/services.CoherenceChecks'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Check the collection's coherence
       tags:
       - Coins
   /coins/countries:
@@ -9692,12 +10184,58 @@ paths:
       summary: Fill coin countries from Numista
       tags:
       - Coins
+  /coins/data-suggestions:
+    get:
+      description: 'Proposes, for the collection items (coins and banknotes, not the
+        wishlist) that lack field, what the app keeps of their Numista type says (no
+        Numista request is made): its face value (denomination), its issuer (country),
+        a coin''s material from its composition (material), or, for a coin whose mint
+        names no place on the map of mints, the place its type tells for sure, as
+        GET /coins/mint-suggestions does (mintLocation; value is the mint written
+        as the collection writes it, written the mint the coin has). For grade it
+        lists every item without one, with no value: the user picks it. unresolved
+        counts the items lacking field with no proposal. Nothing is saved: apply them
+        with the denomination, country, material, mint or grade bulk actions.'
+      parameters:
+      - description: What to propose
+        enum:
+        - denomination
+        - country
+        - material
+        - mintLocation
+        - grade
+        in: query
+        name: field
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/services.DataSuggestions'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Suggest missing data
+      tags:
+      - Coins
   /coins/denominations:
     get:
       description: Returns each face value of the user's collection coins (excluding
-        the wishlist) with how many coins have it, the most common first; one written
-        in more than one way ("2 euro", "2 Euros") is listed once, as most of its
-        coins write it, and the coin list's face value filter keeps all of them.
+        the wishlist) with how many coins have it, by unit (alphabetically, without
+        case, accents or plural) and amount, the smallest first (1, 2, 2½, 5, 10 Euro
+        together); one written in more than one way ("2 euro", "2 Euros") is listed
+        once, as most of its coins write it, and the coin list's face value filter
+        keeps all of them.
       parameters:
       - description: Only coins or only banknotes (every item when omitted)
         enum:
@@ -10389,6 +10927,41 @@ paths:
       summary: List a country's periods
       tags:
       - Coins
+  /coins/photo-suggestions:
+    get:
+      description: Lists the collection items (coins and banknotes, not the wishlist)
+        with no photo (kind none) or one only (oneSide), by country and name, with
+        the sides they have a photo of and whether they have a Numista type. Add photos
+        with POST /coins/{id}/complete-photos.
+      parameters:
+      - description: Which items
+        enum:
+        - none
+        - oneSide
+        in: query
+        name: kind
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handlers.PhotoSuggestionsResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List items lacking photos
+      tags:
+      - Coins
   /coins/share-list:
     post:
       consumes:
@@ -10622,6 +11195,158 @@ paths:
       security:
       - BearerAuth: []
       summary: List collection themes
+      tags:
+      - Coins
+  /coins/value-suggestions:
+    get:
+      description: Lists the collection items with no value (kind missing) or one
+        last set more than 180 days ago (stale) that have a Numista type and a grade
+        Numista prices, each with Numista's price for its grade in the collection's
+        currency when the app keeps a recent one (status price; noPrice when Numista
+        has none for its grade; unknown when Numista must be asked, see POST /coins/value-suggestions/fetch).
+        No Numista request is made. withoutGrade and unlinked count the items left
+        out; quotaPaused tells that no price is asked for until next month.
+      parameters:
+      - description: Which items
+        enum:
+        - missing
+        - stale
+        in: query
+        name: kind
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/services.ValueSuggestions'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Suggest values
+      tags:
+      - Coins
+  /coins/value-suggestions/apply:
+    post:
+      consumes:
+      - application/json
+      description: 'Makes Numista''s price for their grade, as the app keeps it, the
+        current value of the given collection items: a new value goes to the item''s
+        value history (the one it replaces is kept there); the same value is marked
+        recent (confirmed). Items with no price kept are skipped. The daily update
+        of values does not check them again for 30 days. With undoKey, undoable tells
+        whether POST /coins/value-suggestions/undo can put the values back.'
+      parameters:
+      - description: The items
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.ValueSuggestionsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/services.ValueApplyResult'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Apply Numista's prices
+      tags:
+      - Coins
+  /coins/value-suggestions/fetch:
+    post:
+      consumes:
+      - application/json
+      description: 'Asks Numista the prices of up to 10 of the given collection items
+        whose recent prices the app does not keep (up to two Numista requests each:
+        the type''s issues and the issue''s prices), so GET /coins/value-suggestions
+        can propose them; call it again for the rest. It stops when this month''s
+        requests are nearly spent (status quota_limited), as the daily update of values
+        does, or when Numista cannot be asked (unconfigured, unauthorized, unavailable).'
+      parameters:
+      - description: The items
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.ValueSuggestionsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/services.ValueFetchResult'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Ask Numista for prices
+      tags:
+      - Coins
+  /coins/value-suggestions/undo:
+    post:
+      consumes:
+      - application/json
+      description: 'Puts back what the user''s last POST /coins/value-suggestions/apply
+        of undoKey replaced: each item''s value and its date, its value history (the
+        entries it added are taken away) and the daily update''s last check of it.
+        Only the last application can be undone, once, within 10 minutes; kept in
+        memory, a restart forgets it (410).'
+      parameters:
+      - description: The application's undo key
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.BulkUndoRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handlers.ValueUndoResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "410":
+          description: Gone
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Undo applied prices
       tags:
       - Coins
   /coins/wishlist-filters:

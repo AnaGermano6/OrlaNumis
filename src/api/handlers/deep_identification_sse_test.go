@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -40,6 +41,82 @@ func deepEventsRouteFor(jobID uint, query string) string {
 	return path
 }
 
+// streamRecorder is a ResponseRecorder a test may read while the handler
+// still streams to it: what is written and what is read take turns. The
+// tests wait for what they expect the stream to have written, not for a
+// fixed time, which a busy machine may overrun.
+type streamRecorder struct {
+	*httptest.ResponseRecorder
+	mu sync.Mutex
+}
+
+func newStreamRecorder() *streamRecorder {
+	return &streamRecorder{ResponseRecorder: httptest.NewRecorder()}
+}
+
+func (r *streamRecorder) Write(b []byte) (int, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.ResponseRecorder.Write(b)
+}
+
+func (r *streamRecorder) WriteString(text string) (int, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.ResponseRecorder.WriteString(text)
+}
+
+func (r *streamRecorder) WriteHeader(code int) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.ResponseRecorder.WriteHeader(code)
+}
+
+func (r *streamRecorder) Flush() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.ResponseRecorder.Flush()
+}
+
+func (r *streamRecorder) body() string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.Body.String()
+}
+
+// streamWait is how long a test waits for the stream before failing.
+const streamWait = 10 * time.Second
+
+// waitFor waits until the stream has written text.
+func (r *streamRecorder) waitFor(t *testing.T, text string) {
+	t.Helper()
+	for deadline := time.Now().Add(streamWait); !strings.Contains(r.body(), text); time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("the stream never wrote %q; it wrote:\n%s", text, r.body())
+		}
+	}
+}
+
+// waitForSubscriber waits until a stream listens to the job's broker.
+func waitForSubscriber(t *testing.T, deps deepHandlerTestDeps, jobID uint) {
+	t.Helper()
+	for deadline := time.Now().Add(streamWait); deps.svc.Broker().SubscriberCount(jobID) == 0; time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the stream never subscribed to the job")
+		}
+	}
+}
+
+// waitDone waits until the handler has returned.
+func waitDone(t *testing.T, done <-chan struct{}, why string) {
+	t.Helper()
+	select {
+	case <-done:
+	case <-time.After(streamWait):
+		t.Fatal(why)
+	}
+}
+
 // TestDeepIdentificationHandler_StreamEvents_FirstConnectReplaysAll covers
 // T102: a fresh connection with no `since` replays every retained event in
 // order and then keeps the connection open (no `event: end` yet) because
@@ -57,23 +134,19 @@ func TestDeepIdentificationHandler_StreamEvents_FirstConnectReplaysAll(t *testin
 
 	ctx, cancel := context.WithCancel(context.Background())
 	req := httptest.NewRequest(http.MethodGet, deepEventsRouteFor(job.ID, ""), nil).WithContext(ctx)
-	rec := httptest.NewRecorder()
+	rec := newStreamRecorder()
 	done := make(chan struct{})
 	go func() {
 		deps.router.ServeHTTP(rec, req)
 		close(done)
 	}()
 
-	// Give the handler time to write the initial replay, then disconnect.
-	time.Sleep(150 * time.Millisecond)
+	// Once the handler has written the replay, disconnect.
+	rec.waitFor(t, "id: 2\nevent: router_selected")
 	cancel()
-	select {
-	case <-done:
-	case <-time.After(2 * time.Second):
-		t.Fatal("handler did not return after context cancellation")
-	}
+	waitDone(t, done, "handler did not return after context cancellation")
 
-	body := rec.Body.String()
+	body := rec.body()
 	if !strings.Contains(body, "id: 1\nevent: job_accepted") {
 		t.Fatalf("expected seq 1 job_accepted frame, got body:\n%s", body)
 	}
@@ -101,21 +174,17 @@ func TestDeepIdentificationHandler_StreamEvents_ReconnectSinceReplaysOnlyGap(t *
 
 	ctx, cancel := context.WithCancel(context.Background())
 	req := httptest.NewRequest(http.MethodGet, deepEventsRouteFor(job.ID, "since=1"), nil).WithContext(ctx)
-	rec := httptest.NewRecorder()
+	rec := newStreamRecorder()
 	done := make(chan struct{})
 	go func() {
 		deps.router.ServeHTTP(rec, req)
 		close(done)
 	}()
-	time.Sleep(150 * time.Millisecond)
+	rec.waitFor(t, "id: 2\nevent: progress")
 	cancel()
-	select {
-	case <-done:
-	case <-time.After(2 * time.Second):
-		t.Fatal("handler did not return after context cancellation")
-	}
+	waitDone(t, done, "handler did not return after context cancellation")
 
-	body := rec.Body.String()
+	body := rec.body()
 	if strings.Contains(body, "event: job_accepted") {
 		t.Fatalf("since=1 must not replay seq 1, got body:\n%s", body)
 	}
@@ -137,23 +206,24 @@ func TestDeepIdentificationHandler_StreamEvents_LiveTailDeliversNewEvents(t *tes
 	}
 
 	req := httptest.NewRequest(http.MethodGet, deepEventsRouteFor(job.ID, ""), nil)
-	rec := httptest.NewRecorder()
+	rec := newStreamRecorder()
 	done := make(chan struct{})
 	go func() {
 		deps.router.ServeHTTP(rec, req)
 		close(done)
 	}()
 
-	// Wait for the handler to reach its live-tail loop, then publish a new
+	// Once the handler has replayed (it subscribes first), publish a new
 	// event exactly the way runJob/onFrame do (append then wake).
-	time.Sleep(150 * time.Millisecond)
+	rec.waitFor(t, "id: 1\nevent: job_accepted")
 	if _, err := repo.AppendEvent(job.ID, 1, models.DeepEventProviderResult, `{"provider":"nomisma"}`); err != nil {
 		t.Fatalf("append live event: %v", err)
 	}
 	deps.svc.Broker().Publish(job.ID)
 
-	// Now settle the job terminal and publish again, exactly as runJob does.
-	time.Sleep(150 * time.Millisecond)
+	// Once it has tailed it, settle the job terminal and publish again,
+	// exactly as runJob does.
+	rec.waitFor(t, "id: 2\nevent: provider_result")
 	if won, err := repo.SettleTerminal(
 		job.ID,
 		[]models.DeepJobStatus{models.DeepJobStatusRunning},
@@ -167,13 +237,9 @@ func TestDeepIdentificationHandler_StreamEvents_LiveTailDeliversNewEvents(t *tes
 	}
 	deps.svc.Broker().Publish(job.ID)
 
-	select {
-	case <-done:
-	case <-time.After(3 * time.Second):
-		t.Fatal("handler did not close after terminal event")
-	}
+	waitDone(t, done, "handler did not close after terminal event")
 
-	body := rec.Body.String()
+	body := rec.body()
 	if !strings.Contains(body, "id: 1\nevent: job_accepted") {
 		t.Fatalf("expected initial replay frame, got body:\n%s", body)
 	}
@@ -211,20 +277,16 @@ func TestDeepIdentificationHandler_StreamEvents_TerminalJobRepliesImmediately(t 
 	}
 
 	req := httptest.NewRequest(http.MethodGet, deepEventsRouteFor(job.ID, ""), nil)
-	rec := httptest.NewRecorder()
+	rec := newStreamRecorder()
 
 	done := make(chan struct{})
 	go func() {
 		deps.router.ServeHTTP(rec, req)
 		close(done)
 	}()
-	select {
-	case <-done:
-	case <-time.After(2 * time.Second):
-		t.Fatal("handler blocked on an already-terminal job instead of closing immediately")
-	}
+	waitDone(t, done, "handler blocked on an already-terminal job instead of closing immediately")
 
-	body := rec.Body.String()
+	body := rec.body()
 	if !strings.Contains(body, "event: terminal") {
 		t.Fatalf("expected terminal frame, got body:\n%s", body)
 	}
@@ -247,19 +309,15 @@ func TestDeepIdentificationHandler_StreamEvents_TerminalJobPrunedSynthesizesFram
 	}
 
 	req := httptest.NewRequest(http.MethodGet, deepEventsRouteFor(job.ID, ""), nil)
-	rec := httptest.NewRecorder()
+	rec := newStreamRecorder()
 	done := make(chan struct{})
 	go func() {
 		deps.router.ServeHTTP(rec, req)
 		close(done)
 	}()
-	select {
-	case <-done:
-	case <-time.After(2 * time.Second):
-		t.Fatal("handler blocked instead of synthesizing a terminal frame for a pruned terminal job")
-	}
+	waitDone(t, done, "handler blocked instead of synthesizing a terminal frame for a pruned terminal job")
 
-	body := rec.Body.String()
+	body := rec.body()
 	if !strings.Contains(body, "id: 7\nevent: terminal") {
 		t.Fatalf("expected synthesized seq 7 terminal frame, got body:\n%s", body)
 	}
@@ -300,21 +358,17 @@ func TestDeepIdentificationHandler_StreamEvents_StreamTruncatedOnPrunedGap(t *te
 
 	ctx, cancel := context.WithCancel(context.Background())
 	req := httptest.NewRequest(http.MethodGet, deepEventsRouteFor(job.ID, "since=1"), nil).WithContext(ctx)
-	rec := httptest.NewRecorder()
+	rec := newStreamRecorder()
 	done := make(chan struct{})
 	go func() {
 		deps.router.ServeHTTP(rec, req)
 		close(done)
 	}()
-	time.Sleep(150 * time.Millisecond)
+	rec.waitFor(t, "id: 4\nevent: progress")
 	cancel()
-	select {
-	case <-done:
-	case <-time.After(2 * time.Second):
-		t.Fatal("handler did not return after context cancellation")
-	}
+	waitDone(t, done, "handler did not return after context cancellation")
 
-	body := rec.Body.String()
+	body := rec.body()
 	if !strings.Contains(body, "event: stream_truncated") {
 		t.Fatalf("expected stream_truncated frame, got body:\n%s", body)
 	}
@@ -417,26 +471,22 @@ func TestDeepIdentificationHandler_StreamEvents_RestartRecoverySettlesAndBroadca
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	req := httptest.NewRequest(http.MethodGet, deepEventsRouteFor(job.ID, ""), nil).WithContext(ctx)
-	rec := httptest.NewRecorder()
+	rec := newStreamRecorder()
 	done := make(chan struct{})
 	go func() {
 		deps.router.ServeHTTP(rec, req)
 		close(done)
 	}()
 
-	// Give the handler time to subscribe and enter its live-tail loop
-	// before the restart-recovery sweep runs, exactly like a client that
-	// was already streaming when the process restarted underneath it.
-	time.Sleep(150 * time.Millisecond)
+	// Once the handler listens, run the restart-recovery sweep, exactly
+	// like a client that was already streaming when the process restarted
+	// underneath it.
+	waitForSubscriber(t, deps, job.ID)
 	deps.svc.RecoverStaleAndSweepHintsForTest()
 
-	select {
-	case <-done:
-	case <-time.After(3 * time.Second):
-		t.Fatal("handler did not close after restart-recovery settled the job terminal")
-	}
+	waitDone(t, done, "handler did not close after restart-recovery settled the job terminal")
 
-	body := rec.Body.String()
+	body := rec.body()
 	if !strings.Contains(body, "event: terminal") {
 		t.Fatalf("expected a terminal frame after restart recovery, got body:\n%s", body)
 	}
@@ -472,21 +522,17 @@ func TestDeepIdentificationHandler_StreamEvents_SinceQueryWinsOverLastEventID(t 
 	ctx, cancel := context.WithCancel(context.Background())
 	req := httptest.NewRequest(http.MethodGet, deepEventsRouteFor(job.ID, "since=0"), nil).WithContext(ctx)
 	req.Header.Set("Last-Event-ID", "1")
-	rec := httptest.NewRecorder()
+	rec := newStreamRecorder()
 	done := make(chan struct{})
 	go func() {
 		deps.router.ServeHTTP(rec, req)
 		close(done)
 	}()
-	time.Sleep(150 * time.Millisecond)
+	rec.waitFor(t, "id: 1\nevent: job_accepted")
 	cancel()
-	select {
-	case <-done:
-	case <-time.After(2 * time.Second):
-		t.Fatal("handler did not return after context cancellation")
-	}
+	waitDone(t, done, "handler did not return after context cancellation")
 
-	body := rec.Body.String()
+	body := rec.body()
 	// since=0 (query) must win over Last-Event-ID:1, so seq 1 is replayed
 	// even though the header alone would have suppressed it.
 	if !strings.Contains(body, "id: 1\nevent: job_accepted") {

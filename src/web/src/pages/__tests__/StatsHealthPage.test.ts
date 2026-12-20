@@ -31,7 +31,7 @@ vi.mock('vue-router', async (importOriginal) => ({ ...(await importOriginal<type
 const completeData = { props: ['modelValue'], data: () => ({ loaded: true }), template: '<section class="stub-complete" :data-tab="modelValue" />' }
 
 describe('StatsHealthPage', () => {
-  it('renders the diagnosis and the priority actions when data is available', () => {
+  it('renders the diagnosis and «Completar dados», without a list of coins to fix one at a time', () => {
     store.collectionHealth = mockHealth
     store.healthLoading = false
 
@@ -39,7 +39,6 @@ describe('StatsHealthPage', () => {
       global: {
         stubs: {
           PullToRefresh: { template: '<div><slot /></div>' },
-          HealthPriorities: { template: '<section class="stub-priorities" />', methods: { load: () => {} } },
           HealthCompleteData: completeData,
           RouterLink: { template: '<a><slot /></a>' },
         },
@@ -48,12 +47,12 @@ describe('StatsHealthPage', () => {
 
     expect(wrapper.text()).toContain('Health')
     expect(wrapper.findComponent({ name: 'HealthDiagnosis' }).exists()).toBe(true)
-    expect(wrapper.find('.stub-priorities').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="health-priorities"]').exists()).toBe(false)
     // Last, «Completar dados», at the themes.
     expect(wrapper.get('.stub-complete').attributes('data-tab')).toBe('themes')
   })
 
-  it("opens «Completar dados» at the tab asked for (the old suggestion pages' addresses), and at a priority hint's", async () => {
+  it("opens «Completar dados» at the tab asked for (the old suggestion pages' addresses), and at a part of the diagnosis's", async () => {
     store.collectionHealth = mockHealth
     store.healthLoading = false
     route.query = { complete: 'monetarySystems' }
@@ -63,31 +62,39 @@ describe('StatsHealthPage', () => {
       global: {
         stubs: {
           PullToRefresh: { template: '<div><slot /></div>' },
-          HealthPriorities: { name: 'HealthPriorities', emits: ['complete-data'], template: '<section class="stub-priorities" />', data: () => ({ loaded: false }), methods: { load: () => {} } },
-          HealthCompleteData: { ...completeData, template: '<section id="completar-dados" class="stub-complete" :data-tab="modelValue" />' },
+          HealthDiagnosis: { name: 'HealthDiagnosis', emits: ['complete'], template: '<section class="stub-diagnosis" />' },
+          HealthCompleteData: {
+            ...completeData,
+            name: 'HealthCompleteData',
+            data: () => ({ loaded: false }),
+            methods: { firstLacking: (part: string) => ({ metadata: 'mints', images: 'photos' })[part] },
+            template: '<section id="completar-dados" class="stub-complete" :data-tab="modelValue" />',
+          },
           RouterLink: { template: '<a><slot /></a>' },
         },
       },
     })
     expect(wrapper.get('.stub-complete').attributes('data-tab')).toBe('monetarySystems')
 
-    // Down to it once the priorities have come.
+    // Down to it once its list has come.
     Element.prototype.scrollIntoView = scrolled
-    const priorities = wrapper.findComponent({ name: 'HealthPriorities' })
+    const section = wrapper.findComponent({ name: 'HealthCompleteData' })
     await nextTick()
     expect(scrolled).not.toHaveBeenCalled()
-    ;(priorities.vm as unknown as { loaded: boolean }).loaded = true
+    ;(section.vm as unknown as { loaded: boolean }).loaded = true
     await nextTick()
     await nextTick()
     expect(scrolled).toHaveBeenCalledOnce()
     scrolled.mockClear()
 
-    priorities.vm.$emit('complete-data', 'themes')
+    // A part of the diagnosis: its first tab with items lacking it.
+    const diagnosis = wrapper.findComponent({ name: 'HealthDiagnosis' })
+    diagnosis.vm.$emit('complete', 'images')
     await nextTick()
     await nextTick()
-    expect(wrapper.get('.stub-complete').attributes('data-tab')).toBe('themes')
+    expect(wrapper.get('.stub-complete').attributes('data-tab')).toBe('photos')
     expect(scrolled).toHaveBeenCalled()
-    priorities.vm.$emit('complete-data', 'mints')
+    diagnosis.vm.$emit('complete', 'metadata')
     await nextTick()
     expect(wrapper.get('.stub-complete').attributes('data-tab')).toBe('mints')
 
@@ -115,7 +122,6 @@ describe('StatsHealthPage', () => {
       global: {
         stubs: {
           PullToRefresh: { template: '<div><slot /></div>' },
-          HealthPriorities: { template: '<section class="stub-priorities" />', methods: { load: () => {} } },
           HealthCompleteData: completeData,
           RouterLink: { template: '<a><slot /></a>' },
         },
@@ -133,7 +139,6 @@ describe('StatsHealthPage', () => {
       global: {
         stubs: {
           PullToRefresh: { template: '<div><slot /></div>' },
-          HealthPriorities: { template: '<section class="stub-priorities" />', methods: { load: () => {} } },
           HealthCompleteData: completeData,
           RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
         },

@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   getSets: vi.fn(),
   getCollectionSummary: vi.fn(),
   getCoinEras: vi.fn(),
+  getCoinDenominations: vi.fn(),
   getCoinIds: vi.fn(),
   confirm: vi.fn(),
   alert: vi.fn(),
@@ -45,6 +46,7 @@ vi.mock('@/api/client', () => ({
   getSets: mocks.getSets,
   getCollectionSummary: mocks.getCollectionSummary,
   getCoinEras: mocks.getCoinEras,
+  getCoinDenominations: mocks.getCoinDenominations,
   getCoinIds: mocks.getCoinIds,
 }))
 vi.mock('@/components/CoinCard.vue', () => ({
@@ -86,6 +88,7 @@ describe('BanknotesPage', () => {
     mocks.getCoinCountries.mockResolvedValue({ data: [{ country: 'Portugal', count: 2 }] })
     mocks.getCollectionSummary.mockResolvedValue({ data: { classifications: [] } })
     mocks.getCoinEras.mockResolvedValue({ data: [{ era: 'modern', count: 2 }] })
+    mocks.getCoinDenominations.mockResolvedValue({ data: [{ denomination: '500 Escudos', count: 1 }] })
   })
 
   afterEach(() => {
@@ -267,6 +270,23 @@ describe('BanknotesPage', () => {
     await flushPromises()
     expect(mocks.getCoins).toHaveBeenLastCalledWith(expect.objectContaining({ country: 'Portugal', extinct: undefined }))
     expect(mocks.replace).toHaveBeenLastCalledWith({ query: {} })
+  })
+
+  it("offers the banknotes of every country that no longer exists among the countries' P's", async () => {
+    mocks.getCoinCountries.mockResolvedValue({ data: [{ country: 'Angola', count: 2 }, { country: 'Países Baixos', count: 1 }, { country: 'Portugal', count: 5 }, { country: 'União Soviética', count: 1 }] })
+    mocks.getCollectionSummary.mockResolvedValue({ data: { classifications: [], extinctCountries: 1 } })
+    const wrapper = mountPage()
+    await flushPromises()
+
+    await wrapper.get('[data-testid="banknotes-country"]').trigger('click')
+    const options = [...document.querySelectorAll<HTMLElement>('[data-testid="country-select-option"]')]
+    expect(options.map((option) => option.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+      'Todos os países', '🇦🇴Angola (2)', '🇳🇱Países Baixos (1)', 'Países extintos (1)', '🇵🇹Portugal (5)', 'União Soviética (1)',
+    ])
+    options[3]!.click()
+    await flushPromises()
+    expect(mocks.getCoins).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'banknote', extinct: 'true', country: undefined }))
+    expect(wrapper.get('[data-testid="banknotes-country"]').text()).toBe('Países extintos (1)')
   })
 
   it('turns every filter off at once, those the address brought too, keeping the search', async () => {
@@ -590,6 +610,27 @@ describe('BanknotesPage', () => {
     await several.get('[data-testid="banknotes-search-card"] [data-testid="banknotes-era"]').setValue('ancient')
     await flushPromises()
     expect(mocks.getCoins).toHaveBeenCalledWith(expect.objectContaining({ kind: 'banknote', era: 'ancient' }))
+    several.unmount()
+  })
+
+  it('filters the banknotes by face value, as the coin gallery', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+    expect(mocks.getCoinDenominations).toHaveBeenCalledWith('banknote')
+    // One face value only: no filter.
+    expect(wrapper.find('[data-testid="banknotes-search-card"] [data-testid="denomination-filter"]').exists()).toBe(false)
+    wrapper.unmount()
+
+    mocks.getCoinDenominations.mockResolvedValue({ data: [{ denomination: '500 Escudos', count: 1 }, { denomination: '1000 Escudos', count: 1 }] })
+    mocks.route.query = { denomination: '1000 Escudos' }
+    const several = mountPage()
+    await flushPromises()
+    expect(several.get('[data-testid="banknotes-search-card"] [data-testid="denomination-filter"]').text()).toBe('1000 Escudos (1)')
+    expect(mocks.getCoins).toHaveBeenCalledWith(expect.objectContaining({ kind: 'banknote', denomination: '1000 Escudos' }))
+    mocks.getCoins.mockClear()
+    await several.get('[data-testid="banknotes-search-card"] [data-testid="clear-filters"]').trigger('click')
+    await flushPromises()
+    expect(mocks.getCoins).toHaveBeenCalledWith(expect.objectContaining({ kind: 'banknote', denomination: undefined }))
     several.unmount()
   })
 

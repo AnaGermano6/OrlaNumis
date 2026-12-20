@@ -4,6 +4,8 @@ const messages: Messages['timeline'] = {
   title: 'Cronologia da coleção',
   allCoins: 'Todas as moedas',
   allBanknotes: 'Todas as notas',
+  allYears: 'Todos os anos',
+  year: 'Ano de compra',
   loading: 'A carregar a cronologia...',
   empty: {
     title: 'Sem dados de cronologia',

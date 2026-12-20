@@ -4496,7 +4496,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Performs a bulk action on selected coins: set (add them to a set), delete, export, grade (give them one grade: UNC, AU, XF, VF, F, VG, G, BNC, PRF or P, \"\" for none), theme (one of Admin › Propriedades' themes, \"\" for none), rarity (common, uncommon, scarce, rare, very_rare or extremely_rare, \"\" for none), presentation (loose, coincard, capsule, flip, proof_set, blister or slab, \"\" for none), monetarySystem (as a coin stores it, \"Escudo (1911-2001)\", at most 120 characters; \"\" for none), mint (as a coin stores it, \"Imprensa Nacional - Casa da Moeda\", at most 200 characters, each coin linked to the mint location it names; \"\" for none) or trade (\"true\" offers the collection's ones to trade, all their copies on the trade list; \"false\" stops offering them). With an undoKey, the set and value actions answer undoable: true when the change can be undone with POST /coins/bulk/undo (for 10 minutes, while it is the user's last bulk change).",
+                "description": "Performs a bulk action on selected coins: set (add them to a set), delete, export, grade (give them one grade: UNC, AU, XF, VF, F, VG, G, BNC, PRF or P, \"\" for none), theme (one of Admin › Propriedades' themes, \"\" for none), rarity (common, uncommon, scarce, rare, very_rare or extremely_rare, \"\" for none), presentation (loose, coincard, capsule, flip, proof_set, blister or slab, \"\" for none), monetarySystem (as a coin stores it, \"Escudo (1911-2001)\", at most 120 characters; \"\" for none), mint (as a coin stores it, \"Imprensa Nacional - Casa da Moeda\", at most 200 characters, each coin linked to the mint location it names; \"\" for none), denomination (the face value, \"2 Euro\", at most 200 characters; \"\" for none), country (at most 120 characters; \"\" for none), material (\"Copper-nickel\", at most 20 characters; \"\" for none) or trade (\"true\" offers the collection's ones to trade, all their copies on the trade list; \"false\" stops offering them). With an undoKey, the set and value actions answer undoable: true when the change can be undone with POST /coins/bulk/undo (for 10 minutes, while it is the user's last bulk change).",
                 "consumes": [
                     "application/json"
                 ],
@@ -4542,7 +4542,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Puts back what the user's last bulk change (a set or value action sent with this undoKey) replaced: the coins' grades, themes, rarities, presentations, monetary systems, mints or trade-list places, or takes them out of the set they were added to. Only the last change, within 10 minutes, once; 410 when it is no longer there.",
+                "description": "Puts back what the user's last bulk change (a set or value action sent with this undoKey) replaced: the coins' grades, themes, rarities, presentations, monetary systems, mints, face values, countries, materials or trade-list places, or takes them out of the set they were added to. Only the last change, within 10 minutes, once; 410 when it is no longer there.",
                 "consumes": [
                     "application/json"
                 ],
@@ -4580,6 +4580,37 @@ const docTemplate = `{
                     },
                     "410": {
                         "description": "Gone",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/coins/coherence-checks": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Lists the collection items (coins and banknotes, not the wishlist) in which something surely does not agree, by country and name, each with what: a year after next year (futureYear); a euro item dated before 1999 (euroBefore1999); bought more than a year before its year (boughtBeforeMade) or on a day still to come (boughtInFuture); a name whose year or face value, right at its start, is not the item's (nameYear, nameValue); a year outside its Numista type's issues as the app keeps them (typeYears: a type with an undated issue or dated in another calendar is not checked, nor a year after its last issue the app keeps that Numista may not list yet); another item of its Numista type with another face value or country (sameTypeValue, sameTypeCountry, with that item). found is what the item says, expected the other side. checked counts the items checked. No Numista request is made and nothing is changed: each item is corrected on its own page.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Coins"
+                ],
+                "summary": "Check the collection's coherence",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/services.CoherenceChecks"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
                         "schema": {
                             "$ref": "#/definitions/handlers.ErrorResponse"
                         }
@@ -4685,6 +4716,59 @@ const docTemplate = `{
                 }
             }
         },
+        "/coins/data-suggestions": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Proposes, for the collection items (coins and banknotes, not the wishlist) that lack field, what the app keeps of their Numista type says (no Numista request is made): its face value (denomination), its issuer (country), a coin's material from its composition (material), or, for a coin whose mint names no place on the map of mints, the place its type tells for sure, as GET /coins/mint-suggestions does (mintLocation; value is the mint written as the collection writes it, written the mint the coin has). For grade it lists every item without one, with no value: the user picks it. unresolved counts the items lacking field with no proposal. Nothing is saved: apply them with the denomination, country, material, mint or grade bulk actions.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Coins"
+                ],
+                "summary": "Suggest missing data",
+                "parameters": [
+                    {
+                        "enum": [
+                            "denomination",
+                            "country",
+                            "material",
+                            "mintLocation",
+                            "grade"
+                        ],
+                        "type": "string",
+                        "description": "What to propose",
+                        "name": "field",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/services.DataSuggestions"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/coins/denominations": {
             "get": {
                 "security": [
@@ -4692,7 +4776,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns each face value of the user's collection coins (excluding the wishlist) with how many coins have it, the most common first; one written in more than one way (\"2 euro\", \"2 Euros\") is listed once, as most of its coins write it, and the coin list's face value filter keeps all of them.",
+                "description": "Returns each face value of the user's collection coins (excluding the wishlist) with how many coins have it, by unit (alphabetically, without case, accents or plural) and amount, the smallest first (1, 2, 2½, 5, 10 Euro together); one written in more than one way (\"2 euro\", \"2 Euros\") is listed once, as most of its coins write it, and the coin list's face value filter keeps all of them.",
                 "produces": [
                     "application/json"
                 ],
@@ -5671,6 +5755,56 @@ const docTemplate = `{
                 }
             }
         },
+        "/coins/photo-suggestions": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Lists the collection items (coins and banknotes, not the wishlist) with no photo (kind none) or one only (oneSide), by country and name, with the sides they have a photo of and whether they have a Numista type. Add photos with POST /coins/{id}/complete-photos.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Coins"
+                ],
+                "summary": "List items lacking photos",
+                "parameters": [
+                    {
+                        "enum": [
+                            "none",
+                            "oneSide"
+                        ],
+                        "type": "string",
+                        "description": "Which items",
+                        "name": "kind",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.PhotoSuggestionsResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/coins/share-list": {
             "post": {
                 "security": [
@@ -5968,6 +6102,215 @@ const docTemplate = `{
                     },
                     "400": {
                         "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/coins/value-suggestions": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Lists the collection items with no value (kind missing) or one last set more than 180 days ago (stale) that have a Numista type and a grade Numista prices, each with Numista's price for its grade in the collection's currency when the app keeps a recent one (status price; noPrice when Numista has none for its grade; unknown when Numista must be asked, see POST /coins/value-suggestions/fetch). No Numista request is made. withoutGrade and unlinked count the items left out; quotaPaused tells that no price is asked for until next month.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Coins"
+                ],
+                "summary": "Suggest values",
+                "parameters": [
+                    {
+                        "enum": [
+                            "missing",
+                            "stale"
+                        ],
+                        "type": "string",
+                        "description": "Which items",
+                        "name": "kind",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/services.ValueSuggestions"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/coins/value-suggestions/apply": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Makes Numista's price for their grade, as the app keeps it, the current value of the given collection items: a new value goes to the item's value history (the one it replaces is kept there); the same value is marked recent (confirmed). Items with no price kept are skipped. The daily update of values does not check them again for 30 days. With undoKey, undoable tells whether POST /coins/value-suggestions/undo can put the values back.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Coins"
+                ],
+                "summary": "Apply Numista's prices",
+                "parameters": [
+                    {
+                        "description": "The items",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ValueSuggestionsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/services.ValueApplyResult"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/coins/value-suggestions/fetch": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Asks Numista the prices of up to 10 of the given collection items whose recent prices the app does not keep (up to two Numista requests each: the type's issues and the issue's prices), so GET /coins/value-suggestions can propose them; call it again for the rest. It stops when this month's requests are nearly spent (status quota_limited), as the daily update of values does, or when Numista cannot be asked (unconfigured, unauthorized, unavailable).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Coins"
+                ],
+                "summary": "Ask Numista for prices",
+                "parameters": [
+                    {
+                        "description": "The items",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ValueSuggestionsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/services.ValueFetchResult"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/coins/value-suggestions/undo": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Puts back what the user's last POST /coins/value-suggestions/apply of undoKey replaced: each item's value and its date, its value history (the entries it added are taken away) and the daily update's last check of it. Only the last application can be undone, once, within 10 minutes; kept in memory, a restart forgets it (410).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Coins"
+                ],
+                "summary": "Undo applied prices",
+                "parameters": [
+                    {
+                        "description": "The application's undo key",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handlers.BulkUndoRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ValueUndoResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    },
+                    "410": {
+                        "description": "Gone",
                         "schema": {
                             "$ref": "#/definitions/handlers.ErrorResponse"
                         }
@@ -6395,6 +6738,64 @@ const docTemplate = `{
                     },
                     "401": {
                         "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/coins/{id}/complete-photos": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Adds photos of the sides (obverse, reverse) a collection item has none of: the official ones first (the ECB's images of euro coins, a national mint's photos of its collector coins, as POST /coins/{id}/official-photos does), then, with numista, the Numista catalogue's photos of the item's Numista type, each credited in the item's notes (author, licence, Numista page). The type's details come from what the app keeps when it can (else one Numista request). refused tells that the Numista catalogue did not give its photos. With preview, nothing is added: candidates lists the photos that would be, with their credit, to add the ones chosen with POST /coins/{id}/images/import; with commons too, up to 4 Wikimedia Commons photos of the item's country, face value and year for the sides still without one (side \"\" when the file's title names none), to be chosen one by one.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Coins"
+                ],
+                "summary": "Complete a coin's photos",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Coin ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Whether to take Numista's photos too",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handlers.CompletePhotosRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.CompletePhotosResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
                         "schema": {
                             "$ref": "#/definitions/handlers.ErrorResponse"
                         }
@@ -12933,7 +13334,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "value": {
-                    "description": "Value is the grade, theme, rarity, presentation, monetary system or\nmint of those actions (\"\" takes it away), and \"true\" or \"false\" for the\ntrade action.",
+                    "description": "Value is the grade, theme, rarity, presentation, monetary system, mint,\nface value, country or material of those actions (\"\" takes it away),\nand \"true\" or \"false\" for the trade action.",
                     "type": "string"
                 }
             }
@@ -14295,6 +14696,62 @@ const docTemplate = `{
                 }
             }
         },
+        "handlers.CompletePhotosRequest": {
+            "type": "object",
+            "properties": {
+                "commons": {
+                    "description": "Commons, with preview, also lists Wikimedia Commons photos for the\nsides still without one: of the item's country, face value and year,\nto be chosen one by one. Country is the item's country in English, as\nCommons names its categories (\"Germany\"); without it, the item's own.",
+                    "type": "boolean",
+                    "example": true
+                },
+                "country": {
+                    "type": "string",
+                    "example": "Germany"
+                },
+                "numista": {
+                    "description": "Numista also adds the Numista catalogue's photos of the coin's type\nfor the sides no official source has.",
+                    "type": "boolean",
+                    "example": true
+                },
+                "preview": {
+                    "description": "Preview lists the photos that would be added (candidates), adding\nnone: each can then be added with POST /coins/{id}/images/import.",
+                    "type": "boolean",
+                    "example": false
+                }
+            }
+        },
+        "handlers.CompletePhotosResponse": {
+            "type": "object",
+            "properties": {
+                "candidates": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/handlers.PhotoCandidate"
+                    }
+                },
+                "images": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.CoinImage"
+                    }
+                },
+                "refused": {
+                    "description": "Refused tells that the Numista catalogue did not give its photos (e.g.\nbot protection): they cannot be added from here.",
+                    "type": "boolean"
+                },
+                "sources": {
+                    "description": "Sources are where each image came from: official or numista.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "official",
+                        "numista"
+                    ]
+                }
+            }
+        },
         "handlers.ConversationSummary": {
             "type": "object",
             "properties": {
@@ -15187,6 +15644,63 @@ const docTemplate = `{
                 }
             }
         },
+        "handlers.PhotoCandidate": {
+            "type": "object",
+            "properties": {
+                "credit": {
+                    "description": "Credit is the line to keep in the coin's notes (the import's credit).",
+                    "type": "string",
+                    "example": "© European Central Bank – https://www.ecb.europa.eu/euro/coins/comm/html/index.en.html"
+                },
+                "imageUrl": {
+                    "type": "string",
+                    "example": "https://www.ecb.europa.eu/euro/coins/comm/html/img/pt2021.jpg"
+                },
+                "origin": {
+                    "type": "string",
+                    "example": "ecb"
+                },
+                "side": {
+                    "description": "Side is the side the photo shows; \"\" for a Commons photo whose title\nnames none (or both): its side is the user's to choose.",
+                    "type": "string",
+                    "enum": [
+                        "obverse",
+                        "reverse",
+                        ""
+                    ],
+                    "example": "obverse"
+                },
+                "source": {
+                    "description": "Source is official, numista or commons; Origin who has the photo, as\nGET /coin-photos/search names it (ecb, incm, mdp, moe, cfn, numista,\nwikimedia).",
+                    "type": "string",
+                    "enum": [
+                        "official",
+                        "numista",
+                        "commons"
+                    ],
+                    "example": "official"
+                },
+                "thumbnail": {
+                    "type": "string"
+                },
+                "title": {
+                    "description": "Title is a Commons photo's file name, to tell what it shows.",
+                    "type": "string",
+                    "example": "50 Pfennig 1950 J obverse"
+                }
+            }
+        },
+        "handlers.PhotoSuggestionsResponse": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/services.PhotoSuggestion"
+                    }
+                }
+            }
+        },
         "handlers.ProposeUpdateRequest": {
             "type": "object",
             "required": [
@@ -15444,6 +15958,27 @@ const docTemplate = `{
                 }
             }
         },
+        "handlers.ValueSuggestionsRequest": {
+            "type": "object",
+            "required": [
+                "coinIds"
+            ],
+            "properties": {
+                "coinIds": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "minItems": 1,
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "undoKey": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "example": "k1"
+                }
+            }
+        },
         "handlers.ValueSummary": {
             "type": "object",
             "properties": {
@@ -15462,6 +15997,15 @@ const docTemplate = `{
                 "totalPurchasePrice": {
                     "type": "number",
                     "example": 1250
+                }
+            }
+        },
+        "handlers.ValueUndoResponse": {
+            "type": "object",
+            "properties": {
+                "restored": {
+                    "type": "integer",
+                    "example": 8
                 }
             }
         },
@@ -19058,6 +19602,110 @@ const docTemplate = `{
                 }
             }
         },
+        "services.CoherenceChecks": {
+            "type": "object",
+            "properties": {
+                "checked": {
+                    "type": "integer",
+                    "example": 472
+                },
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/services.CoherenceItem"
+                    }
+                }
+            }
+        },
+        "services.CoherenceIssue": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string",
+                    "enum": [
+                        "futureYear",
+                        "euroBefore1999",
+                        "boughtBeforeMade",
+                        "boughtInFuture",
+                        "nameYear",
+                        "nameValue",
+                        "typeYears",
+                        "sameTypeValue",
+                        "sameTypeCountry"
+                    ],
+                    "example": "typeYears"
+                },
+                "expected": {
+                    "type": "string",
+                    "example": "1941"
+                },
+                "found": {
+                    "type": "string",
+                    "example": "1946"
+                },
+                "numistaTypeId": {
+                    "description": "The Numista type (typeYears) and its title.",
+                    "type": "integer",
+                    "example": 18129
+                },
+                "otherCoinId": {
+                    "description": "The other item of the same type (sameTypeValue, sameTypeCountry).",
+                    "type": "integer",
+                    "example": 1488
+                },
+                "otherName": {
+                    "type": "string",
+                    "example": "1 franco 1941 – França"
+                },
+                "typeTitle": {
+                    "type": "string",
+                    "example": "1 Franc (aluminium, heavy type)"
+                }
+            }
+        },
+        "services.CoherenceItem": {
+            "type": "object",
+            "properties": {
+                "coinId": {
+                    "type": "integer",
+                    "example": 1487
+                },
+                "country": {
+                    "type": "string",
+                    "example": "França"
+                },
+                "denomination": {
+                    "type": "string",
+                    "example": "1 Franco"
+                },
+                "imagePath": {
+                    "type": "string",
+                    "example": "uploads/coins/1487/obverse.jpg"
+                },
+                "issues": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/services.CoherenceIssue"
+                    }
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "coin",
+                        "banknote"
+                    ],
+                    "example": "coin"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "1 franco 1946 – França"
+                },
+                "year": {
+                    "type": "integer",
+                    "example": 1946
+                }
+            }
+        },
         "services.CoinCopilotCapability": {
             "type": "object",
             "properties": {
@@ -19413,6 +20061,84 @@ const docTemplate = `{
                 },
                 "status": {
                     "type": "string"
+                }
+            }
+        },
+        "services.DataSuggestion": {
+            "type": "object",
+            "properties": {
+                "coinId": {
+                    "type": "integer",
+                    "example": 1715
+                },
+                "country": {
+                    "type": "string",
+                    "example": "Portugal"
+                },
+                "denomination": {
+                    "type": "string",
+                    "example": "2 Euro"
+                },
+                "imagePath": {
+                    "description": "ImagePath is the item's primary (or obverse, or first) image, if any.",
+                    "type": "string",
+                    "example": "uploads/coins/1715/obverse.jpg"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "coin",
+                        "banknote"
+                    ],
+                    "example": "coin"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "2 euro 2021 – Presidência Portuguesa do Conselho da União Europeia"
+                },
+                "needsValue": {
+                    "description": "NeedsValue tells, for the grade, that the item is linked to Numista\nand has no value (missing) or an old one (stale): once graded, Numista\ncan price it.",
+                    "type": "string",
+                    "enum": [
+                        "missing",
+                        "stale"
+                    ],
+                    "example": "missing"
+                },
+                "value": {
+                    "description": "Value is what the item will store: its face value, country, material\n(\"Copper-nickel\") or mint (as the collection writes it, linked to its\nplace on the map); none for the grade, which the user picks.",
+                    "type": "string",
+                    "example": "Imprensa Nacional - Casa da Moeda"
+                },
+                "written": {
+                    "description": "Written is the mint the item has, which names no place on the map\n(mintLocation only).",
+                    "type": "string",
+                    "example": "Lisboa"
+                },
+                "year": {
+                    "type": "integer",
+                    "example": 2021
+                }
+            }
+        },
+        "services.DataSuggestions": {
+            "type": "object",
+            "properties": {
+                "suggestions": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/services.DataSuggestion"
+                    }
+                },
+                "unresolved": {
+                    "type": "integer",
+                    "example": 3
+                },
+                "unresolvedItems": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/services.DataSuggestion"
+                    }
                 }
             }
         },
@@ -19945,6 +20671,58 @@ const docTemplate = `{
                 }
             }
         },
+        "services.PhotoSuggestion": {
+            "type": "object",
+            "properties": {
+                "coinId": {
+                    "type": "integer",
+                    "example": 1715
+                },
+                "country": {
+                    "type": "string",
+                    "example": "Portugal"
+                },
+                "denomination": {
+                    "type": "string",
+                    "example": "2 Euro"
+                },
+                "imagePath": {
+                    "type": "string",
+                    "example": "uploads/coins/1715/obverse.jpg"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "coin",
+                        "banknote"
+                    ],
+                    "example": "coin"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "2 euro 2021 – Presidência Portuguesa do Conselho da União Europeia"
+                },
+                "numista": {
+                    "description": "Numista tells whether the item has a Numista type, whose catalogue\nphotos may be added; NumistaTypeID is that type.",
+                    "type": "boolean"
+                },
+                "numistaTypeId": {
+                    "type": "integer",
+                    "example": 6684
+                },
+                "sides": {
+                    "description": "Sides are the sides (obverse, reverse) the item has a photo of.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "year": {
+                    "type": "integer",
+                    "example": 2021
+                }
+            }
+        },
         "services.PreciousMetals": {
             "type": "object",
             "properties": {
@@ -20175,6 +20953,141 @@ const docTemplate = `{
                 }
             }
         },
+        "services.ValueApplyResult": {
+            "type": "object",
+            "properties": {
+                "confirmed": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "skipped": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "undoable": {
+                    "type": "boolean"
+                },
+                "updated": {
+                    "type": "integer",
+                    "example": 8
+                }
+            }
+        },
+        "services.ValueFetchResult": {
+            "type": "object",
+            "properties": {
+                "fetched": {
+                    "type": "integer",
+                    "example": 10
+                },
+                "status": {
+                    "type": "string",
+                    "example": "ok"
+                }
+            }
+        },
+        "services.ValueSuggestion": {
+            "type": "object",
+            "properties": {
+                "coinId": {
+                    "type": "integer",
+                    "example": 1715
+                },
+                "country": {
+                    "type": "string",
+                    "example": "Portugal"
+                },
+                "currentValue": {
+                    "description": "CurrentValue is the item's value, if any, and ValueDate when it was\nlast set (or the item bought, for a value set before that was kept).",
+                    "type": "number",
+                    "example": 2.5
+                },
+                "denomination": {
+                    "type": "string",
+                    "example": "2 Euro"
+                },
+                "grade": {
+                    "type": "string",
+                    "example": "UNC"
+                },
+                "imagePath": {
+                    "type": "string",
+                    "example": "uploads/coins/1715/obverse.jpg"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "coin",
+                        "banknote"
+                    ],
+                    "example": "coin"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "2 euro 2021 – Presidência Portuguesa do Conselho da União Europeia"
+                },
+                "price": {
+                    "description": "Price is Numista's price for the item's grade (status price), fetched\nat PriceDate.",
+                    "type": "number",
+                    "example": 3.2
+                },
+                "priceDate": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string",
+                    "enum": [
+                        "price",
+                        "noPrice",
+                        "unknown"
+                    ],
+                    "example": "price"
+                },
+                "valueDate": {
+                    "type": "string"
+                },
+                "year": {
+                    "type": "integer",
+                    "example": 2021
+                }
+            }
+        },
+        "services.ValueSuggestions": {
+            "type": "object",
+            "properties": {
+                "currency": {
+                    "type": "string",
+                    "example": "EUR"
+                },
+                "dailyUpdates": {
+                    "description": "DailyUpdates tells whether the daily update of values from Numista\n(Admin › Schedules) is on: off, old values are only renewed by hand.",
+                    "type": "boolean"
+                },
+                "quotaPaused": {
+                    "description": "QuotaPaused tells that this month's Numista requests are nearly spent:\nno price is asked for until next month.",
+                    "type": "boolean"
+                },
+                "requestsLeft": {
+                    "description": "RequestsLeft is how many more requests this app may make to Numista\nthis month before it stops asking (a price takes one or two); absent\nwhen no Numista key is set. Only this app's own requests are counted.",
+                    "type": "integer",
+                    "example": 540
+                },
+                "suggestions": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/services.ValueSuggestion"
+                    }
+                },
+                "unlinked": {
+                    "type": "integer",
+                    "example": 2
+                },
+                "withoutGrade": {
+                    "type": "integer",
+                    "example": 12
+                }
+            }
+        },
         "services.WishlistURLAnalysis": {
             "type": "object",
             "properties": {
@@ -20317,7 +21230,7 @@ const docTemplate = `{
 
 // SwaggerInfo holds exported Swagger Info so clients can modify it
 var SwaggerInfo = &swag.Spec{
-	Version:          "1.11.0",
+	Version:          "1.12.0",
 	Host:             "",
 	BasePath:         "/api",
 	Schemes:          []string{},

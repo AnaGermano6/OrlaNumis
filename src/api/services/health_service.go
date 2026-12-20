@@ -563,6 +563,17 @@ func (s *HealthService) computeWeightedScore(metadata, image, valuation, ai int)
 	return ClampHealthScore(score)
 }
 
+// ValuationStale tells whether a value is too old to trust: last updated
+// (or, for a coin valued before updates were kept, bought) more than 180
+// days ago. A value of unknown age is not known to be recent either.
+func ValuationStale(updatedAt, purchaseDate *time.Time, now time.Time) bool {
+	reference := updatedAt
+	if reference == nil {
+		reference = purchaseDate
+	}
+	return reference == nil || int(now.Sub(*reference).Hours()/24) > 180
+}
+
 // generateCoinChecklist identifies missing items for a coin.
 func (s *HealthService) generateCoinChecklist(coin *repository.EligibleCoinRow) []MissingChecklistItem {
 	items := []MissingChecklistItem{}
@@ -673,17 +684,7 @@ func (s *HealthService) generateCoinChecklist(coin *repository.EligibleCoinRow) 
 			ActionHint: HealthActionRunValuation,
 		})
 	} else {
-		// Check valuation freshness from CurrentValueUpdatedAt (or fallback to PurchaseDate for legacy coins)
-		now := time.Now()
-		var referenceTime *time.Time
-		if coin.CurrentValueUpdatedAt != nil {
-			referenceTime = coin.CurrentValueUpdatedAt
-		} else {
-			referenceTime = coin.PurchaseDate
-		}
-
-		// A value of unknown age is not known to be recent either.
-		if referenceTime == nil || int(now.Sub(*referenceTime).Hours()/24) > 180 {
+		if ValuationStale(coin.CurrentValueUpdatedAt, coin.PurchaseDate, time.Now()) {
 			items = append(items, MissingChecklistItem{
 				Key:        "valuation.freshness",
 				Dimension:  ChecklistDimensionValuation,

@@ -141,16 +141,17 @@ export const useCoinsStore = defineStore('coins', () => {
     stats.value = res.data
   }
 
-  async function fetchCollectionHealth() {
-    healthLoading.value = true
+  /** silent: the health shown stays while the new one comes (no spinner). */
+  async function fetchCollectionHealth(options: { silent?: boolean } = {}) {
+    if (!options.silent) healthLoading.value = true
     try {
       const res = await api.getCollectionHealthSummary()
       collectionHealth.value = res.data
     } catch (error) {
-      collectionHealth.value = null
+      if (!options.silent) collectionHealth.value = null
       throw error
     } finally {
-      healthLoading.value = false
+      if (!options.silent) healthLoading.value = false
     }
   }
 

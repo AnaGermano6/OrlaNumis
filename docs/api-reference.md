@@ -54,6 +54,8 @@ and update the tables below from `docs/openapi.json`.
 | `GET` | `/coins` | List coins |
 | `POST` | `/coins` | Create a coin |
 | `POST` | `/coins/bulk` | Bulk coin action |
+| `GET` | `/coins/coherence-checks` | Check the collection's coherence |
+| `GET` | `/coins/data-suggestions` | Suggest missing data |
 | `GET` | `/coins/export` | Export coins as a spreadsheet |
 | `GET` | `/coins/countries` | List collection countries |
 | `POST` | `/coins/country-from-numista` | Fill coin countries from Numista |
@@ -65,15 +67,21 @@ and update the tables below from `docs/openapi.json`.
 | `POST` | `/coins/lookup` | Coin lookup from images |
 | `POST` | `/coins/match-category-era` | Match a category/era candidate against known values |
 | `GET` | `/coins/numista-types` | Count the user's coins by Numista type |
+| `GET` | `/coins/photo-suggestions` | List items lacking photos |
 | `GET` | `/coins/numista-fill` | Preview a fill of coin records from Numista |
 | `POST` | `/coins/numista-fill` | Fill coin records from Numista |
 | `POST` | `/coins/share-list` | Download a list to share |
 | `GET` | `/coins/similar` | Find coins like one being added |
 | `GET` | `/coins/statuses` | List coins by legal tender and commemorative status |
 | `GET` | `/coins/summary` | Get collection summary |
+| `GET` | `/coins/value-suggestions` | Suggest values |
+| `POST` | `/coins/value-suggestions/apply` | Apply Numista's prices |
+| `POST` | `/coins/value-suggestions/fetch` | Ask Numista for prices |
+| `POST` | `/coins/value-suggestions/undo` | Undo applied prices |
 | `GET` | `/coins/{id}` | Get a coin |
 | `PUT` | `/coins/{id}` | Update a coin |
 | `DELETE` | `/coins/{id}` | Delete a coin |
+| `POST` | `/coins/{id}/complete-photos` | Complete a coin's photos |
 | `POST` | `/coins/{id}/images/import` | Import a real coin photo |
 | `GET` | `/coins/{id}/market-value` | Get a coin's Numista market value |
 | `POST` | `/coins/{id}/official-photos` | Add a coin's official images |

@@ -165,6 +165,42 @@ func TestBulkAction_MonetarySystem(t *testing.T) {
 	}
 }
 
+// Face values, countries and materials, from Saúde › Completar dados: set at
+// once, and undone.
+func TestBulkAction_DenominationCountryMaterial(t *testing.T) {
+	router, load, ids := setupBulkRouter(t)
+	for _, step := range []struct{ action, value, want string }{
+		{"denomination", "  2.5   Escudos ", "2.5 Escudos"},
+		{"country", " Angola ", "Angola"},
+		{"material", "Copper-nickel", "Copper-nickel"},
+	} {
+		code, resp := postBulk(t, router, map[string]any{"coinIds": ids, "action": step.action, "value": step.value, "undoKey": "fill-" + step.action})
+		if code != http.StatusOK || resp["affected"] != float64(3) || resp["undoable"] != true {
+			t.Fatalf("%s: %d %v", step.action, code, resp)
+		}
+		coin := load(ids[1])
+		got := map[string]string{"denomination": coin.Denomination, "country": coin.Country, "material": string(coin.Material)}[step.action]
+		if got != step.want {
+			t.Errorf("%s = %q", step.action, got)
+		}
+		if other := load(ids[3]); other.Denomination != "" || other.Country != "" || other.Material == "Copper-nickel" {
+			t.Errorf("another user's coin changed: %+v", other)
+		}
+	}
+	// The last change, undone: the coins' material is back.
+	if code, resp := postUndo(t, router, "fill-material"); code != http.StatusOK || load(ids[1]).Material != models.MaterialOther {
+		t.Fatalf("undo: %d %v, material %q", code, resp, load(ids[1]).Material)
+	}
+	for _, tooLong := range []struct {
+		action string
+		size   int
+	}{{"denomination", 201}, {"country", 121}, {"material", 21}} {
+		if code, resp := postBulk(t, router, map[string]any{"coinIds": ids, "action": tooLong.action, "value": strings.Repeat("x", tooLong.size)}); code != http.StatusBadRequest {
+			t.Fatalf("%s too long: %d %v", tooLong.action, code, resp)
+		}
+	}
+}
+
 // Offering coins to trade, and no longer: the user's own collection coins.
 func TestBulkAction_Trade(t *testing.T) {
 	router, load, ids := setupBulkRouter(t)
