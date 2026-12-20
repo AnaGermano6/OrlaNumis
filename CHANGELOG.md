@@ -66,6 +66,8 @@ Versions follow [Semantic Versioning](https://semver.org).
 
 - In Safari, the country menu opened with a click ignored the letters
   typed to find a country.
+- Escape in the galleries' country menu closed the whole filters panel;
+  it closes the menu only.
 
 ## [1.11.0] - 2026-12-18
 

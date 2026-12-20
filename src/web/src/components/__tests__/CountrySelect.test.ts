@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import CountrySelect from '../CountrySelect.vue'
 
 const OPTIONS = [
@@ -51,9 +51,17 @@ describe('CountrySelect', () => {
     expect(wrapper.emitted('update:modelValue')).toEqual([['Jugoslávia']])
     expect(list()).toBeNull()
 
+    // Escape closes the menu only, not the dialog it is in (the filters').
+    const dialogEscape = vi.fn()
+    document.addEventListener('keydown', dialogEscape)
     await button.trigger('click')
     await button.trigger('keydown', { key: 'Escape' })
     expect(list()).toBeNull()
+    expect(dialogEscape).not.toHaveBeenCalled()
+    // Closed, the next Escape is the dialog's.
+    await button.trigger('keydown', { key: 'Escape' })
+    expect(dialogEscape).toHaveBeenCalledTimes(1)
+    document.removeEventListener('keydown', dialogEscape)
     expect(wrapper.emitted('update:modelValue')).toHaveLength(1)
     wrapper.unmount()
   })

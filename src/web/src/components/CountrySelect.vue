@@ -190,7 +190,8 @@ function onKeydown(event: KeyboardEvent) {
     case 'End': event.preventDefault(); move(props.options.length - 1); break
     case 'Enter':
     case ' ': event.preventDefault(); choose(active.value); break
-    case 'Escape': event.preventDefault(); hide(); break
+    // Only the menu closes, not the dialog it is in (as MintLocationSelect).
+    case 'Escape': event.preventDefault(); event.stopPropagation(); hide(); break
     case 'Tab': hide(); break
     default:
       if (typeable(event)) jumpTo(key)
